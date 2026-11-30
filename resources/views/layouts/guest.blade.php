@@ -52,6 +52,16 @@
         {{ $slot }}
     </main>
 
+    <footer class="mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs text-slate-500">
+            <div class="flex items-center gap-2.5">
+                <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-5 w-auto object-contain opacity-90">
+                <span><strong class="text-slate-700">SIGECAP</strong> · Sistema Integral de Gestión Educativa y Capacitación</span>
+            </div>
+            <div>© {{ date('Y') }} <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados.</div>
+        </div>
+    </footer>
+
     {{-- Visor PDF Modal Seguro también disponible en vistas públicas (Planilla firmada) --}}
     <div id="cecap-pdf-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-2 sm:p-6">
         <div class="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">

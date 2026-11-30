@@ -188,6 +188,16 @@
 
             {{ $slot }}
         </main>
+
+        <footer class="mx-auto max-w-7xl px-4 pb-20 pt-2 sm:px-6 md:pb-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs text-slate-500">
+                <div class="flex items-center gap-2.5">
+                    <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-5 w-auto object-contain opacity-90">
+                    <span><strong class="text-slate-700">SIGECAP</strong> · Sistema Integral de Gestión Educativa y Capacitación</span>
+                </div>
+                <div>© {{ date('Y') }} <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados.</div>
+            </div>
+        </footer>
     </div>
 
     {{-- Barra Inferior Móvil (>=44px touch targets) --}}

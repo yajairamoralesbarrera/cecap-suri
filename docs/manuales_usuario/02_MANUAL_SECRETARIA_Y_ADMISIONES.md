@@ -1,21 +1,39 @@
-# Manual de Usuario 02 — Secretaría y Admisiones (`/admisiones`, `/consultas`, `/documentos`)
+<p align="center">
+  <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
+</p>
 
-## 1. Cola de Preinscripciones en Línea (`/admisiones`)
-- Las solicitudes enviadas desde `/inscripcion` ingresan en estado **Preinscrita** (si adjuntaron todo el checklist del curso) o **Documentación Pendiente** (si faltan requisitos), con un plazo provisional parametrizable (7 días por defecto).
-- Haga clic en **Confirmar** para verificar el checklist documental y formalizar la matrícula presencial.
+# Manual de Usuario 02 — Secretaría y Admisiones
+### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ)
+> © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
-## 2. Reglas de Matrícula Presencial y Excepciones Auditadas
-- El campo **Correo electrónico es obligatorio** tanto al crear como al editar expedientes.
-- El campo **Género** aparece precargado en **Femenino**.
-- Use el botón **Autollenar** junto a Cédula/DIMEX para recuperar automáticamente los datos de una alumna ya registrada.
-- **Bloqueo documental:** si falta algún documento requerido por el curso (ej. Atestados Académicos en Cursos Técnicos), el sistema bloquea la confirmación presencial.
-- **Excepción documental:** únicamente si cuenta con permiso `admisiones.exceptions.authorize`, puede marcar la casilla de excepción indicando obligatoriamente **motivo** y **fecha compromiso de entrega** (queda registrado en auditoría).
-- Al confirmar la matrícula, se genera automáticamente el plan de cobro (matrícula y mensualidades) y queda disponible la **Planilla de Inscripción PDF** desde el visor modal seguro.
+---
 
-## 3. Edición Controlada y Adjuntos Privados
-- Para modificar un expediente existente, ingrese al directorio y pulse **Edición Controlada**; el sistema exige un **motivo de modificación** para registrar el cambio en `audit_logs`.
-- Los adjuntos (PDF/JPG/PNG/WebP, máx. 10 MB) se almacenan de forma privada con huella SHA-256 y versionado automático. Nunca se eliminan físicamente: si un documento queda obsoleto, utilice **Archivar**.
+## 1. Cola de Admisiones (`/admisiones` → Tab 1)
+Aquí ingresan todas las solicitudes recibidas desde el portal público (`/inscripcion`) y las presenciales pendientes:
+- **Estados:** `PREINSCRITA` (documentos completos), `DOCUMENTACIÓN PENDIENTE` (faltan requisitos), `LISTA ESPERA` (cohorte llena), `CONFIRMADA`, `RECHAZADA`.
+- **Todas las acciones abren inline debajo de la fila:**
+  - **`Confirmar`:** verifica documentos obligatorios del curso; si falta alguno, permite confirmar únicamente mediante **Excepción Documental Auditada** (motivo + fecha compromiso). Al confirmar, se genera automáticamente el plan de cobros en Finanzas.
+  - **`Adjuntos`:** suba o consulte documentos privados (PDF/JPG/PNG hasta 25 MB). Al completar el checklist, el estado se actualiza automáticamente a `Completo`.
+  - **`Editar`:** edite datos de la solicitud, asigne **Pagador / Patrocinante** (ej. **IMAS**), **% de Beca** y **Oficio/Detalle** (se sincroniza automáticamente con Finanzas).
+  - **`Rechazar`:** seleccione motivo del catálogo + observaciones → cambia a `RECHAZADA`, envía correo automático a la solicitante y **libera el cupo** inmediatamente.
+  - **`Reabrir`:** en una solicitud rechazada, permite reactivarla con motivo de auditoría sin duplicar registros.
 
-## 4. Ventanilla Única 360° (`/consultas`) y Repositorio (`/documentos`)
-- En `/consultas` puede buscar por nombre, cédula/DIMEX, correo, código `MAT-...` o recibo `REC-...` y visualizar en una sola pantalla matrículas, notas, asistencia, saldo pendiente, planilla PDF, constancia de habilidades blandas, diplomas y bitácora del ciclo de vida.
-- En `/documentos` cargue reglamentos, circulares o formularios con control de versiones (`v1`, `v2`, ...) y visibilidad configurable (`publico`, `alumnas`, `interno`, `direccion`).
+## 2. Matrícula Presencial Paso a Paso (`/admisiones` → Tab 2)
+1. **Paso 1 — Curso/Cohorte y Disponibilidad:** seleccione primero la cohorte para ver cupos libres en vivo.
+   - Si hay cupo: elija *Inscribir / Matricular*, *Crear en Lista de Espera* o *Rechazar y notificar*.
+   - Si el cupo está lleno (`CUPO MÁXIMO ALCANZADO`): seleccione decisión del catálogo (*Lista de Espera*, *Autorizar Sobrecupo con justificación*, *Trasladar a otra cohorte* o *Rechazar por cupo agotado*).
+2. **Paso 2 — Datos de la Alumna, Patrocinante y Beca:** complete identificación (validación de formato por tipo CR/DIMEX/Pasaporte), datos de contacto, nivel educativo mínimo requerido por el curso y, si aplica, **Patrocinante (IMAS)** y **% de Beca**.
+3. **Planilla PDF:** imprima o descargue la Planilla de Inscripción desde el visor modal seguro.
+
+## 3. Directorio de Alumnas y Edición Controlada (`/admisiones` → Tab 3)
+- Muestra únicamente alumnas con matrícula confirmada/activa/graduada.
+- **`+ Adjunto`:** agrega documentos al expediente privado (SHA-256) y actualiza automáticamente el checklist de sus matrículas.
+- **Visor de adjuntos:** haga clic en cualquier PDF o imagen para verlo en el modal o descargarlo; use **`Archivar`** / **`Restaurar`** (nunca borrado físico).
+- **`Edición Controlada`:** modifica datos personales, patrocinante o beca exigiendo motivo formal de auditoría.
+
+## 4. Ventanilla Única 360° (`/consultas`) y Talleres (`/actividades`)
+- En `/consultas`, busque por **cédula, nombre, código `MAT-...` o recibo `REC-...`** para consultar en una sola pantalla matrículas, notas, asistencias, patrocinante/beca, recibos PDF, Carta de Habilidades Blandas y diplomas.
+- En `/actividades`, inscriba alumnas o participantes externas en talleres institucionales y registre su asistencia.
+
+---
+© 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

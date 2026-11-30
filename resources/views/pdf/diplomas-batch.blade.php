@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <title>Diplomas del Curso {{ $graduation->act_number }}</title>
 <style>
-    @page { size: letter landscape; margin: 18px; }
+    @page { size: letter landscape; margin: 16px; }
     body { font-family: DejaVu Sans, sans-serif; color: #0f172a; margin: 0; }
-    .diploma-page { position: relative; page-break-after: always; }
+    .diploma-page { position: relative; page-break-after: always; page-break-inside: avoid; }
     .diploma-page:last-child { page-break-after: auto; }
     .bg-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
-    .outer { padding: 14px; }
-    .inner { padding: 20px 32px; text-align: center; }
+    .outer { padding: 12px; }
+    .inner { padding: 18px 28px; text-align: center; }
     .inst { font-size: 15px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
     .sub { font-size: 10px; color: #475569; margin-top: 2px; }
-    .ribbon { display: inline-block; color: #ffffff; font-size: 10.5px; font-weight: bold; letter-spacing: 1.5px; padding: 5px 18px; border-radius: 999px; margin-top: 10px; text-transform: uppercase; }
-    .heading { font-size: 25px; font-weight: bold; margin: 10px 0 6px 0; }
-    .recipient { font-size: 23px; font-weight: bold; color: #0f172a; margin: 8px 0; display: inline-block; padding-bottom: 4px; }
-    .body-text { font-size: 12px; line-height: 1.55; max-width: 780px; margin: 10px auto; color: #334155; }
-    .score-pill { display: inline-block; background: #f4faf2; font-size: 11px; font-weight: bold; padding: 4px 14px; border-radius: 8px; margin-top: 4px; }
-    .footer-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    .ribbon { display: inline-block; color: #ffffff; font-size: 10px; font-weight: bold; letter-spacing: 1.5px; padding: 4px 16px; border-radius: 999px; margin-top: 8px; text-transform: uppercase; }
+    .heading { font-size: 24px; font-weight: bold; margin: 8px 0 5px 0; }
+    .recipient { font-size: 22px; font-weight: bold; color: #0f172a; margin: 6px 0; display: inline-block; padding-bottom: 3px; }
+    .body-text { font-size: 11.5px; line-height: 1.5; max-width: 780px; margin: 8px auto; color: #334155; }
+    .score-pill { display: inline-block; background: #f4faf2; font-size: 10.5px; font-weight: bold; padding: 4px 14px; border-radius: 8px; margin-top: 4px; }
+    .footer-table { width: 100%; border-collapse: collapse; margin-top: 16px; page-break-inside: avoid; }
     .footer-table td { vertical-align: bottom; text-align: center; }
     .sig-line { border-top: 1px solid #334155; width: 200px; margin: 0 auto 4px auto; }
     .qr-box { text-align: right; font-size: 8.5px; color: #475569; }

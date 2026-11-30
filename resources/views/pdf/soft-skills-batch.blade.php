@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <title>Cartas de Habilidades Blandas — {{ $edition->code }}</title>
 <style>
-    @page { size: letter portrait; margin: 28px; }
-    body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; margin: 0; line-height: 1.5; }
+    @page { size: letter portrait; margin: 26px; }
+    body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #1e293b; margin: 0; line-height: 1.45; }
     .letter-page { page-break-after: always; }
     .letter-page:last-child { page-break-after: auto; }
-    .header { text-align: center; border-bottom: 3px solid #107050; padding-bottom: 12px; margin-bottom: 18px; }
-    .title { font-size: 16px; font-weight: bold; color: #107050; }
-    .doc-title { font-size: 13.5px; font-weight: bold; margin-top: 8px; text-transform: uppercase; color: #68A040; }
-    .date-line { text-align: right; font-size: 10.5px; color: #475569; margin-bottom: 12px; }
-    .summary-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 10px 12px; margin: 12px 0; font-size: 10.5px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 14px; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; font-size: 10px; }
+    .header { text-align: center; border-bottom: 3px solid #107050; padding-bottom: 10px; margin-bottom: 14px; }
+    .title { font-size: 15.5px; font-weight: bold; color: #107050; }
+    .doc-title { font-size: 13px; font-weight: bold; margin-top: 6px; text-transform: uppercase; color: #68A040; }
+    .date-line { text-align: right; font-size: 10px; color: #475569; margin-bottom: 10px; }
+    .summary-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 8px 10px; margin: 10px 0; font-size: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; margin-bottom: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; font-size: 9.5px; }
     th { background: #107050; color: #fff; }
-    .section-title { font-size: 11.5px; font-weight: bold; color: #107050; margin-top: 14px; margin-bottom: 4px; text-transform: uppercase; }
-    .sig-table { width: 100%; border: none; margin-top: 38px; }
+    .section-title { font-size: 11px; font-weight: bold; color: #107050; margin-top: 12px; margin-bottom: 4px; text-transform: uppercase; }
+    .sig-table { width: 100%; border: none; margin-top: 32px; page-break-inside: avoid; }
     .sig-table td { border: none; text-align: center; width: 50%; vertical-align: top; padding-top: 26px; }
     .sig-line { border-top: 1px solid #334155; width: 82%; margin: 0 auto 5px auto; }
 </style>

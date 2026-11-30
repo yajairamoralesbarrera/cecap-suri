@@ -1,20 +1,37 @@
-# Manual de Usuario 06 — Alumnas e Inscripción en Línea (`/inscripcion`, `/registro`, `/panel`)
+<p align="center">
+  <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
+</p>
 
-## 1. Preinscripción Pública en Línea (`/inscripcion`)
-1. Ingrese a `/inscripcion` desde su celular, tableta o computadora (no requiere cuenta previa).
-2. Seleccione la edición abierta del curso o programa de su interés: el sistema mostrará la inversión referencial, el nivel previo recomendado y el checklist mínimo de documentos.
-3. Complete sus datos personales (**correo electrónico obligatorio** y selección de Provincia, Cantón y Distrito de Costa Rica). Si ya ha sido alumna anteriormente, ingrese su Cédula/DIMEX y pulse **Buscar** para autollenar sus datos.
-4. Adjunte sus documentos en formato PDF, JPG, PNG o WebP (máx. 10 MB). Si todavía no tiene todos los documentos a mano, su solicitud quedará guardada como **Documentación Pendiente** para entregarlos en sede.
-5. Al enviar recibirá su código de solicitud y podrá **ver, imprimir o descargar su Planilla de Inscripción PDF** (enlace seguro válido durante 7 días).
-6. **Plazo provisional:** cuenta con 7 días naturales (según configuración institucional) para presentarse en las oficinas de CeCap dentro del horario de atención publicado a cancelar matrícula y primera mensualidad.
+# Manual de Usuario 06 — Alumnas e Inscripción en Línea
+### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ)
+> © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
-## 2. Registro y Uso del Portal de Alumnas (`/registro` y `/panel`)
-- En `/registro` puede crear su cuenta de Alumna con correo y cédula/DIMEX; automáticamente recibirá los permisos estándar del Portal de Alumnas.
-- Desde `/panel` puede consultar sus matrículas activas, promedios, porcentaje de asistencia, recibos de pago PDF, constancia de habilidades blandas PDF y descargar nuevamente su **Planilla de Inscripción PDF**.
+---
 
-## 3. Instalación como App (PWA) y Recuperación de Contraseña
-- **Instalar App PWA:** pulse el botón **Instalar App PWA** en la barra lateral (en iPhone/iPad Safari use *Compartir → Agregar a inicio*; en Android/PC Chrome use *Instalar aplicación*).
-- **Recuperar contraseña (`/recuperar-contrasena`):** dispone de dos opciones:
-  1. **Enlace por correo electrónico.**
-  2. **Validación de datos personales** ingresando su correo + Cédula/DIMEX + teléfono registrado.
-- **Verificar diploma (`/verificar/{token}`):** escaneando el código QR impreso en cualquier diploma de CeCap SURÍ se confirma su autenticidad en línea.
+## 1. Preinscripción en Línea (`/inscripcion`)
+1. Seleccione el **Curso / Cohorte** abierto de su interés (el sistema muestra horarios, requisitos de documentos, nivel educativo mínimo y disponibilidad de cupos).
+2. Complete sus datos personales, correo electrónico y teléfono.
+   - *Nota:* si la cohorte alcanzó el cupo máximo, puede registrarse directamente en **Lista de Espera en Línea** sin costo.
+3. Adjunte los documentos solicitados (PDF, JPG o PNG hasta **25 MB** por archivo).
+4. Al enviar, descargue su **Planilla de Inscripción PDF** con enlace seguro. Su preinscripción queda reservada de forma provisional durante el plazo vigente (ej. **7 días naturales**) para formalizar matrícula en CeCap.
+
+### ¿Te faltaron documentos por subir?
+No necesitas volver a llenar la solicitud: en la parte superior de `/inscripcion`, abre **“¿Ya te preinscribiste y te faltan documentos por subir?”**, digita tu **Cédula/DIMEX** y tu **Código de Solicitud** (`MAT-2026-...`), y sube los archivos faltantes sobre la misma solicitud.
+
+## 2. Auto-Registro y Portal de Alumna (`/registro` y `/panel`)
+- Si aún no tienes cuenta, regístrate en `/registro` (se vincula automáticamente con tu expediente usando tu correo/cédula).
+- En **Mi Portal de Alumna (`/panel`)** puedes consultar en cualquier momento desde el celular o computadora:
+  - Tus matrículas activas, horarios, promedio final (`/ 100`) y porcentaje de asistencia.
+  - Tus **Planillas de Inscripción PDF** y **Recibos de Pago PDF**.
+  - Tu **Carta Oficial de Habilidades Blandas PDF** (disponible en cuanto cumplas el mínimo de asistencia).
+- Si olvidas tu contraseña, usa `/recuperar-contrasena` por enlace al correo o validación de datos personales.
+
+## 3. Verificación Pública de Diplomas por Código QR (`/verificar/{token}`)
+- Todo **Diploma de Egreso** y **Diploma de Excelencia Académica** emitido por SIGECAP incluye un **Código QR único**.
+- Al escanearlo con cualquier teléfono, cualquier empleador o institución verifica al instante la autenticidad del título, nombre de la graduada, curso aprobado, nota final, número de Acta, Tomo, Folio, Asiento y, si corresponde, el sello de **★ Excelencia Académica (Mejor Promedio del Curso)**.
+
+## 4. Instalación como App (PWA)
+SIGECAP puede instalarse como aplicación directa en **Android, iPhone/iPad, Windows y macOS** pulsando **`Instalar App PWA`** (o *"Agregar a pantalla de inicio"* en Safari iOS).
+
+---
+© 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

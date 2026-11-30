@@ -1,22 +1,49 @@
-# Manual de Usuario 01 — Super Administrador y Dirección (`/direccion`)
+<p align="center">
+  <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
+</p>
 
-## 1. Roles y Alcance
-- **Super Administrador (`super_admin`):** único perfil con permiso `system.code.manage` y autoridad para conceder o revocar el rol `super_admin`. Es el único usuario sembrado en el arranque limpio (`superadmin@cecap.or.cr`).
-- **Dirección / Administrador (`direccion`):** administra la operación institucional, concede o revoca el rol Administrador operativo (`direccion`), autoriza excepciones de solvencia para graduación y gestiona catálogos, usuarios y métricas.
+# Manual de Usuario 01 — Super Administrador y Dirección
+### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ)
+> © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
-## 2. Pestañas del Módulo `/direccion`
-1. **Tab 1 — Tablero y CSV BOM:** consulta indicadores clave (alumnas, matrículas confirmadas/pendientes, recaudación, cartera por cobrar, graduadas) y descarga archivos CSV con **UTF-8 BOM** listos para abrir con tildes y `₡` en Excel.
-2. **Tab 2 — Usuarios y 8 Roles:**
-   - **Catálogo visible de los 8 roles** con descripción de responsabilidades.
-   - **Creación de usuarios:** todo usuario nuevo se crea con `must_change_password = true` (cambio obligatorio al iniciar sesión en `/cambiar-contrasena`). Soporta escenarios **multirrol** (ej. `profesora` + `alumna`).
-   - **Accesos por persona (`uses_custom_permissions`):** permite personalizar permisos puntuales o restablecer con el botón **Aplicar permisos base**.
-   - **Clonación segura de permisos:** copia roles, permisos personalizados y categorías de un usuario modelo exigiendo **nombre, correo, cédula/DIMEX y teléfono nuevos**.
-   - **Clave temporal:** emite una contraseña temporal forzando cambio obligatorio en el próximo ingreso.
-   - **Inactivación sin borrado físico:** desactiva cuentas preservando todo historial y auditoría.
-3. **Tab 3 — Auditoría Inmutable:** filtra los registros append-only de `audit_logs` por módulo.
-4. **Tab 4 — Picklists CR:** agrega o inactiva opciones de listas desplegables (escolaridad, tipos de identificación, métodos de pago, motivos de rectificación de nota, etc.) y consulta la división territorial de Costa Rica.
-5. **Tab 5 — Configuración e Inscripción:**
-   - Edita el plazo provisional de inscripción en línea (por defecto 7 días), el texto explicativo y el horario presencial de atención.
-   - Edita el mensaje parametrizable de parámetro de género mostrado en `/inscripcion`.
-   - Activa o desactiva la exigencia de solvencia financiera para graduación.
-   - Activa o desactiva módulos globales (`institution_settings.enabled_modules`).
+---
+
+## 1. Panel Principal Interactivo (`/panel`)
+- Muestra **8 tarjetas KPI en tiempo real**: *Alumnas Registradas*, *Admisiones Pendientes*, *Matrículas Activas*, *Recaudación del Mes (CRC)*, *Cohortes Abiertas/Curso*, *Cargos en Morosidad*, *Graduadas Emitidas* y *Colaboradores Activos*.
+- **Tarjetas clicables:** haga clic en cualquier tarjeta para desplegar inmediatamente debajo el listado real de registros que componen ese indicador y acceder con un clic al módulo correspondiente.
+
+## 2. Gobernanza, Usuarios y 8 Roles (`/direccion` → Tab 2)
+- **Creación de usuarios:** seleccione el colaborador registrado (o digite datos nuevos), asigne uno o más roles (`super_admin`, `direccion`, `secretaria`, `administracion_caja`, `coordinacion_academica`, `coordinador_categoria`, `profesora`, `alumna`) y, si es `coordinador_categoria`, marque las categorías académicas permitidas.
+- **Cambio obligatorio de contraseña:** todo usuario nuevo o con clave temporal emitida deberá cambiar su contraseña al ingresar (`/cambiar-contrasena`).
+- **Editar datos y accesos inline:** pulse **`Editar / Accesos`** debajo del usuario para modificar nombre, correo, cédula, teléfono (con sincronización opcional al expediente de colaborador), roles o permisos personalizados por persona.
+- **Clonación segura de permisos:** permite copiar roles/permisos a un usuario nuevo exigiendo datos personales únicos.
+- **Restricción crítica:** únicamente `super_admin` posee `system.code.manage` y puede asignar/revocar el rol `super_admin`.
+
+## 3. Autorizaciones Exclusivas de Dirección
+1. **Becas de alto porcentaje (`/finanzas` → `Becas`):**
+   - Toda beca igual o superior al umbral parametrizable (defecto **80%**) entra en estado **`Pendiente de Autorización de Dirección`**.
+   - Dirección revisa inline y pulsa **`Autorizar`** (aplica el descuento sin alterar el monto bruto) o **`Rechazar`** (con motivo auditado).
+2. **Excepción de solvencia en Graduación (`/graduacion`):**
+   - Si una alumna cumple nota mínima y asistencia pero mantiene saldo pendiente, únicamente **Dirección / Super Admin** puede pulsar **`Aprobar por Excepción`**, indicando el motivo formal de auditoría (ej. arreglo de pago).
+
+## 4. Configuración Institucional y Firmantes (`/direccion` → Tab 5)
+Configure y guarde desde un solo lugar:
+- **Datos generales:** Nombre de la institución, nombre corto PWA, teléfono, correo, dirección, horario de atención, plazo provisional de preinscripción (7 días) y mensaje del parámetro de género en `/inscripcion`.
+- **Parámetros Financieros:**
+  - **% Mínimo de Beca para Autorización de Dirección** (defecto `80%`).
+  - **% de Recargo por Morosidad (una sola vez sobre mes vencido)** (defecto `10%`).
+  - **Día de Vencimiento de Mensualidad** (1 al 28, defecto día `15`).
+- **Graduación, Habilidades Blandas y Firmantes Oficiales:**
+  - **% Mínimo de Asistencia para Carta de Habilidades Blandas** (defecto `80%`).
+  - **Directora** (selección por usuario con rol `direccion` o nombre/cargo manual).
+  - **Coordinadora Académica** (selección por usuario con rol `coordinacion_academica` o nombre/cargo manual).
+  - *Nota:* La **Carta de Habilidades Blandas** la firman siempre **Directora + Coordinadora Académica**; las **Actas y Diplomas** los firman **Directora + Coordinadora del Curso / Área**.
+- **Módulos Globales:** active o desactive módulos institucionales (el módulo de Dirección nunca puede desactivarse).
+
+## 5. Auditoría, Picklists CR y Exportaciones (`/direccion` → Tabs 1, 3 y 4)
+- **Tab 1 (KPIs y CSV):** descargue reportes en **CSV UTF-8 BOM** (abre directamente en Excel conservando tildes y el símbolo `₡`).
+- **Tab 3 (Auditoría):** historial inmutable (*append-only*) de toda operación crítica filtrable por módulo.
+- **Tab 4 (Picklists CR):** administre catálogos sin código (niveles educativos, tipos de identificación, métodos de pago, motivos de rechazo, decisiones de cupo lleno, etc.).
+
+---
+© 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
