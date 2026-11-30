@@ -53,15 +53,33 @@
             </div>
 
             @if($pay_student_id)
+                @if($studentCharges->isNotEmpty())
+                    <div class="rounded-xl border border-brand-200 bg-brand-50/70 p-3 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                        <div class="text-xs text-brand-950 space-y-0.5">
+                            <div class="font-bold">Orden de prelación obligatorio: 1.º Matrícula → 2.º Mensualidad más antigua</div>
+                            <div class="text-slate-600">Puedes digitar un monto total y distribuirlo automáticamente según prelación, o ajustar los abonos respetando el orden.</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <input wire:model="pay_total_amount" type="number" step="0.01" min="0" class="cecap-input !min-h-9 w-44 text-xs" placeholder="Monto total (CRC)">
+                            <button type="button" wire:click="distributeTotalAmount" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Distribuir por Prelación</button>
+                        </div>
+                    </div>
+                @endif
+
                 <div class="overflow-x-auto" wire:key="student-charges-wrap-{{ $pay_student_id }}">
                     <table class="w-full text-sm text-left">
                         <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                            <tr><th class="py-2 pr-3">Concepto</th><th class="py-2 pr-3">Vence</th><th class="py-2 pr-3">Bruto</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Mora</th><th class="py-2 pr-3">Saldo</th><th class="py-2">Abono a Aplicar (CRC)</th></tr>
+                            <tr><th class="py-2 pr-3">Orden / Concepto</th><th class="py-2 pr-3">Vence</th><th class="py-2 pr-3">Bruto</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Mora</th><th class="py-2 pr-3">Saldo</th><th class="py-2">Abono a Aplicar (CRC)</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100" wire:key="student-charges-body-{{ $pay_student_id }}">
-                            @forelse($studentCharges as $ch)
+                            @forelse($studentCharges as $idx => $ch)
                                 <tr wire:key="charge-row-{{ $pay_student_id }}-{{ $ch->id }}">
-                                    <td class="py-2 pr-3 font-semibold">{{ $ch->concept }}</td>
+                                    <td class="py-2 pr-3 font-semibold">
+                                        <span class="mr-1.5 inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold {{ $ch->charge_type === 'matricula' ? 'bg-brand-100 text-brand-900' : 'bg-slate-100 text-slate-700' }}">
+                                            {{ $idx + 1 }}.º {{ $ch->charge_type === 'matricula' ? 'Matrícula' : 'Cuota' }}
+                                        </span>
+                                        {{ $ch->concept }}
+                                    </td>
                                     <td class="py-2 pr-3 text-xs">{{ $ch->due_date?->format('d/m/Y') }}</td>
                                     <td class="py-2 pr-3">₡{{ number_format((float) $ch->gross_amount, 2) }}</td>
                                     <td class="py-2 pr-3 text-emerald-700">-₡{{ number_format((float) $ch->scholarship_discount, 2) }}</td>

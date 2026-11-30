@@ -629,7 +629,53 @@ class FinanceService
     }
 
     /**
+     * Open charges for a student ordered strictly by payment priority:
+     * 1) Matrícula first, 2) Oldest mensualidad (due_date ASC, installment_number ASC).
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, FeeCharge>
+     */
+    public function openChargesInPriorityOrder(int $studentId)
+    {
+        return FeeCharge::query()
+            ->where('student_id', $studentId)
+            ->whereIn('status', ['pendiente', 'parcial'])
+            ->orderByRaw("CASE WHEN charge_type = 'matricula' THEN 0 ELSE 1 END")
+            ->orderBy('due_date')
+            ->orderBy('installment_number')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Distribute a total payment amount automatically by strict priority:
+     * Matrícula first, then oldest Mensualidad(es).
+     *
+     * @return array<int, string>
+     */
+    public function distributeAmountByPriority(Student $student, float $totalAmount): array
+    {
+        $remaining = round(max(0.0, $totalAmount), 2);
+        $allocations = [];
+
+        foreach ($this->openChargesInPriorityOrder($student->id) as $charge) {
+            $balance = $charge->balance;
+            if ($remaining <= 0 || $balance <= 0) {
+                $allocations[$charge->id] = '0';
+
+                continue;
+            }
+
+            $applied = round(min($remaining, $balance), 2);
+            $allocations[$charge->id] = (string) $applied;
+            $remaining = round(max(0.0, $remaining - $applied), 2);
+        }
+
+        return $allocations;
+    }
+
+    /**
      * Register a payment receipt (REC-YYYY-NNNNN) supporting partial and multi-charge allocations.
+     * Strictly enforces payment priority per enrollment: Matrícula first, then oldest Mensualidad.
      *
      * @param  array<int, float>  $allocationsByChargeId  [fee_charge_id => amount]
      */
@@ -670,10 +716,81 @@ class FinanceService
                 $total = round($total + $amount, 2);
             }
 
+            // Validación estricta de prelación por matrícula/curso:
+            // 1. Primero se cancela la Matrícula completa; 2. Luego la Mensualidad más antigua.
+            $touchedEnrollmentIds = $charges->pluck('enrollment_id')->filter()->unique()->values();
+            if ($touchedEnrollmentIds->isNotEmpty()) {
+                $allOpenByEnrollment = FeeCharge::query()
+                    ->where('student_id', $student->id)
+                    ->whereIn('enrollment_id', $touchedEnrollmentIds)
+                    ->whereIn('status', ['pendiente', 'parcial'])
+                    ->orderByRaw("CASE WHEN charge_type = 'matricula' THEN 0 ELSE 1 END")
+                    ->orderBy('due_date')
+                    ->orderBy('installment_number')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->groupBy('enrollment_id');
+
+                foreach ($allOpenByEnrollment as $enrCharges) {
+                    $firstUnpaidPrior = null;
+                    foreach ($enrCharges as $orderedCharge) {
+                        $paidInThisReceipt = $cleanAllocations[$orderedCharge->id] ?? 0.0;
+                        $remainingAfterReceipt = round(max(0.0, $orderedCharge->balance - $paidInThisReceipt), 2);
+
+                        if ($paidInThisReceipt > 0 && $firstUnpaidPrior !== null) {
+                            if ($firstUnpaidPrior->charge_type === 'matricula') {
+                                throw ValidationException::withMessages([
+                                    'allocations' => sprintf(
+                                        'Orden de prelación: los pagos deben aplicarse primero a la Matrícula ("%s", saldo ₡%s) antes de abonar a "%s".',
+                                        $firstUnpaidPrior->concept,
+                                        number_format($firstUnpaidPrior->balance, 2),
+                                        $orderedCharge->concept
+                                    ),
+                                ]);
+                            }
+
+                            throw ValidationException::withMessages([
+                                'allocations' => sprintf(
+                                    'Orden de prelación: debe cancelar primero la mensualidad más antigua ("%s", vence %s, saldo ₡%s) antes de abonar a "%s".',
+                                    $firstUnpaidPrior->concept,
+                                    $firstUnpaidPrior->due_date?->format('d/m/Y') ?? '—',
+                                    number_format($firstUnpaidPrior->balance, 2),
+                                    $orderedCharge->concept
+                                ),
+                            ]);
+                        }
+
+                        if ($remainingAfterReceipt > 0.01 && $firstUnpaidPrior === null) {
+                            $firstUnpaidPrior = $orderedCharge;
+                        }
+                    }
+                }
+            }
+
+            // Ordenar las aplicaciones del recibo siempre: Matrícula primero, luego mensualidad más antigua
+            $orderedCharges = $charges->sort(function (FeeCharge $a, FeeCharge $b): int {
+                $pa = $a->charge_type === 'matricula' ? 0 : 1;
+                $pb = $b->charge_type === 'matricula' ? 0 : 1;
+                if ($pa !== $pb) {
+                    return $pa <=> $pb;
+                }
+                $da = $a->due_date?->toDateString() ?? '9999-12-31';
+                $db = $b->due_date?->toDateString() ?? '9999-12-31';
+                if ($da !== $db) {
+                    return $da <=> $db;
+                }
+                if ((int) $a->installment_number !== (int) $b->installment_number) {
+                    return (int) $a->installment_number <=> (int) $b->installment_number;
+                }
+
+                return $a->id <=> $b->id;
+            });
+
             $receipt = PaymentReceipt::create([
                 'receipt_number' => PaymentReceipt::nextReceiptNumber(),
                 'student_id' => $student->id,
-                'enrollment_id' => $enrollmentId ?? $charges->first()?->enrollment_id,
+                'enrollment_id' => $enrollmentId ?? $orderedCharges->first()?->enrollment_id,
                 'payer_id' => $payerId,
                 'payment_method' => $paymentMethod,
                 'reference_number' => $referenceNumber,
@@ -684,8 +801,8 @@ class FinanceService
                 'cashier_id' => $userId,
             ]);
 
-            foreach ($cleanAllocations as $chargeId => $amount) {
-                $charge = $charges->get($chargeId);
+            foreach ($orderedCharges as $charge) {
+                $amount = $cleanAllocations[$charge->id];
                 PaymentAllocation::create([
                     'payment_receipt_id' => $receipt->id,
                     'fee_charge_id' => $charge->id,

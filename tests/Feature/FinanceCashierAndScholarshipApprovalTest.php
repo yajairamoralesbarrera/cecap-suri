@@ -93,13 +93,14 @@ it('switches cleanly between students in Caja without stale charge errors and em
     $chargeBMon = FeeCharge::where('student_id', $studentB->id)->where('charge_type', 'mensualidad')->firstOrFail();
 
     // Selecciona Alumna A, luego cambia a Alumna B e incluso simula una clave rezagada de Alumna A en charge_allocations
+    // Respeta orden de prelación: Matrícula completa (15,000) + abono parcial a Mensualidad 1 (11,250)
     Livewire::test(FinancePage::class)
         ->set('pay_student_id', $studentA->id)
         ->set('pay_student_id', $studentB->id)
         ->set('charge_allocations', [
             $chargeA->id => '15000',
-            $chargeBMat->id => '1250',
-            $chargeBMon->id => '25000',
+            $chargeBMat->id => '15000',
+            $chargeBMon->id => '11250',
         ])
         ->set('pay_method', 'sinpe_movil')
         ->set('pay_reference', '1212')
@@ -109,10 +110,10 @@ it('switches cleanly between students in Caja without stale charge errors and em
     $receipt = PaymentReceipt::where('student_id', $studentB->id)->firstOrFail();
     expect((float) $receipt->total_amount)->toBe(26250.0);
     expect((float) $chargeA->fresh()->paid_amount)->toBe(0.0);
-    expect((float) $chargeBMat->fresh()->paid_amount)->toBe(1250.0);
-    expect($chargeBMat->fresh()->status)->toBe('parcial');
-    expect((float) $chargeBMon->fresh()->paid_amount)->toBe(25000.0);
-    expect($chargeBMon->fresh()->status)->toBe('pagado');
+    expect((float) $chargeBMat->fresh()->paid_amount)->toBe(15000.0);
+    expect($chargeBMat->fresh()->status)->toBe('pagado');
+    expect((float) $chargeBMon->fresh()->paid_amount)->toBe(11250.0);
+    expect($chargeBMon->fresh()->status)->toBe('parcial');
 });
 
 it('enforces parametrizable Direction authorization threshold for scholarships >= 80% and respects customized thresholds', function () {
@@ -460,5 +461,114 @@ it('sets mensualidad due date to parametrizable day (default 15) and applies par
     expect((float) $natM1->late_fee_amount)->toBe(4500.0);
     expect((float) $natM1->net_amount)->toBe(34500.0);
 });
+
+it('strictly enforces payment priority: Matrícula first, then oldest Mensualidad, and distributes totals automatically', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $this->actingAs($admin);
+
+    $cat = AcademicCategory::create(['code' => 'CAT-PREL', 'name' => 'Belleza', 'created_by' => $admin->id]);
+    $shift = AcademicShift::create(['code' => 'MAN-PREL', 'name' => 'Mañana', 'start_time' => '08:00', 'end_time' => '12:00']);
+    $mod = AcademicModality::create(['code' => 'PRES-PREL', 'name' => 'Presencial']);
+
+    $course = Course::create([
+        'academic_category_id' => $cat->id,
+        'code' => 'BEL-101',
+        'name' => 'Estilismo Profesional',
+        'program_type' => 'curso_corto',
+        'required_documents' => ['cedula_dimex'],
+        'created_by' => $admin->id,
+    ]);
+
+    $nextMonthStart = now()->copy()->addMonthNoOverflow()->startOfMonth();
+    $edition = CourseEdition::create([
+        'course_id' => $course->id,
+        'code' => 'BEL-2027-I',
+        'name' => 'Cohorte Belleza I',
+        'shift_id' => $shift->id,
+        'modality_id' => $mod->id,
+        'start_date' => $nextMonthStart->toDateString(),
+        'end_date' => $nextMonthStart->copy()->addMonths(3)->toDateString(),
+        'max_capacity' => 20,
+        'enrollment_fee' => 15000,
+        'monthly_fee' => 25000,
+        'installments_count' => 2,
+        'status' => 'abierta',
+        'created_by' => $admin->id,
+    ]);
+
+    $student = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Camila',
+        'last_name' => 'Brenes',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-6262-7373',
+        'email' => 'camila.brenes@cecap.or.cr',
+        'phone' => '8888-6262',
+        'gender' => 'femenino',
+        'birth_date' => '1998-03-10',
+        'education_level' => 'bachillerato_secundaria',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    $enrollment = app(EnrollmentService::class)->createPresencialEnrollment($student, $edition, ['cedula_dimex'], true);
+
+    $mat = FeeCharge::where('enrollment_id', $enrollment->id)->where('charge_type', 'matricula')->firstOrFail();
+    $m1 = FeeCharge::where('enrollment_id', $enrollment->id)->where('installment_number', 1)->firstOrFail();
+    $m2 = FeeCharge::where('enrollment_id', $enrollment->id)->where('installment_number', 2)->firstOrFail();
+
+    // 1. Intentar pagar Mensualidad 1 sin cancelar Matrícula -> BLOQUEADO
+    Livewire::test(FinancePage::class)
+        ->set('pay_student_id', $student->id)
+        ->set('charge_allocations', [
+            $mat->id => '5000',
+            $m1->id => '10000',
+            $m2->id => '0',
+        ])
+        ->call('collectPayment')
+        ->assertHasErrors('allocations');
+
+    // 2. Intentar pagar Mensualidad 2 saltándose Mensualidad 1 (aunque Matrícula esté completa) -> BLOQUEADO
+    Livewire::test(FinancePage::class)
+        ->set('pay_student_id', $student->id)
+        ->set('charge_allocations', [
+            $mat->id => '15000',
+            $m1->id => '0',
+            $m2->id => '10000',
+        ])
+        ->call('collectPayment')
+        ->assertHasErrors('allocations');
+
+    // 3. Usar Distribución Automática por Prelación con ₡25,000 -> aplica ₡15,000 a Matrícula y ₡10,000 a Mensualidad 1 (₡0 a Mensualidad 2)
+    Livewire::test(FinancePage::class)
+        ->set('pay_student_id', $student->id)
+        ->set('pay_total_amount', 25000)
+        ->call('distributeTotalAmount')
+        ->assertSet('charge_allocations.'.$mat->id, '15000')
+        ->assertSet('charge_allocations.'.$m1->id, '10000')
+        ->assertSet('charge_allocations.'.$m2->id, '0')
+        ->call('collectPayment')
+        ->assertHasNoErrors();
+
+    expect($mat->fresh()->status)->toBe('pagado');
+    expect((float) $m1->fresh()->paid_amount)->toBe(10000.0);
+    expect($m1->fresh()->status)->toBe('parcial');
+    expect((float) $m2->fresh()->paid_amount)->toBe(0.0);
+
+    // 4. Siguiente abono de ₡20,000 distribuido automáticamente -> liquida saldo de Mensualidad 1 (₡15,000) y abona ₡5,000 a Mensualidad 2
+    Livewire::test(FinancePage::class)
+        ->set('pay_student_id', $student->id)
+        ->set('pay_total_amount', 20000)
+        ->call('distributeTotalAmount')
+        ->assertSet('charge_allocations.'.$m1->id, '15000')
+        ->assertSet('charge_allocations.'.$m2->id, '5000')
+        ->call('collectPayment')
+        ->assertHasNoErrors();
+
+    expect($m1->fresh()->status)->toBe('pagado');
+    expect((float) $m2->fresh()->paid_amount)->toBe(5000.0);
+    expect($m2->fresh()->status)->toBe('parcial');
+});
+
 
 

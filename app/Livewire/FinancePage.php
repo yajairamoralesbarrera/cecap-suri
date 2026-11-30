@@ -36,6 +36,8 @@ class FinancePage extends Component
 
     public string $pay_notes = '';
 
+    public float|string $pay_total_amount = '';
+
     public array $charge_allocations = [];
 
     // Becas (0-100% o monto fijo sin alterar monto bruto)
@@ -84,6 +86,7 @@ class FinancePage extends Component
     public function updatedPayStudentId(): void
     {
         $this->charge_allocations = [];
+        $this->pay_total_amount = '';
         $this->resetValidation();
 
         $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
@@ -93,8 +96,9 @@ class FinancePage extends Component
             return;
         }
 
+        $financeService = app(FinanceService::class);
         // Aplicar automáticamente recargo único por mora a mensualidades vencidas de esta alumna (si aplica)
-        app(FinanceService::class)->applyOverdueLateFees($studentId);
+        $financeService->applyOverdueLateFees($studentId);
 
         $student = Student::with('sponsorPayer')->find($studentId);
         if ($student) {
@@ -104,14 +108,34 @@ class FinancePage extends Component
             }
         }
 
-        $charges = FeeCharge::where('student_id', $studentId)
-            ->whereIn('status', ['pendiente', 'parcial'])
-            ->orderBy('due_date')
-            ->get();
+        $charges = $financeService->openChargesInPriorityOrder($studentId);
 
         foreach ($charges as $c) {
             $this->charge_allocations[$c->id] = (string) $c->balance;
         }
+    }
+
+    public function distributeTotalAmount(FinanceService $financeService): void
+    {
+        $this->resetValidation();
+        $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
+        if (! $studentId) {
+            return;
+        }
+
+        $amount = round((float) ($this->pay_total_amount === '' ? 0 : $this->pay_total_amount), 2);
+        if ($amount <= 0) {
+            $this->addError('pay_total_amount', 'Ingrese un monto total a abonar mayor a ₡0 para distribuirlo automáticamente.');
+
+            return;
+        }
+
+        $student = Student::findOrFail($studentId);
+        $this->charge_allocations = $financeService->distributeAmountByPriority($student, $amount);
+        $this->feedback = sprintf(
+            'Monto de ₡%s distribuido automáticamente por prelación (1.º Matrícula → 2.º Mensualidad más antigua).',
+            number_format($amount, 2)
+        );
     }
 
     public function applyOverdueLateFeesAction(FinanceService $financeService): void
@@ -139,8 +163,7 @@ class FinancePage extends Component
 
         // Filtrar estrictamente a los cargos abiertos de la alumna actualmente seleccionada
         // para evitar que queden IDs rezagados al cambiar de alumna en Caja.
-        $validChargeIds = FeeCharge::where('student_id', $studentId)
-            ->whereIn('status', ['pendiente', 'parcial'])
+        $validChargeIds = $financeService->openChargesInPriorityOrder($studentId)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -170,7 +193,7 @@ class FinancePage extends Component
             return;
         }
 
-        $this->reset(['pay_reference', 'pay_notes', 'charge_allocations']);
+        $this->reset(['pay_reference', 'pay_notes', 'pay_total_amount', 'charge_allocations']);
         $this->updatedPayStudentId();
         $this->feedback = sprintf('Recibo %s emitido por ₡%s.', $receipt->receipt_number, number_format((float) $receipt->total_amount, 2));
     }
@@ -325,10 +348,7 @@ class FinancePage extends Component
 
         $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
         $studentCharges = $studentId
-            ? FeeCharge::where('student_id', $studentId)
-                ->whereIn('status', ['pendiente', 'parcial'])
-                ->orderBy('due_date')
-                ->get()
+            ? $financeService->openChargesInPriorityOrder($studentId)
             : collect();
 
         $overdueCharges = FeeCharge::with(['student', 'enrollment.edition.course'])
