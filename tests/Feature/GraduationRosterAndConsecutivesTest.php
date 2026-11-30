@@ -466,11 +466,15 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
 
     app(EnrollmentService::class)->createPresencialEnrollment($student, $edition, ['cedula_dimex'], true);
 
-    // Configurar Directora manual en InstitutionSetting (también soporta selección por usuario/rol)
+    // Configurar Coordinadora Académica y Profesora de Habilidades Blandas (la Carta HB NO la firma la coordinadora de área/curso)
     $setting = InstitutionSetting::query()->firstOrFail();
     $setting->update([
         'director_name' => 'MSc. Gabriela Jiménez',
         'director_title' => 'Directora General CeCap',
+        'academic_coordinator_name' => 'Licda. Carolina Alvarado',
+        'academic_coordinator_title' => 'Coordinadora Académica',
+        'soft_skills_teacher_name' => 'Prof. Laura Méndez',
+        'soft_skills_teacher_title' => 'Profesora de Habilidades Blandas',
         'soft_skills_min_attendance_percent' => 80.00,
     ]);
     InstitutionSetting::clearCache();
@@ -516,7 +520,7 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
 
     expect(InstitutionSetting::current()->softSkillsMinAttendancePercent())->toBe(75.0);
 
-    // Ahora sí puede emitir la Carta con las 3 habilidades cursadas + Directora y Coordinadora del curso
+    // Ahora sí puede emitir la Carta con las 3 habilidades cursadas + Coordinadora Académica y Profesora de Habilidades Blandas (NO la coordinadora de área/curso)
     $this->get(route('pdf.habilidades', ['student' => $student, 'course_id' => $course->id, 'vista' => 'html']))
         ->assertOk()
         ->assertSee('Carta Oficial de Habilidades Blandas Cursadas')
@@ -526,7 +530,9 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
         ->assertSee('Liderazgo y Trabajo en Equipo')
         ->assertDontSee('Finanzas Personales')
         ->assertSee('75.0%')
-        ->assertSee('MSc. Gabriela Jiménez')
-        ->assertSee('Licda. Mariana Solís')
-        ->assertSee('Coordinadora de Emprendimiento');
+        ->assertSee('Licda. Carolina Alvarado')
+        ->assertSee('Coordinadora Académica')
+        ->assertSee('Prof. Laura Méndez')
+        ->assertSee('Profesora de Habilidades Blandas')
+        ->assertDontSee('Licda. Mariana Solís');
 });

@@ -703,6 +703,8 @@ class GraduationPage extends Component
             'softSkillsEligibilityByStudentId' => $softSkillsEligibilityByStudentId,
             'softSkillsMinAttendance' => $settings->softSkillsMinAttendancePercent(),
             'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'academicCoordinatorSignatory' => $settings->resolveAcademicCoordinatorSignatory(),
+            'softSkillsTeacherSignatory' => $settings->resolveSoftSkillsTeacherSignatory(null),
             'defaultCoordinatorSignatory' => $settings->resolveCoordinatorSignatory(null),
             'templates' => DiplomaTemplate::with('course')->where('is_active', true)->orderByDesc('is_default')->orderByDesc('id')->get(),
             'canAuthorizeSolvencyException' => Auth::user()->hasAnyRole(['direccion', 'super_admin']),

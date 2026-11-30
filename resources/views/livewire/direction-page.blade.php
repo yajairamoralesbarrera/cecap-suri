@@ -452,7 +452,27 @@
                             <input wire:model="set_academic_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora Académica">
                         </div>
                     </div>
-                    <p class="text-[11px] text-emerald-900">Cada curso puede además definir su propia <strong>Coordinadora del Curso</strong> en <strong>Académico → Cursos</strong> (por usuario o nombre manual); si no se especifica, el sistema usa la Coordinadora de Área o la Coordinadora Académica configurada aquí / por rol.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-emerald-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora de Habilidades Blandas (Firma Carta HB)</label>
+                            <select wire:model="set_soft_skills_teacher_user_id" class="cecap-input bg-white">
+                                <option value="">Automático (rol Profesora) o nombre manual</option>
+                                @foreach($users->where('is_active', true) as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->roles->pluck('name')->implode(', ') ?: 'sin rol' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual Prof. Habilidades Blandas</label>
+                            <input wire:model="set_soft_skills_teacher_name" type="text" class="cecap-input bg-white" placeholder="Ej. Prof. Laura Méndez">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo Prof. Habilidades Blandas</label>
+                            <input wire:model="set_soft_skills_teacher_title" type="text" class="cecap-input bg-white" placeholder="Profesora de Habilidades Blandas">
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-emerald-900">La <strong>Carta de Habilidades Blandas</strong> la firman siempre la <strong>Coordinadora Académica</strong> y la <strong>Profesora de Habilidades Blandas</strong>. Las Actas y Diplomas los firman la <strong>Directora</strong> y la <strong>Coordinadora del Curso / Área</strong> (configurable por curso en <strong>Académico → Cursos</strong>).</p>
                 </div>
             </div>
 

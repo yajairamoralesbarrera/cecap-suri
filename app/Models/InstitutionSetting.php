@@ -45,6 +45,9 @@ class InstitutionSetting extends Model
         'academic_coordinator_user_id',
         'academic_coordinator_name',
         'academic_coordinator_title',
+        'soft_skills_teacher_user_id',
+        'soft_skills_teacher_name',
+        'soft_skills_teacher_title',
         'updated_by',
     ];
 
@@ -99,6 +102,7 @@ class InstitutionSetting extends Model
                 'director_name' => 'Dirección General CeCap',
                 'director_title' => 'Directora General',
                 'academic_coordinator_title' => 'Coordinadora Académica',
+                'soft_skills_teacher_title' => 'Profesora de Habilidades Blandas',
                 'enabled_modules' => json_encode(array_fill_keys(array_keys(config('cecap.modules', [])), true)),
                 'receipt_prefix' => 'REC',
             ];
@@ -162,36 +166,13 @@ class InstitutionSetting extends Model
     }
 
     /**
-     * Resuelve la Coordinadora firmante (por curso, por categoría, institucional o por rol 'coordinacion_academica').
+     * Resuelve siempre la Coordinadora Académica institucional (sin sustituirla por Coordinadora de Área/Curso).
      *
      * @return array{name: string, title: string, source: string}
      */
-    public function resolveCoordinatorSignatory(?Course $course = null): array
+    public function resolveAcademicCoordinatorSignatory(): array
     {
         $defaultTitle = trim((string) ($this->academic_coordinator_title ?: 'Coordinadora Académica')) ?: 'Coordinadora Académica';
-
-        if ($course) {
-            $courseTitle = trim((string) ($course->coordinator_title ?: 'Coordinadora del Curso')) ?: 'Coordinadora del Curso';
-
-            if (! empty($course->coordinator_user_id)) {
-                $courseUser = User::query()->where('id', $course->coordinator_user_id)->where('is_active', true)->first();
-                if ($courseUser) {
-                    return ['name' => $courseUser->name, 'title' => $courseTitle, 'source' => 'curso_usuario'];
-                }
-            }
-
-            if (filled($course->coordinator_name)) {
-                return ['name' => trim((string) $course->coordinator_name), 'title' => $courseTitle, 'source' => 'curso_manual'];
-            }
-
-            $course->loadMissing('category');
-            if ($course->category) {
-                $catCoord = $course->category->coordinators()->where('users.is_active', true)->orderBy('users.id')->first();
-                if ($catCoord) {
-                    return ['name' => $catCoord->name, 'title' => 'Coordinadora de Área', 'source' => 'categoria_rol'];
-                }
-            }
-        }
 
         if (! empty($this->academic_coordinator_user_id)) {
             $coordUser = User::query()->where('id', $this->academic_coordinator_user_id)->where('is_active', true)->first();
@@ -215,6 +196,86 @@ class InstitutionSetting extends Model
         }
 
         return ['name' => 'Coordinación Académica', 'title' => $defaultTitle, 'source' => 'defecto'];
+    }
+
+    /**
+     * Resuelve la Profesora de Habilidades Blandas firmante de la Carta de Habilidades Blandas.
+     *
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolveSoftSkillsTeacherSignatory(?Student $student = null): array
+    {
+        $title = trim((string) ($this->soft_skills_teacher_title ?: 'Profesora de Habilidades Blandas')) ?: 'Profesora de Habilidades Blandas';
+
+        if (! empty($this->soft_skills_teacher_user_id)) {
+            $user = User::query()->where('id', $this->soft_skills_teacher_user_id)->where('is_active', true)->first();
+            if ($user) {
+                return ['name' => $user->name, 'title' => $title, 'source' => 'usuario'];
+            }
+        }
+
+        if (filled($this->soft_skills_teacher_name)) {
+            return ['name' => trim((string) $this->soft_skills_teacher_name), 'title' => $title, 'source' => 'manual'];
+        }
+
+        if ($student) {
+            $recorder = SoftSkillAttendance::with('recorder.roles')
+                ->where('student_id', $student->id)
+                ->latest('id')
+                ->get()
+                ->pluck('recorder')
+                ->filter(fn ($u) => $u && $u->is_active && $u->hasRole('profesora'))
+                ->first();
+
+            if ($recorder) {
+                return ['name' => $recorder->name, 'title' => $title, 'source' => 'asistencia_profesora'];
+            }
+        }
+
+        $roleTeacher = User::query()
+            ->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->where('name', 'profesora'))
+            ->orderBy('id')
+            ->first();
+
+        if ($roleTeacher) {
+            return ['name' => $roleTeacher->name, 'title' => $title, 'source' => 'rol_profesora'];
+        }
+
+        return ['name' => 'Profesora de Habilidades Blandas', 'title' => $title, 'source' => 'defecto'];
+    }
+
+    /**
+     * Resuelve la Coordinadora firmante de Actas/Diplomas (por curso, por categoría, institucional o por rol 'coordinacion_academica').
+     *
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolveCoordinatorSignatory(?Course $course = null): array
+    {
+        if ($course) {
+            $courseTitle = trim((string) ($course->coordinator_title ?: 'Coordinadora del Curso')) ?: 'Coordinadora del Curso';
+
+            if (! empty($course->coordinator_user_id)) {
+                $courseUser = User::query()->where('id', $course->coordinator_user_id)->where('is_active', true)->first();
+                if ($courseUser) {
+                    return ['name' => $courseUser->name, 'title' => $courseTitle, 'source' => 'curso_usuario'];
+                }
+            }
+
+            if (filled($course->coordinator_name)) {
+                return ['name' => trim((string) $course->coordinator_name), 'title' => $courseTitle, 'source' => 'curso_manual'];
+            }
+
+            $course->loadMissing('category');
+            if ($course->category) {
+                $catCoord = $course->category->coordinators()->where('users.is_active', true)->orderBy('users.id')->first();
+                if ($catCoord) {
+                    return ['name' => $catCoord->name, 'title' => 'Coordinadora de Área', 'source' => 'categoria_rol'];
+                }
+            }
+        }
+
+        return $this->resolveAcademicCoordinatorSignatory();
     }
 
     public function scholarshipApprovalThreshold(): float

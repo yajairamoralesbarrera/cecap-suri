@@ -548,7 +548,7 @@
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 class="text-base font-bold text-brand-950">Carta Oficial de Habilidades Blandas Cursadas</h2>
-                    <p class="text-xs text-slate-500">Emite una carta formal con todas las habilidades blandas cursadas para las alumnas que cumplan el % mínimo de asistencia parametrizable, firmada por la Directora y la Coordinadora de su curso.</p>
+                    <p class="text-xs text-slate-500">Emite una carta formal con todas las habilidades blandas cursadas para las alumnas que cumplan el % mínimo de asistencia parametrizable, firmada por la <strong>Coordinadora Académica</strong> y la <strong>Profesora de Habilidades Blandas</strong>.</p>
                 </div>
                 <div class="w-full sm:w-80">
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Curso / Cohorte</label>
@@ -568,8 +568,10 @@
                         <span class="font-mono font-bold">{{ number_format((float) $softSkillsMinAttendance, 0) }}%</span> de asistencia en Habilidades Blandas.
                     </div>
                     <div class="text-[11px] text-emerald-900">
-                        <strong>Firmantes actuales:</strong> Directora: <strong>{{ $directorSignatory['name'] }}</strong> ({{ $directorSignatory['title'] }}) · Coordinadora por defecto: <strong>{{ $defaultCoordinatorSignatory['name'] }}</strong>
-                        — configurable por usuario/rol o manual en <a href="{{ route('direccion') }}" class="underline font-semibold">Dirección → Tab 5</a> y por curso en <a href="{{ route('academico') }}" class="underline font-semibold">Académico → Cursos</a>.
+                        <strong>Firmantes de la Carta:</strong>
+                        <strong>{{ $academicCoordinatorSignatory['name'] }}</strong> ({{ $academicCoordinatorSignatory['title'] }}) ·
+                        <strong>{{ $softSkillsTeacherSignatory['name'] }}</strong> ({{ $softSkillsTeacherSignatory['title'] }})
+                        — configurable por usuario/rol o manual en <a href="{{ route('direccion') }}" class="underline font-semibold">Dirección → Tab 5</a>.
                     </div>
                 </div>
                 @if(auth()->user()->hasEffectivePermission('graduacion.manage') || auth()->user()->hasEffectivePermission('direccion.settings.manage'))
@@ -589,7 +591,7 @@
                         <th class="py-2 pr-3">Alumna / Curso</th>
                         <th class="py-2 pr-3">Asistencia Habilidades Blandas</th>
                         <th class="py-2 pr-3">Habilidades Blandas Cursadas</th>
-                        <th class="py-2 pr-3">Coordinadora Firma</th>
+                        <th class="py-2 pr-3">Firmantes Carta</th>
                         <th class="py-2">Carta PDF</th>
                     </tr>
                 </thead>
@@ -599,7 +601,6 @@
                             $ssStudent = $row['student'];
                             $ssCourse = $row['course'];
                             $ssEval = $row['eval'];
-                            $ssCoord = $ssCourse ? $ssCourse->resolvedCoordinator() : $defaultCoordinatorSignatory;
                         @endphp
                         <tr wire:key="ss-letter-{{ $ssStudent->id }}">
                             <td class="py-2.5 pr-3">
@@ -639,8 +640,8 @@
                                 @endif
                             </td>
                             <td class="py-2.5 pr-3 text-xs text-slate-700">
-                                <div class="font-semibold">{{ $ssCoord['name'] }}</div>
-                                <div class="text-[11px] text-slate-500">{{ $ssCoord['title'] }}</div>
+                                <div class="font-semibold">{{ $academicCoordinatorSignatory['name'] }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $softSkillsTeacherSignatory['name'] }}</div>
                             </td>
                             <td class="py-2.5">
                                 @if($ssEval['eligible'])

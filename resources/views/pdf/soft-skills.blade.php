@@ -29,8 +29,8 @@
             'attended_workshops' => collect(),
             'records' => $student->softSkills ?? collect(),
         ];
-        $director = $directorSignatory ?? $settings->resolveDirectorSignatory();
-        $coordinator = $coordinatorSignatory ?? $settings->resolveCoordinatorSignatory($course ?? null);
+        $academicCoordinator = $academicCoordinatorSignatory ?? $settings->resolveAcademicCoordinatorSignatory();
+        $softSkillsTeacher = $softSkillsTeacherSignatory ?? $settings->resolveSoftSkillsTeacherSignatory($student);
     @endphp
 
     <div class="header">
@@ -124,13 +124,13 @@
         <tr>
             <td>
                 <div class="sig-line"></div>
-                <strong>{{ $director['name'] }}</strong><br>
-                <span style="font-size:10px; color:#475569;">{{ $director['title'] }}</span>
+                <strong>{{ $academicCoordinator['name'] }}</strong><br>
+                <span style="font-size:10px; color:#475569;">{{ $academicCoordinator['title'] }}</span>
             </td>
             <td>
                 <div class="sig-line"></div>
-                <strong>{{ $coordinator['name'] }}</strong><br>
-                <span style="font-size:10px; color:#475569;">{{ $coordinator['title'] }}</span>
+                <strong>{{ $softSkillsTeacher['name'] }}</strong><br>
+                <span style="font-size:10px; color:#475569;">{{ $softSkillsTeacher['title'] }}</span>
             </td>
         </tr>
     </table>
