@@ -1,12 +1,8 @@
 @component('layouts.guest', ['title' => 'Restablecer Contraseña'])
 <div class="mx-auto max-w-md">
     <div class="cecap-card space-y-5">
-        <div class="text-center space-y-3 border-b border-slate-100 pb-4">
-            <div class="flex items-center justify-center gap-4">
-                <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-16 w-auto max-h-16 object-contain">
-                <span class="h-12 w-px bg-slate-200"></span>
-                <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-16 w-auto max-h-16 rounded-lg object-contain">
-            </div>
+        <div class="text-center space-y-2.5 border-b border-slate-100 pb-4">
+            <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="mx-auto h-24 w-auto max-h-24 object-contain">
             <div>
                 <h1 class="text-xl font-bold text-brand-950">Definir Nueva Contraseña</h1>
                 <p class="text-sm text-slate-600 mt-1">Ingrese su nueva contraseña institucional (mínimo 8 caracteres).</p>

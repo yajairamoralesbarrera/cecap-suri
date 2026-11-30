@@ -1,15 +1,11 @@
 @component('layouts.guest', ['title' => 'Iniciar Sesión'])
 <div class="mx-auto max-w-md">
     <div class="cecap-card space-y-6">
-        <div class="text-center space-y-3">
-            <div class="flex items-center justify-center gap-4">
-                <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-20 w-auto max-h-20 object-contain">
-                <span class="h-14 w-px bg-slate-200"></span>
-                <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-20 w-auto max-h-20 rounded-lg object-contain">
-            </div>
+        <div class="text-center space-y-2.5">
+            <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="mx-auto h-28 w-auto max-h-28 object-contain">
             <div>
                 <h1 class="text-xl font-bold text-brand-950">Ingreso a la Plataforma</h1>
-                <p class="text-sm text-slate-500">SIGECAP · CeCap — SURÍ Proyecto Educativo, Costa Rica</p>
+                <p class="text-sm text-slate-500">CeCap — SURÍ Proyecto Educativo, Costa Rica</p>
             </div>
         </div>
 

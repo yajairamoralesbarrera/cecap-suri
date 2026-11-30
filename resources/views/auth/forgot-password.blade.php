@@ -1,14 +1,10 @@
 @component('layouts.guest', ['title' => 'Recuperar Contraseña'])
 <div class="mx-auto max-w-4xl space-y-6">
-    <div class="text-center space-y-3">
-        <div class="flex items-center justify-center gap-4">
-            <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-16 w-auto max-h-16 object-contain">
-            <span class="h-12 w-px bg-slate-200"></span>
-            <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-16 w-auto max-h-16 rounded-lg object-contain">
-        </div>
+    <div class="text-center space-y-2.5">
+        <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="mx-auto h-24 w-auto max-h-24 object-contain">
         <div>
             <h1 class="text-2xl font-bold text-brand-950">Recuperación Dual de Contraseña</h1>
-            <p class="text-sm text-slate-600">Elija el método más conveniente para restablecer el acceso a su cuenta SIGECAP — CeCap SURÍ.</p>
+            <p class="text-sm text-slate-600">Elija el método más conveniente para restablecer el acceso a su cuenta CeCap SURÍ.</p>
         </div>
     </div>
 
