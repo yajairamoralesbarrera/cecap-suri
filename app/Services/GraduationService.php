@@ -68,7 +68,7 @@ class GraduationService
         if (! $eval['grade_passed'] || ! $eval['attendance_passed']) {
             throw ValidationException::withMessages([
                 'eligibility' => sprintf(
-                    'La alumna no cumple requisitos académicos (Nota %.2f/%.2f, Asistencia %.2f%%/%.2f%%).',
+                    'La alumna no cumple requisitos académicos (Nota %.2f/100 [mín. %.0f], Asistencia %.1f%% [mín. %.0f%%]).',
                     $eval['final_grade'],
                     $eval['min_grade'],
                     $eval['attendance_percent'],

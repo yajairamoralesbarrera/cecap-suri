@@ -121,18 +121,18 @@
                             </td>
                             <td class="py-2.5 pr-3 text-xs">
                                 <span class="font-bold {{ $ev['grade_passed'] ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ number_format($ev['final_grade'], 1) }} / {{ number_format($ev['min_grade'], 0) }}
+                                    {{ number_format($ev['final_grade'], 1) }} / 100
                                 </span>
                                 <div class="text-[11px] {{ $ev['grade_passed'] ? 'text-emerald-700' : 'text-rose-600' }}">
-                                    {{ $ev['grade_passed'] ? 'Aprobada' : 'Insuficiente' }}
+                                    {{ $ev['grade_passed'] ? 'Aprobada' : 'Insuficiente' }} (mín. {{ number_format($ev['min_grade'], 0) }})
                                 </div>
                             </td>
                             <td class="py-2.5 pr-3 text-xs">
                                 <span class="font-bold {{ $ev['attendance_passed'] ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ number_format($ev['attendance_percent'], 0) }}% / {{ number_format($ev['min_attendance'], 0) }}%
+                                    {{ number_format($ev['attendance_percent'], 0) }}%
                                 </span>
                                 <div class="text-[11px] {{ $ev['attendance_passed'] ? 'text-emerald-700' : 'text-rose-600' }}">
-                                    {{ $ev['attendance_passed'] ? 'Cumple' : 'Bajo mínimo' }}
+                                    {{ $ev['attendance_passed'] ? 'Cumple' : 'Bajo mínimo' }} (mín. {{ number_format($ev['min_attendance'], 0) }}%)
                                 </div>
                             </td>
                             <td class="py-2.5 pr-3 text-xs">

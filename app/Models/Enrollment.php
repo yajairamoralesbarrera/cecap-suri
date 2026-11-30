@@ -267,7 +267,7 @@ class Enrollment extends Model
         if ($grades->isNotEmpty()) {
             $finalGrade = $this->calculateFinalGrade();
             if ($finalGrade < $minGrade) {
-                $reasons[] = sprintf('nota final %.2f/%.2f', $finalGrade, $minGrade);
+                $reasons[] = sprintf('nota final %.1f/100 (mín. %.0f)', $finalGrade, $minGrade);
             }
             $bySubject = $grades->whereNotNull('course_subject_id')->groupBy('course_subject_id');
             foreach ($bySubject as $subjectGrades) {
@@ -277,7 +277,7 @@ class Enrollment extends Model
                     : round((float) $subjectGrades->avg('score'), 2);
                 if ($avg < $minGrade) {
                     $subName = $subjectGrades->first()?->subject?->name ?? 'materia';
-                    $reasons[] = sprintf('materia %s sin aprobar (%.2f/%.2f)', $subName, $avg, $minGrade);
+                    $reasons[] = sprintf('materia %s sin aprobar (%.1f/100, mín. %.0f)', $subName, $avg, $minGrade);
                 }
             }
         }
