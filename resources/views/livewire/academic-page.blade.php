@@ -148,6 +148,29 @@
                         </div>
                     </div>
 
+                    <div class="rounded-xl bg-emerald-50/70 p-3.5 border border-emerald-200 space-y-2.5">
+                        <div class="text-xs font-bold text-emerald-950">Coordinadora del Curso (Firma en Actas, Diplomas y Cartas de Habilidades Blandas)</div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Usuario del Sistema (por Rol)</label>
+                                <select wire:model="course_coordinator_user_id" class="cecap-input bg-white">
+                                    <option value="">Automática (Coordinadora de Área / Académica)</option>
+                                    @foreach($coordinatorUsers as $cu)
+                                        <option value="{{ $cu->id }}">{{ $cu->name }} ({{ $cu->roles->pluck('name')->implode(', ') ?: 'usuario' }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual (si no elige usuario)</label>
+                                <input wire:model="course_coordinator_name" type="text" class="cecap-input bg-white" placeholder="Opcional">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo en Firma</label>
+                                <input wire:model="course_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora del Curso">
+                            </div>
+                        </div>
+                    </div>
+
                     @if(in_array($course_program_type, ['curso_tecnico', 'programa'], true))
                         @php $isPrograma = $course_program_type === 'programa'; @endphp
                         <div class="rounded-xl border {{ $isPrograma ? 'border-brand-300 bg-brand-50/70' : 'border-amber-300 bg-amber-50/70' }} p-4 space-y-3">
@@ -364,6 +387,28 @@
                                                             <span>{{ $documentTypes[$docKey] ?? $docKey }}</span>
                                                         </label>
                                                     @endforeach
+                                                </div>
+                                            </div>
+                                            <div class="rounded-xl bg-emerald-50/70 p-3 border border-emerald-200 space-y-2">
+                                                <div class="text-xs font-bold text-emerald-950">Coordinadora del Curso (Firma en Actas, Diplomas y Carta de Habilidades Blandas)</div>
+                                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Usuario del Sistema (por Rol)</label>
+                                                        <select wire:model="course_coordinator_user_id" class="cecap-input bg-white">
+                                                            <option value="">Automática (Coordinadora de Área / Académica)</option>
+                                                            @foreach($coordinatorUsers as $cu)
+                                                                <option value="{{ $cu->id }}">{{ $cu->name }} ({{ $cu->roles->pluck('name')->implode(', ') ?: 'usuario' }})</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual (opcional)</label>
+                                                        <input wire:model="course_coordinator_name" type="text" class="cecap-input bg-white" placeholder="Opcional">
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo en Firma</label>
+                                                        <input wire:model="course_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora del Curso">
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div class="flex flex-wrap gap-2">

@@ -411,3 +411,122 @@ it('supports two-step draft approval per student, definitive course Acta submiss
         ->assertOk()
         ->assertSee('EXCELENCIA ACADÉMICA');
 });
+
+it('enforces parametrizable soft skills minimum attendance for the Soft Skills Letter and uses dynamic Director and Course Coordinator signatories', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $this->actingAs($admin);
+
+    $cat = AcademicCategory::create(['code' => 'CAT-HB', 'name' => 'Desarrollo Humano', 'created_by' => $admin->id]);
+    $shift = AcademicShift::create(['code' => 'MAN-HB', 'name' => 'Mañana', 'start_time' => '08:00', 'end_time' => '12:00']);
+    $mod = AcademicModality::create(['code' => 'PRES-HB', 'name' => 'Presencial']);
+
+    $course = Course::create([
+        'academic_category_id' => $cat->id,
+        'code' => 'EMP-101',
+        'name' => 'Emprendimiento Femenino',
+        'program_type' => 'curso_corto',
+        'min_passing_grade' => 70,
+        'min_attendance_percent' => 80,
+        'coordinator_name' => 'Licda. Mariana Solís',
+        'coordinator_title' => 'Coordinadora de Emprendimiento',
+        'required_documents' => ['cedula_dimex'],
+        'created_by' => $admin->id,
+    ]);
+
+    $edition = CourseEdition::create([
+        'course_id' => $course->id,
+        'code' => 'EMP-2026-01',
+        'name' => 'Cohorte HB',
+        'shift_id' => $shift->id,
+        'modality_id' => $mod->id,
+        'start_date' => '2026-08-01',
+        'end_date' => '2026-11-30',
+        'max_capacity' => 20,
+        'enrollment_fee' => 0,
+        'monthly_fee' => 0,
+        'installments_count' => 1,
+        'status' => 'abierta',
+        'created_by' => $admin->id,
+    ]);
+
+    $student = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Elena',
+        'last_name' => 'Quesada',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-7777-8888',
+        'email' => 'elena.quesada@cecap.or.cr',
+        'phone' => '8888-7788',
+        'gender' => 'femenino',
+        'birth_date' => '1993-02-14',
+        'education_level' => 'bachillerato_secundaria',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    app(EnrollmentService::class)->createPresencialEnrollment($student, $edition, ['cedula_dimex'], true);
+
+    // Configurar Directora manual en InstitutionSetting (también soporta selección por usuario/rol)
+    $setting = InstitutionSetting::query()->firstOrFail();
+    $setting->update([
+        'director_name' => 'MSc. Gabriela Jiménez',
+        'director_title' => 'Directora General CeCap',
+        'soft_skills_min_attendance_percent' => 80.00,
+    ]);
+    InstitutionSetting::clearCache();
+
+    // Crear 4 semanas de Habilidades Blandas: Elena asiste a 3 (75%) y falta a 1
+    $topics = [
+        ['Comunicación Asertiva', 'presente', '2026-09-07'],
+        ['Inteligencia Emocional', 'presente', '2026-09-14'],
+        ['Liderazgo y Trabajo en Equipo', 'justificada', '2026-09-21'],
+        ['Finanzas Personales', 'ausente', '2026-09-28'],
+    ];
+
+    foreach ($topics as [$label, $status, $date]) {
+        $week = \App\Models\SoftSkillWeek::create([
+            'week_start_date' => $date,
+            'week_end_date' => $date,
+            'label' => $label,
+            'has_session' => true,
+            'created_by' => $admin->id,
+        ]);
+
+        \App\Models\SoftSkillAttendance::create([
+            'soft_skill_week_id' => $week->id,
+            'student_id' => $student->id,
+            'status' => $status,
+            'attended_date' => $date,
+            'recorded_by' => $admin->id,
+        ]);
+    }
+
+    // Con mínimo en 80% -> Elena tiene 75% -> BLOQUEADA (HTTP 422)
+    $this->get(route('pdf.habilidades', ['student' => $student, 'course_id' => $course->id]))
+        ->assertStatus(422);
+
+    // Parametrizar mínimo de asistencia a 75% desde Graduación
+    Livewire::test(GraduationPage::class)
+        ->set('tab', 'soft_skills')
+        ->set('cfg_soft_skills_min_attendance', 75)
+        ->call('saveSoftSkillsMinAttendance')
+        ->assertHasNoErrors()
+        ->assertSee('Elena Quesada')
+        ->assertSee('Carta Hab. Blandas PDF');
+
+    expect(InstitutionSetting::current()->softSkillsMinAttendancePercent())->toBe(75.0);
+
+    // Ahora sí puede emitir la Carta con las 3 habilidades cursadas + Directora y Coordinadora del curso
+    $this->get(route('pdf.habilidades', ['student' => $student, 'course_id' => $course->id, 'vista' => 'html']))
+        ->assertOk()
+        ->assertSee('Carta Oficial de Habilidades Blandas Cursadas')
+        ->assertSee('Elena Quesada')
+        ->assertSee('Comunicación Asertiva')
+        ->assertSee('Inteligencia Emocional')
+        ->assertSee('Liderazgo y Trabajo en Equipo')
+        ->assertDontSee('Finanzas Personales')
+        ->assertSee('75.0%')
+        ->assertSee('MSc. Gabriela Jiménez')
+        ->assertSee('Licda. Mariana Solís')
+        ->assertSee('Coordinadora de Emprendimiento');
+});

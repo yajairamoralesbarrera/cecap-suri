@@ -397,6 +397,63 @@
                         </div>
                     </div>
                 </div>
+                <div class="md:col-span-3 rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-4">
+                    <div class="text-xs font-bold uppercase tracking-wide text-emerald-950">Graduación, Carta de Habilidades Blandas y Firmantes Oficiales (Directora / Coordinadora)</div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-950 mb-1">% Mínimo Asistencia — Carta Habilidades Blandas *</label>
+                            <input wire:model="set_soft_skills_min_attendance" type="number" step="0.5" min="0" max="100" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-emerald-900">Porcentaje mínimo de sesiones cursadas para emitir la Carta de Habilidades Blandas (defecto <strong>80%</strong>).</p>
+                        </div>
+                        <div class="md:col-span-2 flex items-center">
+                            <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-emerald-950 cursor-pointer">
+                                <input type="checkbox" wire:model="set_require_solvency" class="h-4 w-4 rounded text-brand-900">
+                                <span>Exigir solvencia financiera para graduación (salvo excepción de Dirección)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-emerald-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Directora (Usuario por Rol)</label>
+                            <select wire:model="set_director_user_id" class="cecap-input bg-white">
+                                <option value="">Automático (rol Dirección) o nombre manual</option>
+                                @foreach($users->where('is_active', true) as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->roles->pluck('name')->implode(', ') ?: 'sin rol' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual Directora (si no usa usuario)</label>
+                            <input wire:model="set_director_name" type="text" class="cecap-input bg-white" placeholder="Ej. Licda. Ana Morales">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo Directora en Documentos</label>
+                            <input wire:model="set_director_title" type="text" class="cecap-input bg-white" placeholder="Directora General">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-emerald-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Coordinadora Académica (Usuario por Rol)</label>
+                            <select wire:model="set_academic_coordinator_user_id" class="cecap-input bg-white">
+                                <option value="">Automático (rol Coordinación) o nombre manual</option>
+                                @foreach($users->where('is_active', true) as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->roles->pluck('name')->implode(', ') ?: 'sin rol' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual Coordinadora General</label>
+                            <input wire:model="set_academic_coordinator_name" type="text" class="cecap-input bg-white" placeholder="Opcional (o asignar por curso en Académico)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo Coordinadora en Documentos</label>
+                            <input wire:model="set_academic_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora Académica">
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-emerald-900">Cada curso puede además definir su propia <strong>Coordinadora del Curso</strong> en <strong>Académico → Cursos</strong> (por usuario o nombre manual); si no se especifica, el sistema usa la Coordinadora de Área o la Coordinadora Académica configurada aquí / por rol.</p>
+                </div>
             </div>
 
             <div class="space-y-4">
@@ -412,10 +469,6 @@
                     <label class="block text-sm font-semibold text-slate-700 mb-1">Mensaje Parametrizable de Parámetro de Género (/inscripcion) *</label>
                     <textarea wire:model="set_gender_policy_message" rows="2" required class="cecap-input"></textarea>
                 </div>
-                <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-800 cursor-pointer">
-                    <input type="checkbox" wire:model="set_require_solvency" class="h-4 w-4 rounded text-brand-900">
-                    <span>Exigir solvencia financiera para graduación (salvo excepción de Dirección)</span>
-                </label>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">

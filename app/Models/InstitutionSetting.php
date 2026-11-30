@@ -27,6 +27,7 @@ class InstitutionSetting extends Model
         'attention_hours',
         'gender_policy_message',
         'require_financial_solvency_for_graduation',
+        'soft_skills_min_attendance_percent',
         'scholarship_direction_approval_threshold',
         'late_fee_percent',
         'monthly_due_day',
@@ -40,6 +41,10 @@ class InstitutionSetting extends Model
         'diploma_footer_text',
         'director_name',
         'director_title',
+        'director_user_id',
+        'academic_coordinator_user_id',
+        'academic_coordinator_name',
+        'academic_coordinator_title',
         'updated_by',
     ];
 
@@ -48,6 +53,7 @@ class InstitutionSetting extends Model
         return [
             'online_enrollment_provisional_days' => 'integer',
             'require_financial_solvency_for_graduation' => 'boolean',
+            'soft_skills_min_attendance_percent' => 'decimal:2',
             'scholarship_direction_approval_threshold' => 'decimal:2',
             'late_fee_percent' => 'decimal:2',
             'monthly_due_day' => 'integer',
@@ -81,6 +87,7 @@ class InstitutionSetting extends Model
                 'attention_hours' => 'Lunes a Viernes de 8:00 a.m. a 4:30 p.m. · Sábados de 8:00 a.m. a 12:00 m.d.',
                 'gender_policy_message' => 'Actualmente nuestros programas de formación técnica y capacitación están dirigidos exclusivamente a mujeres, por lo que esta solicitud no cumple con los parámetros de ingreso de la institución.',
                 'require_financial_solvency_for_graduation' => true,
+                'soft_skills_min_attendance_percent' => 80.00,
                 'scholarship_direction_approval_threshold' => 80.00,
                 'late_fee_percent' => 10.00,
                 'monthly_due_day' => 15,
@@ -89,6 +96,9 @@ class InstitutionSetting extends Model
                 'graduation_next_asiento' => 1,
                 'graduation_act_prefix' => 'ACTA',
                 'graduation_next_act_number' => 1,
+                'director_name' => 'Dirección General CeCap',
+                'director_title' => 'Directora General',
+                'academic_coordinator_title' => 'Coordinadora Académica',
                 'enabled_modules' => json_encode(array_fill_keys(array_keys(config('cecap.modules', [])), true)),
                 'receipt_prefix' => 'REC',
             ];
@@ -99,6 +109,112 @@ class InstitutionSetting extends Model
         $instance->exists = isset($attributes['id']);
 
         return $instance;
+    }
+
+    public function softSkillsMinAttendancePercent(): float
+    {
+        $value = $this->soft_skills_min_attendance_percent;
+
+        return is_numeric($value) ? round(max(0.0, min(100.0, (float) $value)), 2) : 80.00;
+    }
+
+    /**
+     * Resuelve el firmante de Dirección:
+     * 1) Usuario asignado explícitamente (director_user_id)
+     * 2) Nombre manual parametrizado (si difiere del genérico por defecto)
+     * 3) Usuario activo con rol 'direccion'
+     * 4) Fallback al campo director_name / 'Dirección General'
+     *
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolveDirectorSignatory(): array
+    {
+        $title = trim((string) ($this->director_title ?: 'Directora General')) ?: 'Directora General';
+
+        if (! empty($this->director_user_id)) {
+            $user = User::query()->where('id', $this->director_user_id)->where('is_active', true)->first();
+            if ($user) {
+                return ['name' => $user->name, 'title' => $title, 'source' => 'usuario'];
+            }
+        }
+
+        $manual = trim((string) ($this->director_name ?? ''));
+        $genericDefaults = ['', 'Dirección General', 'Dirección General CeCap', 'Dirección'];
+        if ($manual !== '' && ! in_array($manual, $genericDefaults, true)) {
+            return ['name' => $manual, 'title' => $title, 'source' => 'manual'];
+        }
+
+        $roleUser = User::query()
+            ->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->where('name', 'direccion'))
+            ->orderBy('id')
+            ->first();
+
+        if ($roleUser) {
+            return ['name' => $roleUser->name, 'title' => $title, 'source' => 'rol_direccion'];
+        }
+
+        return [
+            'name' => $manual !== '' ? $manual : 'Dirección General CeCap',
+            'title' => $title,
+            'source' => 'defecto',
+        ];
+    }
+
+    /**
+     * Resuelve la Coordinadora firmante (por curso, por categoría, institucional o por rol 'coordinacion_academica').
+     *
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolveCoordinatorSignatory(?Course $course = null): array
+    {
+        $defaultTitle = trim((string) ($this->academic_coordinator_title ?: 'Coordinadora Académica')) ?: 'Coordinadora Académica';
+
+        if ($course) {
+            $courseTitle = trim((string) ($course->coordinator_title ?: 'Coordinadora del Curso')) ?: 'Coordinadora del Curso';
+
+            if (! empty($course->coordinator_user_id)) {
+                $courseUser = User::query()->where('id', $course->coordinator_user_id)->where('is_active', true)->first();
+                if ($courseUser) {
+                    return ['name' => $courseUser->name, 'title' => $courseTitle, 'source' => 'curso_usuario'];
+                }
+            }
+
+            if (filled($course->coordinator_name)) {
+                return ['name' => trim((string) $course->coordinator_name), 'title' => $courseTitle, 'source' => 'curso_manual'];
+            }
+
+            $course->loadMissing('category');
+            if ($course->category) {
+                $catCoord = $course->category->coordinators()->where('users.is_active', true)->orderBy('users.id')->first();
+                if ($catCoord) {
+                    return ['name' => $catCoord->name, 'title' => 'Coordinadora de Área', 'source' => 'categoria_rol'];
+                }
+            }
+        }
+
+        if (! empty($this->academic_coordinator_user_id)) {
+            $coordUser = User::query()->where('id', $this->academic_coordinator_user_id)->where('is_active', true)->first();
+            if ($coordUser) {
+                return ['name' => $coordUser->name, 'title' => $defaultTitle, 'source' => 'institucional_usuario'];
+            }
+        }
+
+        if (filled($this->academic_coordinator_name)) {
+            return ['name' => trim((string) $this->academic_coordinator_name), 'title' => $defaultTitle, 'source' => 'institucional_manual'];
+        }
+
+        $roleCoord = User::query()
+            ->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->where('name', 'coordinacion_academica'))
+            ->orderBy('id')
+            ->first();
+
+        if ($roleCoord) {
+            return ['name' => $roleCoord->name, 'title' => $defaultTitle, 'source' => 'rol_coordinacion'];
+        }
+
+        return ['name' => 'Coordinación Académica', 'title' => $defaultTitle, 'source' => 'defecto'];
     }
 
     public function scholarshipApprovalThreshold(): float

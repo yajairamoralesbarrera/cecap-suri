@@ -11,6 +11,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap gap-2">
             <button type="button" wire:click="setTab('issue')" class="{{ $tab === 'issue' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Elegibilidad y Emisión ({{ $graduations->count() }})</button>
+            <button type="button" wire:click="setTab('soft_skills')" class="{{ $tab === 'soft_skills' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Carta Habilidades Blandas</button>
             <button type="button" wire:click="setTab('templates')" class="{{ $tab === 'templates' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Plantillas Gráficas por Curso ({{ $templates->count() }})</button>
         </div>
         @if($tab === 'issue' && auth()->user()->hasEffectivePermission('graduacion.manage'))
@@ -518,10 +519,14 @@
                                             @endif
                                         </td>
                                         <td class="py-2.5 px-4">
+                                            @php $ssGradEval = $softSkillsEligibilityByStudentId[$grad->student_id] ?? null; @endphp
                                             <div class="flex flex-wrap gap-1.5">
                                                 <button type="button" data-pdf-modal-url="{{ route('pdf.diploma', $grad) }}" data-pdf-modal-title="Diploma {{ $grad->student?->full_name }}" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Diploma QR PDF</button>
                                                 @if($grad->is_academic_excellence)
                                                     <button type="button" data-pdf-modal-url="{{ route('pdf.diploma-excelencia', $grad) }}" data-pdf-modal-title="Diploma Excelencia {{ $grad->student?->full_name }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950 hover:bg-amber-200 cursor-pointer">★ Diploma Excelencia PDF</button>
+                                                @endif
+                                                @if($ssGradEval && $ssGradEval['eligible'] && $grad->student)
+                                                    <button type="button" data-pdf-modal-url="{{ route('pdf.habilidades', ['student' => $grad->student, 'course_id' => $grad->enrollment?->edition?->course_id]) }}" data-pdf-modal-title="Carta Habilidades Blandas — {{ $grad->student->full_name }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-emerald-400 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 cursor-pointer">Carta Hab. Blandas PDF</button>
                                                 @endif
                                                 <a href="{{ route('diploma.verify', $grad->verification_token) }}" target="_blank" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Verificar QR</a>
                                             </div>
@@ -535,6 +540,126 @@
             @empty
                 <div class="py-6 text-center text-sm text-slate-500">Sin graduaciones emitidas aún.</div>
             @endforelse
+        </div>
+    @endif
+
+    @if($tab === 'soft_skills')
+        <div class="cecap-card space-y-4 overflow-x-auto">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-brand-950">Carta Oficial de Habilidades Blandas Cursadas</h2>
+                    <p class="text-xs text-slate-500">Emite una carta formal con todas las habilidades blandas cursadas para las alumnas que cumplan el % mínimo de asistencia parametrizable, firmada por la Directora y la Coordinadora de su curso.</p>
+                </div>
+                <div class="w-full sm:w-80">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Curso / Cohorte</label>
+                    <select wire:model.live="selected_edition_id" class="cecap-input">
+                        <option value="">-- Todos los cursos / cohortes ({{ $softSkillsLetterRows->count() }} alumnas) --</option>
+                        @foreach($editions as $ed)
+                            <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }} [{{ $ed->code }}]</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex flex-wrap items-end justify-between gap-3">
+                <div class="text-xs text-emerald-950 space-y-1">
+                    <div>
+                        <strong>Mínimo vigente para obtener la Carta:</strong>
+                        <span class="font-mono font-bold">{{ number_format((float) $softSkillsMinAttendance, 0) }}%</span> de asistencia en Habilidades Blandas.
+                    </div>
+                    <div class="text-[11px] text-emerald-900">
+                        <strong>Firmantes actuales:</strong> Directora: <strong>{{ $directorSignatory['name'] }}</strong> ({{ $directorSignatory['title'] }}) · Coordinadora por defecto: <strong>{{ $defaultCoordinatorSignatory['name'] }}</strong>
+                        — configurable por usuario/rol o manual en <a href="{{ route('direccion') }}" class="underline font-semibold">Dirección → Tab 5</a> y por curso en <a href="{{ route('academico') }}" class="underline font-semibold">Académico → Cursos</a>.
+                    </div>
+                </div>
+                @if(auth()->user()->hasEffectivePermission('graduacion.manage') || auth()->user()->hasEffectivePermission('direccion.settings.manage'))
+                    <form wire:submit="saveSoftSkillsMinAttendance" class="flex items-end gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold text-emerald-950 mb-1">% Mínimo Asistencia HB</label>
+                            <input wire:model="cfg_soft_skills_min_attendance" type="number" step="0.5" min="0" max="100" required class="cecap-input bg-white !w-28 text-xs">
+                        </div>
+                        <button type="submit" class="cecap-btn-primary !min-h-9 !px-3 text-xs">Actualizar %</button>
+                    </form>
+                @endif
+            </div>
+
+            <table class="w-full text-sm text-left">
+                <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="py-2 pr-3">Alumna / Curso</th>
+                        <th class="py-2 pr-3">Asistencia Habilidades Blandas</th>
+                        <th class="py-2 pr-3">Habilidades Blandas Cursadas</th>
+                        <th class="py-2 pr-3">Coordinadora Firma</th>
+                        <th class="py-2">Carta PDF</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($softSkillsLetterRows as $row)
+                        @php
+                            $ssStudent = $row['student'];
+                            $ssCourse = $row['course'];
+                            $ssEval = $row['eval'];
+                            $ssCoord = $ssCourse ? $ssCourse->resolvedCoordinator() : $defaultCoordinatorSignatory;
+                        @endphp
+                        <tr wire:key="ss-letter-{{ $ssStudent->id }}">
+                            <td class="py-2.5 pr-3">
+                                <div class="font-semibold text-slate-900">{{ $ssStudent->full_name }}</div>
+                                <div class="text-xs text-slate-500">{{ $ssStudent->identification_number }} · {{ $ssStudent->student_code }}</div>
+                                @if($ssCourse)
+                                    <div class="text-[11px] font-medium text-brand-900">{{ $ssCourse->name }}</div>
+                                @endif
+                            </td>
+                            <td class="py-2.5 pr-3 text-xs">
+                                @if($ssEval['total_sessions'] > 0)
+                                    <span class="font-bold {{ $ssEval['eligible'] ? 'text-emerald-700' : 'text-rose-700' }}">
+                                        {{ number_format((float) $ssEval['attendance_percent'], 1) }}%
+                                    </span>
+                                    <div class="text-[11px] text-slate-500">{{ $ssEval['attended_sessions'] }} de {{ $ssEval['total_sessions'] }} sesiones (mín. {{ number_format((float) $ssEval['min_attendance'], 0) }}%)</div>
+                                @else
+                                    <span class="text-slate-500">Sin sesiones registradas</span>
+                                @endif
+                            </td>
+                            <td class="py-2.5 pr-3 text-xs">
+                                @php
+                                    $workshopNames = $ssEval['attended_workshops']->map(fn ($a) => $a->week?->label ?: ('Sesión '.$a->week?->week_start_date?->format('d/m/Y')))->filter();
+                                    $recordNames = $ssEval['records']->pluck('skill_name')->filter();
+                                    $allSkillNames = $workshopNames->merge($recordNames)->unique()->values();
+                                @endphp
+                                @if($allSkillNames->isNotEmpty())
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach($allSkillNames->take(4) as $sn)
+                                            <span class="cecap-badge bg-brand-50 text-brand-950">{{ $sn }}</span>
+                                        @endforeach
+                                        @if($allSkillNames->count() > 4)
+                                            <span class="text-[11px] text-slate-500">+{{ $allSkillNames->count() - 4 }} más</span>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-slate-400">Ninguna cursada aún</span>
+                                @endif
+                            </td>
+                            <td class="py-2.5 pr-3 text-xs text-slate-700">
+                                <div class="font-semibold">{{ $ssCoord['name'] }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $ssCoord['title'] }}</div>
+                            </td>
+                            <td class="py-2.5">
+                                @if($ssEval['eligible'])
+                                    <button type="button"
+                                            data-pdf-modal-url="{{ route('pdf.habilidades', ['student' => $ssStudent, 'course_id' => $ssCourse?->id]) }}"
+                                            data-pdf-modal-title="Carta Habilidades Blandas — {{ $ssStudent->full_name }}"
+                                            class="cecap-btn-primary !min-h-8 !px-3 text-xs">
+                                        Carta Hab. Blandas PDF
+                                    </button>
+                                @else
+                                    <span class="cecap-badge bg-rose-100 text-rose-800">No cumple mínimo ({{ number_format((float) $ssEval['min_attendance'], 0) }}%)</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="py-6 text-center text-slate-500">No hay alumnas activas o graduadas para mostrar.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     @endif
 

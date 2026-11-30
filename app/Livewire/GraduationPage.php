@@ -88,6 +88,8 @@ class GraduationPage extends Component
 
     public int|string $cfg_next_act_number = 1;
 
+    public float|string $cfg_soft_skills_min_attendance = 80;
+
     // Plantilla gráfica de diploma (general o por curso, egreso o excelencia)
     public string $tpl_name = '';
 
@@ -124,12 +126,14 @@ class GraduationPage extends Component
 
     protected function loadConsecutivesFromSettings(): void
     {
-        $cfg = InstitutionSetting::current()->graduationBookConsecutives();
+        $settings = InstitutionSetting::current();
+        $cfg = $settings->graduationBookConsecutives();
         $this->cfg_tomo = $cfg['tomo'];
         $this->cfg_folio = $cfg['folio'];
         $this->cfg_next_asiento = $cfg['next_asiento_int'];
         $this->cfg_act_prefix = $cfg['act_prefix'];
         $this->cfg_next_act_number = $cfg['next_act_int'];
+        $this->cfg_soft_skills_min_attendance = (float) $settings->softSkillsMinAttendancePercent();
 
         $this->tomo = $cfg['tomo'];
         $this->folio = $cfg['folio'];
@@ -140,6 +144,42 @@ class GraduationPage extends Component
         $this->final_folio = $cfg['folio'];
         $this->final_starting_asiento = $cfg['asiento'];
         $this->final_act_number = $this->act_number;
+    }
+
+    public function saveSoftSkillsMinAttendance(): void
+    {
+        abort_unless(
+            Auth::user()->hasEffectivePermission('graduacion.manage')
+            || Auth::user()->hasEffectivePermission('direccion.settings.manage'),
+            403
+        );
+
+        $this->validate([
+            'cfg_soft_skills_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
+        ], [
+            'cfg_soft_skills_min_attendance.required' => 'Indique el porcentaje mínimo de asistencia para la Carta de Habilidades Blandas.',
+        ]);
+
+        $setting = InstitutionSetting::query()->firstOrFail();
+        $old = ['soft_skills_min_attendance_percent' => $setting->soft_skills_min_attendance_percent];
+        $clean = round((float) $this->cfg_soft_skills_min_attendance, 2);
+
+        $setting->update([
+            'soft_skills_min_attendance_percent' => $clean,
+            'updated_by' => Auth::id(),
+        ]);
+        InstitutionSetting::clearCache();
+
+        AuditService::log(
+            event: 'graduation.soft_skills_min_attendance_updated',
+            module: 'graduacion',
+            auditable: $setting,
+            oldValues: $old,
+            newValues: ['soft_skills_min_attendance_percent' => $clean],
+            reason: 'Actualización de % mínimo de asistencia para Carta de Habilidades Blandas'
+        );
+
+        $this->feedback = sprintf('Mínimo de asistencia para Carta de Habilidades Blandas actualizado a %.0f%%.', $clean);
     }
 
     public function setTab(string $tab): void
@@ -613,12 +653,40 @@ class GraduationPage extends Component
         $draftsByEdition = $draftRecords->groupBy(fn (GraduationRecord $g) => $g->enrollment?->course_edition_id);
 
         // Libro Oficial: solo Actas definitivas emitidas
-        $graduations = GraduationRecord::with(['student', 'enrollment.edition.course', 'template', 'solvencyExceptionAuthorizer'])
+        $graduations = GraduationRecord::with(['student', 'enrollment.edition.course.category', 'template', 'solvencyExceptionAuthorizer'])
             ->where('status', 'emitido')
             ->latest('graduation_date')
             ->latest('id')
             ->limit(120)
             ->get();
+
+        // Elegibilidad para Carta de Habilidades Blandas (por alumna y su curso)
+        $ssEnrollments = Enrollment::with(['student', 'edition.course.category'])
+            ->whereIn('status', ['confirmada', 'en_curso', 'finalizada', 'graduada'])
+            ->when($selectedEditionId !== null, fn ($q) => $q->where('course_edition_id', $selectedEditionId))
+            ->orderByDesc('id')
+            ->limit(150)
+            ->get()
+            ->unique('student_id')
+            ->values();
+
+        $softSkillsLetterRows = $ssEnrollments->map(function (Enrollment $enr) use ($graduationService) {
+            return [
+                'student' => $enr->student,
+                'course' => $enr->edition?->course,
+                'edition' => $enr->edition,
+                'eval' => $enr->student ? $graduationService->evaluateSoftSkillsLetterEligibility($enr->student) : null,
+            ];
+        })->filter(fn ($row) => $row['student'] !== null)->values();
+
+        $softSkillsEligibilityByStudentId = [];
+        foreach ($graduations as $grad) {
+            if ($grad->student && ! isset($softSkillsEligibilityByStudentId[$grad->student_id])) {
+                $softSkillsEligibilityByStudentId[$grad->student_id] = $graduationService->evaluateSoftSkillsLetterEligibility($grad->student);
+            }
+        }
+
+        $settings = InstitutionSetting::current();
 
         return view('livewire.graduation-page', [
             'editions' => $editions,
@@ -626,11 +694,16 @@ class GraduationPage extends Component
             'candidateRows' => $candidateRows,
             'draftRecords' => $draftRecords,
             'draftsByEdition' => $draftsByEdition,
-            'bookConsecutives' => InstitutionSetting::current()->graduationBookConsecutives(),
+            'bookConsecutives' => $settings->graduationBookConsecutives(),
             'nextActPreview' => GraduationRecord::nextActNumber(),
             'selectedEditionExistingAct' => $selectedEditionId ? $graduationService->existingActNumberForEdition($selectedEditionId) : null,
             'graduations' => $graduations,
             'graduationsByAct' => $graduations->groupBy('act_number'),
+            'softSkillsLetterRows' => $softSkillsLetterRows,
+            'softSkillsEligibilityByStudentId' => $softSkillsEligibilityByStudentId,
+            'softSkillsMinAttendance' => $settings->softSkillsMinAttendancePercent(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'defaultCoordinatorSignatory' => $settings->resolveCoordinatorSignatory(null),
             'templates' => DiplomaTemplate::with('course')->where('is_active', true)->orderByDesc('is_default')->orderByDesc('id')->get(),
             'canAuthorizeSolvencyException' => Auth::user()->hasAnyRole(['direccion', 'super_admin']),
         ]);

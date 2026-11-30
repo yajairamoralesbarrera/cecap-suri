@@ -76,19 +76,35 @@
             Fecha: <strong>{{ $graduation->graduation_date?->format('d/m/Y') }}</strong>
         </div>
 
+        @php
+            $director = $directorSignatory ?? $settings->resolveDirectorSignatory();
+            $coordinator = $coordinatorSignatory ?? $settings->resolveCoordinatorSignatory($course ?? null);
+            $genericDir = ['', 'Dirección General CeCap', 'Dirección General'];
+            $genericCoord = ['', 'Coordinación Académica'];
+            $sig1Name = ($template?->signatory_one_name && ! in_array(trim($template->signatory_one_name), $genericDir, true))
+                ? $template->signatory_one_name
+                : $director['name'];
+            $sig1Title = ($template?->signatory_one_name && ! in_array(trim($template->signatory_one_name), $genericDir, true))
+                ? ($template->signatory_one_title ?: $director['title'])
+                : $director['title'];
+            $sig2Name = ($template?->signatory_two_name && ! in_array(trim($template->signatory_two_name), $genericCoord, true))
+                ? $template->signatory_two_name
+                : $coordinator['name'];
+            $sig2Title = ($template?->signatory_two_name && ! in_array(trim($template->signatory_two_name), $genericCoord, true))
+                ? ($template->signatory_two_title ?: $coordinator['title'])
+                : $coordinator['title'];
+        @endphp
         <table class="footer-table">
             <tr>
                 <td style="width:36%;">
                     <div class="sig-line"></div>
-                    <strong>{{ $template?->signatory_one_name ?: $settings->director_name }}</strong><br>
-                    <span style="font-size:10px; color:#475569;">{{ $template?->signatory_one_title ?: $settings->director_title }}</span>
+                    <strong>{{ $sig1Name }}</strong><br>
+                    <span style="font-size:10px; color:#475569;">{{ $sig1Title }}</span>
                 </td>
                 <td style="width:36%;">
-                    @if($template?->signatory_two_name)
-                        <div class="sig-line"></div>
-                        <strong>{{ $template->signatory_two_name }}</strong><br>
-                        <span style="font-size:10px; color:#475569;">{{ $template->signatory_two_title }}</span>
-                    @endif
+                    <div class="sig-line"></div>
+                    <strong>{{ $sig2Name }}</strong><br>
+                    <span style="font-size:10px; color:#475569;">{{ $sig2Title }}</span>
                 </td>
                 <td class="qr-box" style="width:28%;">
                     <img src="{{ $qrDataUri }}" alt="QR Verificación" style="width:88px; height:88px;"><br>

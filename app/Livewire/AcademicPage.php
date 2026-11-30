@@ -69,6 +69,12 @@ class AcademicPage extends Component
 
     public string $course_description = '';
 
+    public int|string|null $course_coordinator_user_id = '';
+
+    public string $course_coordinator_name = '';
+
+    public string $course_coordinator_title = 'Coordinadora del Curso';
+
     public array $technical_subjects = [
         ['code' => 'MAT-01', 'name' => '', 'hours' => 40, 'sessions_count' => 10],
     ];
@@ -387,6 +393,9 @@ class AcademicPage extends Component
         $this->course_monthly_fee = (float) $course->base_monthly_fee;
         $this->course_required_documents = $course->required_documents ?? Course::defaultRequiredDocumentsFor($course->program_type);
         $this->course_description = (string) ($course->description ?? '');
+        $this->course_coordinator_user_id = $course->coordinator_user_id ? (string) $course->coordinator_user_id : '';
+        $this->course_coordinator_name = (string) ($course->coordinator_name ?? '');
+        $this->course_coordinator_title = (string) ($course->coordinator_title ?: 'Coordinadora del Curso');
         $this->resetValidation();
         $this->feedback = null;
     }
@@ -394,7 +403,9 @@ class AcademicPage extends Component
     public function cancelEditCourse(): void
     {
         $this->editingCourseId = null;
-        $this->reset(['course_category_id', 'course_code', 'course_name', 'course_description']);
+        $this->reset(['course_category_id', 'course_code', 'course_name', 'course_description', 'course_coordinator_user_id', 'course_coordinator_name']);
+        $this->course_coordinator_user_id = '';
+        $this->course_coordinator_title = 'Coordinadora del Curso';
         $this->course_program_type = 'curso_corto';
         $this->course_education_level = 'primaria_completa';
         $this->course_default_max_capacity = 25;
@@ -447,11 +458,18 @@ class AcademicPage extends Component
             'course_duration_months' => ['required', 'integer', 'min:1', 'max:48'],
             'course_enrollment_fee' => ['required', 'numeric', 'min:0'],
             'course_monthly_fee' => ['required', 'numeric', 'min:0'],
+            'course_coordinator_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'course_coordinator_name' => ['nullable', 'string', 'max:140'],
+            'course_coordinator_title' => ['nullable', 'string', 'max:140'],
         ]);
 
         $docs = ! empty($this->course_required_documents)
             ? array_values(array_unique($this->course_required_documents))
             : Course::defaultRequiredDocumentsFor($this->course_program_type);
+
+        $coordinatorUserId = filled($this->course_coordinator_user_id) ? (int) $this->course_coordinator_user_id : null;
+        $coordinatorName = filled($this->course_coordinator_name) ? trim($this->course_coordinator_name) : null;
+        $coordinatorTitle = filled($this->course_coordinator_title) ? trim($this->course_coordinator_title) : 'Coordinadora del Curso';
 
         if ($this->editingCourseId) {
             $course = Course::findOrFail($this->editingCourseId);
@@ -460,7 +478,7 @@ class AcademicPage extends Component
 
                 return;
             }
-            $old = $course->only(['academic_category_id', 'code', 'name', 'program_type', 'description', 'required_education_level', 'default_max_capacity', 'duration_hours', 'duration_months', 'base_enrollment_fee', 'base_monthly_fee', 'required_documents']);
+            $old = $course->only(['academic_category_id', 'code', 'name', 'program_type', 'description', 'required_education_level', 'default_max_capacity', 'duration_hours', 'duration_months', 'base_enrollment_fee', 'base_monthly_fee', 'required_documents', 'coordinator_user_id', 'coordinator_name', 'coordinator_title']);
 
             if ($this->course_program_type === 'curso_tecnico' && $course->subjects()->count() === 0) {
                 $this->addError('course_program_type', 'Para cambiar este curso a Curso Técnico debe agregar al menos una materia usando "+ Materias".');
@@ -487,6 +505,9 @@ class AcademicPage extends Component
                 'base_enrollment_fee' => $this->course_enrollment_fee,
                 'base_monthly_fee' => $this->course_monthly_fee,
                 'required_documents' => $docs,
+                'coordinator_user_id' => $coordinatorUserId,
+                'coordinator_name' => $coordinatorName,
+                'coordinator_title' => $coordinatorTitle,
             ]);
 
             // Sincronizar capacidad máxima en ediciones abiertas de este curso cuando cambia default_max_capacity
@@ -529,7 +550,7 @@ class AcademicPage extends Component
 
         $unitPrefix = $this->course_program_type === 'programa' ? 'MOD-' : 'MAT-';
 
-        $course = DB::transaction(function () use ($docs, $cleanSubjects, $unitPrefix): Course {
+        $course = DB::transaction(function () use ($docs, $cleanSubjects, $unitPrefix, $coordinatorUserId, $coordinatorName, $coordinatorTitle): Course {
             $course = Course::create([
                 'academic_category_id' => $this->course_category_id,
                 'code' => strtoupper(trim($this->course_code)),
@@ -543,6 +564,9 @@ class AcademicPage extends Component
                 'base_enrollment_fee' => $this->course_enrollment_fee,
                 'base_monthly_fee' => $this->course_monthly_fee,
                 'required_documents' => $docs,
+                'coordinator_user_id' => $coordinatorUserId,
+                'coordinator_name' => $coordinatorName,
+                'coordinator_title' => $coordinatorTitle,
                 'created_by' => Auth::id(),
             ]);
 
@@ -562,9 +586,11 @@ class AcademicPage extends Component
             return $course;
         });
 
-        AuditService::log('academic.course_created', 'academico', $course, null, $course->only(['code', 'name', 'program_type', 'default_max_capacity', 'required_documents']));
+        AuditService::log('academic.course_created', 'academico', $course, null, $course->only(['code', 'name', 'program_type', 'default_max_capacity', 'required_documents', 'coordinator_user_id', 'coordinator_name']));
         $createdType = $this->course_program_type;
-        $this->reset(['course_code', 'course_name', 'course_description']);
+        $this->reset(['course_code', 'course_name', 'course_description', 'course_coordinator_name']);
+        $this->course_coordinator_user_id = '';
+        $this->course_coordinator_title = 'Coordinadora del Curso';
         $this->technical_subjects = [['code' => $createdType === 'programa' ? 'MOD-01' : 'MAT-01', 'name' => '', 'hours' => 40, 'sessions_count' => 10]];
         $this->feedback = $createdType === 'programa'
             ? 'Programa por módulos registrado exitosamente.'
@@ -2054,6 +2080,7 @@ class AcademicPage extends Component
             'modalities' => AcademicModality::where('is_active', true)->get(),
             'classrooms' => Classroom::where('is_active', true)->orderBy('name')->get(),
             'teachers' => User::role('profesora')->where('is_active', true)->orderBy('name')->get(),
+            'coordinatorUsers' => User::with('roles')->where('is_active', true)->whereDoesntHave('roles', fn ($q) => $q->where('name', 'alumna'))->orderBy('name')->get(),
             'educationLevels' => Picklist::optionsFor('education_level'),
             'courseClosureReasons' => Picklist::optionsFor('course_closure_reason'),
             'documentTypes' => config('cecap.document_types'),

@@ -26,6 +26,9 @@ class Course extends Model
         'required_documents',
         'min_passing_grade',
         'min_attendance_percent',
+        'coordinator_user_id',
+        'coordinator_name',
+        'coordinator_title',
         'is_active',
         'closed_at',
         'closed_by',
@@ -88,6 +91,19 @@ class Course extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(AcademicCategory::class, 'academic_category_id');
+    }
+
+    public function coordinatorUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'coordinator_user_id');
+    }
+
+    /**
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolvedCoordinator(): array
+    {
+        return InstitutionSetting::current()->resolveCoordinatorSignatory($this);
     }
 
     public function subjects(): HasMany

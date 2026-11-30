@@ -77,30 +77,51 @@ class DocumentPdfController extends Controller
         ], $receipt->receipt_number.'.pdf');
     }
 
-    public function softSkillsCertificate(Request $request, Student $student): Response|View
+    public function softSkillsCertificate(Request $request, Student $student, GraduationService $service): Response|View
     {
         $user = $request->user();
         $isOwner = $student->user_id === $user->id;
         abort_unless(
-            $isOwner || $user->hasEffectivePermission('seguimiento.view') || $user->hasEffectivePermission('consultas.view'),
+            $isOwner || $user->hasEffectivePermission('seguimiento.view') || $user->hasEffectivePermission('graduacion.view') || $user->hasEffectivePermission('consultas.view'),
             403
         );
 
-        $student->load(['softSkills.evaluator', 'softSkills.enrollment.edition.course']);
+        $eval = $service->evaluateSoftSkillsLetterEligibility($student);
+        abort_unless($eval['eligible'], 422, $eval['reason'] ?: 'La alumna no cumple el mínimo de asistencia requerido en Habilidades Blandas.');
+
+        $student->load(['softSkills.evaluator', 'softSkills.enrollment.edition.course', 'enrollments.edition.course.category']);
+
+        $course = null;
+        if ($request->filled('course_id')) {
+            $course = \App\Models\Course::with('category')->find((int) $request->query('course_id'));
+        }
+        if (! $course) {
+            $latestEnr = $student->enrollments
+                ->whereIn('status', ['graduada', 'finalizada', 'en_curso', 'confirmada'])
+                ->sortByDesc('id')
+                ->first();
+            $course = $latestEnr?->edition?->course;
+        }
+
+        $settings = InstitutionSetting::current();
 
         return $this->outputDocument($request, 'pdf.soft-skills', [
             'student' => $student,
-            'settings' => InstitutionSetting::current(),
-        ], 'Constancia-Habilidades-'.$student->student_code.'.pdf');
+            'course' => $course,
+            'softSkillsEval' => $eval,
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'coordinatorSignatory' => $settings->resolveCoordinatorSignatory($course),
+            'settings' => $settings,
+        ], 'Carta-Habilidades-Blandas-'.$student->student_code.'.pdf');
     }
 
     public function graduationAct(Request $request, GraduationRecord $graduation): Response|View
     {
         abort_unless($request->user()->hasEffectivePermission('graduacion.view'), 403);
         abort_unless($graduation->status === 'emitido', 404);
-        $graduation->load(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer']);
+        $graduation->load(['student', 'enrollment.edition.course.category', 'issuer', 'solvencyExceptionAuthorizer']);
 
-        $actGraduations = GraduationRecord::with(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer'])
+        $actGraduations = GraduationRecord::with(['student', 'enrollment.edition.course.category', 'issuer', 'solvencyExceptionAuthorizer'])
             ->where('status', 'emitido')
             ->where('act_number', $graduation->act_number)
             ->orderBy('tomo')
@@ -109,10 +130,15 @@ class DocumentPdfController extends Controller
             ->orderBy('id')
             ->get();
 
+        $settings = InstitutionSetting::current();
+        $course = $graduation->enrollment?->edition?->course;
+
         return $this->outputDocument($request, 'pdf.graduation-act', [
             'graduation' => $graduation,
             'actGraduations' => $actGraduations,
-            'settings' => InstitutionSetting::current(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'coordinatorSignatory' => $settings->resolveCoordinatorSignatory($course),
+            'settings' => $settings,
         ], 'Acta-'.$graduation->act_number.'.pdf');
     }
 
@@ -123,9 +149,11 @@ class DocumentPdfController extends Controller
         abort_unless($isOwner || $user->hasEffectivePermission('graduacion.view') || $user->hasEffectivePermission('consultas.view'), 403);
         abort_unless($graduation->status === 'emitido', 404);
 
-        $graduation->load(['student', 'enrollment.edition.course', 'template']);
-        $courseId = $graduation->enrollment?->edition?->course_id;
+        $graduation->load(['student', 'enrollment.edition.course.category', 'template']);
+        $course = $graduation->enrollment?->edition?->course;
+        $courseId = $course?->id;
         $template = $graduation->template ?? \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'egreso');
+        $settings = InstitutionSetting::current();
 
         $verifyUrl = route('diploma.verify', ['token' => $graduation->verification_token]);
         $qrSvg = $service->generateVerificationQrSvg($verifyUrl, 130);
@@ -135,7 +163,9 @@ class DocumentPdfController extends Controller
             'graduation' => $graduation,
             'template' => $template,
             'templateBackgroundDataUri' => $template?->backgroundImageDataUri(),
-            'settings' => InstitutionSetting::current(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'coordinatorSignatory' => $settings->resolveCoordinatorSignatory($course),
+            'settings' => $settings,
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
         ], 'Diploma-'.$graduation->act_number.'.pdf', 'landscape');
@@ -148,9 +178,11 @@ class DocumentPdfController extends Controller
         abort_unless($isOwner || $user->hasEffectivePermission('graduacion.view') || $user->hasEffectivePermission('consultas.view'), 403);
         abort_unless($graduation->status === 'emitido' && $graduation->is_academic_excellence, 404);
 
-        $graduation->load(['student', 'enrollment.edition.course', 'template']);
-        $courseId = $graduation->enrollment?->edition?->course_id;
+        $graduation->load(['student', 'enrollment.edition.course.category', 'template']);
+        $course = $graduation->enrollment?->edition?->course;
+        $courseId = $course?->id;
         $template = \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'excelencia') ?? $graduation->template;
+        $settings = InstitutionSetting::current();
 
         $verifyUrl = route('diploma.verify', ['token' => $graduation->verification_token]);
         $qrSvg = $service->generateVerificationQrSvg($verifyUrl, 130);
@@ -160,7 +192,9 @@ class DocumentPdfController extends Controller
             'graduation' => $graduation,
             'template' => $template,
             'templateBackgroundDataUri' => $template?->backgroundImageDataUri(),
-            'settings' => InstitutionSetting::current(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'coordinatorSignatory' => $settings->resolveCoordinatorSignatory($course),
+            'settings' => $settings,
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
         ], 'Diploma-Excelencia-'.$graduation->act_number.'.pdf', 'landscape');

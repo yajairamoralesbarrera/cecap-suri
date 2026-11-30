@@ -108,15 +108,19 @@
         </tbody>
     </table>
 
+    @php
+        $director = $directorSignatory ?? $settings->resolveDirectorSignatory();
+        $coordinator = $coordinatorSignatory ?? $settings->resolveCoordinatorSignatory($course ?? null);
+    @endphp
     <table style="margin-top:38px; border:none; width:100%;">
         <tr>
             <td style="border:none; text-align:center; width:50%; padding-top:26px;">
                 <div style="border-top:1px solid #334155; width:80%; margin:0 auto 4px auto;"></div>
-                <strong>{{ $settings->director_name }}</strong><br>{{ $settings->director_title }}
+                <strong>{{ $director['name'] }}</strong><br>{{ $director['title'] }}
             </td>
             <td style="border:none; text-align:center; width:50%; padding-top:26px;">
                 <div style="border-top:1px solid #334155; width:80%; margin:0 auto 4px auto;"></div>
-                <strong>{{ $first->issuer?->name }}</strong><br>Emisión y Registro Académico
+                <strong>{{ $coordinator['name'] }}</strong><br>{{ $coordinator['title'] }}
             </td>
         </tr>
     </table>

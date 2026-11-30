@@ -129,6 +129,8 @@ class DirectionPage extends Component
 
     public bool $set_require_solvency = true;
 
+    public float|string $set_soft_skills_min_attendance = 80;
+
     public float|string $set_scholarship_approval_threshold = 80;
 
     public float|string $set_late_fee_percent = 10;
@@ -137,9 +139,17 @@ class DirectionPage extends Component
 
     public array $set_enabled_modules = [];
 
+    public int|string|null $set_director_user_id = '';
+
     public string $set_director_name = '';
 
     public string $set_director_title = '';
+
+    public int|string|null $set_academic_coordinator_user_id = '';
+
+    public string $set_academic_coordinator_name = '';
+
+    public string $set_academic_coordinator_title = 'Coordinadora Académica';
 
     public string $set_receipt_prefix = 'REC';
 
@@ -161,12 +171,17 @@ class DirectionPage extends Component
         $this->set_attention_hours = (string) $s->attention_hours;
         $this->set_gender_policy_message = (string) $s->gender_policy_message;
         $this->set_require_solvency = (bool) $s->require_financial_solvency_for_graduation;
+        $this->set_soft_skills_min_attendance = (float) $s->softSkillsMinAttendancePercent();
         $this->set_scholarship_approval_threshold = (float) $s->scholarshipApprovalThreshold();
         $this->set_late_fee_percent = (float) $s->lateFeePercent();
         $this->set_monthly_due_day = (int) $s->monthlyDueDay();
         $this->set_enabled_modules = $s->enabled_modules ?? array_fill_keys(array_keys(config('cecap.modules')), true);
-        $this->set_director_name = (string) $s->director_name;
-        $this->set_director_title = (string) $s->director_title;
+        $this->set_director_user_id = $s->director_user_id ? (string) $s->director_user_id : '';
+        $this->set_director_name = (string) ($s->director_name ?? '');
+        $this->set_director_title = (string) ($s->director_title ?: 'Directora General');
+        $this->set_academic_coordinator_user_id = $s->academic_coordinator_user_id ? (string) $s->academic_coordinator_user_id : '';
+        $this->set_academic_coordinator_name = (string) ($s->academic_coordinator_name ?? '');
+        $this->set_academic_coordinator_title = (string) ($s->academic_coordinator_title ?: 'Coordinadora Académica');
         $this->set_receipt_prefix = (string) $s->receipt_prefix;
     }
 
@@ -592,9 +607,16 @@ class DirectionPage extends Component
             'set_attention_hours' => ['required', 'string', 'min:5'],
             'set_gender_policy_message' => ['required', 'string', 'min:10'],
             'set_receipt_prefix' => ['required', 'string', 'max:15'],
+            'set_soft_skills_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_scholarship_approval_threshold' => ['required', 'numeric', 'min:1', 'max:100'],
             'set_late_fee_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_monthly_due_day' => ['required', 'integer', 'min:1', 'max:28'],
+            'set_director_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'set_director_name' => ['nullable', 'string', 'max:140'],
+            'set_director_title' => ['nullable', 'string', 'max:140'],
+            'set_academic_coordinator_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'set_academic_coordinator_name' => ['nullable', 'string', 'max:140'],
+            'set_academic_coordinator_title' => ['nullable', 'string', 'max:140'],
         ]);
 
         $setting = InstitutionSetting::query()->firstOrFail();
@@ -603,9 +625,16 @@ class DirectionPage extends Component
             'online_enrollment_notice',
             'attention_hours',
             'gender_policy_message',
+            'soft_skills_min_attendance_percent',
             'scholarship_direction_approval_threshold',
             'late_fee_percent',
             'monthly_due_day',
+            'director_user_id',
+            'director_name',
+            'director_title',
+            'academic_coordinator_user_id',
+            'academic_coordinator_name',
+            'academic_coordinator_title',
             'enabled_modules',
         ]);
 
@@ -615,6 +644,7 @@ class DirectionPage extends Component
         }
         $modulesMap['direccion'] = true; // Nunca bloquear el panel de dirección
 
+        $cleanSoftSkillsMin = round((float) $this->set_soft_skills_min_attendance, 2);
         $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
         $cleanLateFee = round((float) $this->set_late_fee_percent, 2);
         $cleanDueDay = max(1, min(28, (int) $this->set_monthly_due_day));
@@ -630,12 +660,17 @@ class DirectionPage extends Component
             'attention_hours' => trim($this->set_attention_hours),
             'gender_policy_message' => trim($this->set_gender_policy_message),
             'require_financial_solvency_for_graduation' => $this->set_require_solvency,
+            'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
             'late_fee_percent' => $cleanLateFee,
             'monthly_due_day' => $cleanDueDay,
             'enabled_modules' => $modulesMap,
-            'director_name' => trim($this->set_director_name),
-            'director_title' => trim($this->set_director_title),
+            'director_user_id' => filled($this->set_director_user_id) ? (int) $this->set_director_user_id : null,
+            'director_name' => trim($this->set_director_name) ?: 'Dirección General CeCap',
+            'director_title' => trim($this->set_director_title) ?: 'Directora General',
+            'academic_coordinator_user_id' => filled($this->set_academic_coordinator_user_id) ? (int) $this->set_academic_coordinator_user_id : null,
+            'academic_coordinator_name' => filled($this->set_academic_coordinator_name) ? trim($this->set_academic_coordinator_name) : null,
+            'academic_coordinator_title' => trim($this->set_academic_coordinator_title) ?: 'Coordinadora Académica',
             'receipt_prefix' => strtoupper(trim($this->set_receipt_prefix)),
             'updated_by' => Auth::id(),
         ]);
@@ -644,13 +679,18 @@ class DirectionPage extends Component
 
         AuditService::log('settings.updated', 'direccion', $setting, $old, [
             'online_enrollment_provisional_days' => $this->set_provisional_days,
+            'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
             'late_fee_percent' => $cleanLateFee,
             'monthly_due_day' => $cleanDueDay,
+            'director_user_id' => $setting->director_user_id,
+            'director_name' => $setting->director_name,
+            'academic_coordinator_user_id' => $setting->academic_coordinator_user_id,
+            'academic_coordinator_name' => $setting->academic_coordinator_name,
             'enabled_modules' => $modulesMap,
         ]);
 
-        $this->feedback = 'Configuración institucional (Tab 5) y módulos globales actualizados.';
+        $this->feedback = 'Configuración institucional (Tab 5), firmantes y parámetros de Habilidades Blandas actualizados.';
     }
 
     public function render()

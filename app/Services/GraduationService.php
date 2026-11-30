@@ -6,6 +6,10 @@ use App\Models\DiplomaTemplate;
 use App\Models\Enrollment;
 use App\Models\GraduationRecord;
 use App\Models\InstitutionSetting;
+use App\Models\SoftSkillAttendance;
+use App\Models\SoftSkillRecord;
+use App\Models\SoftSkillWeek;
+use App\Models\Student;
 use App\Models\StudentLifecycleEvent;
 use App\Models\User;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -47,6 +51,69 @@ class GraduationService
             'solvency_passed' => $solvencyPassed,
             'eligible' => $gradePassed && $attendancePassed && $solvencyPassed,
             'needs_solvency_exception' => $gradePassed && $attendancePassed && ! $solvencyPassed,
+        ];
+    }
+
+    /**
+     * Evalúa si una alumna cumple el % mínimo parametrizable de asistencia en Habilidades Blandas
+     * para emitir la Carta de Habilidades Blandas con todas las sesiones/habilidades cursadas.
+     */
+    public function evaluateSoftSkillsLetterEligibility(Student $student): array
+    {
+        $minAttendance = InstitutionSetting::current()->softSkillsMinAttendancePercent();
+
+        $attendances = SoftSkillAttendance::with('week')
+            ->where('student_id', $student->id)
+            ->whereHas('week', fn ($q) => $q->where('has_session', true))
+            ->get()
+            ->sortBy(fn (SoftSkillAttendance $a) => $a->week?->week_start_date?->toDateString() ?? '')
+            ->values();
+
+        $records = SoftSkillRecord::with(['enrollment.edition.course', 'evaluator'])
+            ->where('student_id', $student->id)
+            ->where('is_archived', false)
+            ->orderBy('evaluated_on')
+            ->orderBy('id')
+            ->get();
+
+        $totalSessions = $attendances->count();
+        $attendedWorkshops = $attendances->whereIn('status', ['presente', 'justificada'])->values();
+        $attendedSessions = $attendedWorkshops->count();
+        $attendancePercent = $totalSessions > 0 ? round(($attendedSessions / $totalSessions) * 100, 1) : 0.0;
+        $hasSystemWeeks = SoftSkillWeek::query()->where('has_session', true)->exists();
+
+        if ($totalSessions > 0) {
+            $eligible = $attendancePercent >= $minAttendance;
+            $reason = $eligible
+                ? null
+                : sprintf(
+                    'Asistencia insuficiente en Habilidades Blandas: %.1f%% (%d de %d sesiones). Se requiere un mínimo de %.0f%%.',
+                    $attendancePercent,
+                    $attendedSessions,
+                    $totalSessions,
+                    $minAttendance
+                );
+        } elseif (! $hasSystemWeeks && $records->isNotEmpty()) {
+            $eligible = true;
+            $attendancePercent = 100.0;
+            $reason = null;
+        } else {
+            $eligible = false;
+            $reason = sprintf(
+                'La alumna no registra sesiones cursadas de Habilidades Blandas (mínimo requerido: %.0f%%).',
+                $minAttendance
+            );
+        }
+
+        return [
+            'total_sessions' => $totalSessions,
+            'attended_sessions' => $attendedSessions,
+            'attendance_percent' => $attendancePercent,
+            'min_attendance' => $minAttendance,
+            'attended_workshops' => $attendedWorkshops,
+            'records' => $records,
+            'eligible' => $eligible,
+            'reason' => $reason,
         ];
     }
 
