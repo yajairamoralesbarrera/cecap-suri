@@ -33,6 +33,8 @@ class GraduationPage extends Component
 
     public string $act_number = '';
 
+    public ?string $edition_existing_act_number = null;
+
     public string $tomo = 'I';
 
     public string $folio = '01';
@@ -109,6 +111,7 @@ class GraduationPage extends Component
     public function updatedSelectedEditionId(): void
     {
         $this->enrollment_id = null;
+        $this->edition_existing_act_number = null;
         $this->solvency_exception = false;
         $this->solvency_exception_reason = '';
         $this->resetValidation();
@@ -186,8 +189,16 @@ class GraduationPage extends Component
     {
         abort_unless(Auth::user()->hasEffectivePermission('graduacion.manage'), 403);
 
-        $this->enrollment_id = $enrollmentId;
+        $enrollment = Enrollment::findOrFail($enrollmentId);
+        $this->enrollment_id = $enrollment->id;
         $this->loadConsecutivesFromSettings();
+
+        $existingAct = app(GraduationService::class)->existingActNumberForEdition((int) $enrollment->course_edition_id);
+        $this->edition_existing_act_number = $existingAct;
+        if ($existingAct !== null) {
+            $this->act_number = $existingAct;
+        }
+
         $this->graduation_date = $this->graduation_date ?: now()->toDateString();
         $this->solvency_exception = $withSolvencyException && Auth::user()->hasAnyRole(['direccion', 'super_admin']);
         $this->solvency_exception_reason = '';
@@ -198,6 +209,7 @@ class GraduationPage extends Component
     public function cancelIssue(): void
     {
         $this->enrollment_id = null;
+        $this->edition_existing_act_number = null;
         $this->solvency_exception = false;
         $this->solvency_exception_reason = '';
         $this->resetValidation();
@@ -244,10 +256,10 @@ class GraduationPage extends Component
             return;
         }
 
-        $this->reset(['enrollment_id', 'solvency_exception', 'solvency_exception_reason']);
+        $this->reset(['enrollment_id', 'edition_existing_act_number', 'solvency_exception', 'solvency_exception_reason']);
         $this->loadConsecutivesFromSettings();
         $this->feedback = sprintf(
-            'Graduación emitida: %s (Tomo %s, Folio %s, Asiento %s) con QR verificable.',
+            'Graduación emitida e incorporada al Acta del curso %s (Tomo %s, Folio %s, Asiento %s) con Diploma QR verificable.',
             $record->act_number,
             $record->tomo,
             $record->folio,
@@ -307,16 +319,20 @@ class GraduationPage extends Component
             'eval' => $graduationService->evaluateEligibility($enr),
         ]);
 
+        $graduations = GraduationRecord::with(['student', 'enrollment.edition.course', 'template', 'solvencyExceptionAuthorizer'])
+            ->latest('graduation_date')
+            ->latest('id')
+            ->limit(120)
+            ->get();
+
         return view('livewire.graduation-page', [
             'editions' => $editions,
             'candidateRows' => $candidateRows,
             'bookConsecutives' => InstitutionSetting::current()->graduationBookConsecutives(),
             'nextActPreview' => GraduationRecord::nextActNumber(),
-            'graduations' => GraduationRecord::with(['student', 'enrollment.edition.course', 'template', 'solvencyExceptionAuthorizer'])
-                ->latest('graduation_date')
-                ->latest('id')
-                ->limit(60)
-                ->get(),
+            'selectedEditionExistingAct' => $selectedEditionId ? $graduationService->existingActNumberForEdition($selectedEditionId) : null,
+            'graduations' => $graduations,
+            'graduationsByAct' => $graduations->groupBy('act_number'),
             'templates' => DiplomaTemplate::where('is_active', true)->orderByDesc('is_default')->get(),
             'canAuthorizeSolvencyException' => Auth::user()->hasAnyRole(['direccion', 'super_admin']),
         ]);

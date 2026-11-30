@@ -99,8 +99,17 @@ class DocumentPdfController extends Controller
         abort_unless($request->user()->hasEffectivePermission('graduacion.view'), 403);
         $graduation->load(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer']);
 
+        $actGraduations = GraduationRecord::with(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer'])
+            ->where('act_number', $graduation->act_number)
+            ->orderBy('tomo')
+            ->orderBy('folio')
+            ->orderBy('asiento')
+            ->orderBy('id')
+            ->get();
+
         return $this->outputDocument($request, 'pdf.graduation-act', [
             'graduation' => $graduation,
+            'actGraduations' => $actGraduations,
             'settings' => InstitutionSetting::current(),
         ], 'Acta-'.$graduation->act_number.'.pdf');
     }

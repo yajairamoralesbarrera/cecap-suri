@@ -91,9 +91,13 @@
                     Tomo <span class="font-mono font-bold">{{ $bookConsecutives['tomo'] }}</span> ·
                     Folio <span class="font-mono font-bold">{{ $bookConsecutives['folio'] }}</span> ·
                     Asiento <span class="font-mono font-bold">{{ $bookConsecutives['asiento'] }}</span> ·
-                    Acta <span class="font-mono font-bold">{{ $nextActPreview }}</span>
+                    @if($selectedEditionExistingAct)
+                        Acta abierta del curso: <span class="font-mono font-bold text-emerald-800">{{ $selectedEditionExistingAct }}</span>
+                    @else
+                        Próxima Acta nueva: <span class="font-mono font-bold">{{ $nextActPreview }}</span>
+                    @endif
                 </div>
-                <span class="text-[11px] text-slate-500">También puedes editar Tomo, Folio, Asiento y N.° de Acta manualmente al emitir cada diploma.</span>
+                <span class="text-[11px] text-slate-500">Se emite <strong>1 Acta por curso/cohorte</strong> (todas las graduadas del mismo curso comparten el mismo N.° de Acta con su propio Asiento y Diploma QR).</span>
             </div>
 
             <table class="w-full text-sm text-left">
@@ -180,12 +184,22 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <h3 class="text-sm sm:text-base font-bold text-brand-950">
-                                                    Emitir Acta de Grado y Diploma QR — {{ $cand->student?->full_name }} ({{ $cand->enrollment_code }})
+                                                    Incorporar al Acta del Curso y Emitir Diploma QR — {{ $cand->student?->full_name }} ({{ $cand->enrollment_code }})
                                                 </h3>
-                                                <p class="text-xs text-slate-600">{{ $cand->edition?->course?->name }} · Puedes dejar el consecutivo sugerido o digitar manualmente N.° de Acta, Tomo, Folio y Asiento.</p>
+                                                <p class="text-xs text-slate-600">{{ $cand->edition?->course?->name }} — {{ $cand->edition?->name }} · Puedes usar los consecutivos sugeridos o digitar manualmente N.° de Acta, Tomo, Folio y Asiento.</p>
                                             </div>
                                             <button type="button" wire:click="cancelIssue" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
                                         </div>
+
+                                        @if($edition_existing_act_number)
+                                            <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-950">
+                                                <strong>Acta del curso ya abierta:</strong> Este curso/cohorte ya utiliza el Acta <span class="font-mono font-bold">{{ $edition_existing_act_number }}</span>. Esta graduada se incorporará automáticamente a esa misma Acta del curso con un nuevo Asiento único y su Diploma QR individual.
+                                            </div>
+                                        @else
+                                            <div class="rounded-xl border border-brand-200 bg-white px-3.5 py-2 text-xs text-slate-700">
+                                                <strong>Nueva Acta para este curso/cohorte:</strong> Esta primera graduada abrirá el Acta del curso <span class="font-mono font-bold">{{ $act_number }}</span>; las demás graduadas del mismo curso se incorporarán a esta misma Acta.
+                                            </div>
+                                        @endif
 
                                         @if($errors->any())
                                             <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-800">
@@ -221,7 +235,7 @@
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                                             <div class="sm:col-span-2">
-                                                <label class="block text-xs font-semibold text-slate-700 mb-1">N.° de Acta (Manual / Consecutivo) *</label>
+                                                <label class="block text-xs font-semibold text-slate-700 mb-1">N.° de Acta del Curso (Compartida por Cohorte) *</label>
                                                 <input wire:model="act_number" type="text" required class="cecap-input bg-white font-mono" placeholder="Ej. ACTA-2026-0001">
                                             </div>
                                             <div>
@@ -265,43 +279,83 @@
             </table>
         </div>
 
-        <div class="cecap-card overflow-x-auto">
-            <h2 class="text-base font-bold text-slate-900 mb-3">Libro Oficial de Graduaciones ({{ $graduations->count() }})</h2>
-            <table class="w-full text-sm text-left">
-                <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th class="py-2 pr-3">Acta / Libro</th><th class="py-2 pr-3">Graduada</th><th class="py-2 pr-3">Programa</th><th class="py-2">Documentos PDF y QR</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($graduations as $grad)
-                        <tr>
-                            <td class="py-2.5 pr-3 font-mono text-xs font-bold">
-                                {{ $grad->act_number }}
-                                <div class="text-slate-500 font-sans">T:{{ $grad->tomo }} F:{{ $grad->folio }} A:{{ $grad->asiento }}</div>
-                                @if($grad->solvency_exception_authorized)
-                                    <div class="mt-0.5"><span class="cecap-badge bg-amber-100 text-amber-900 font-sans">Excepción Solvencia</span></div>
+        <div class="cecap-card space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Libro Oficial de Graduaciones ({{ $graduationsByAct->count() }} Actas · {{ $graduations->count() }} Graduadas)</h2>
+                    <p class="text-xs text-slate-500">Cada curso/cohorte genera 1 Acta Oficial consolidada con todas sus graduadas, y cada graduada cuenta con su Asiento único y Diploma QR individual.</p>
+                </div>
+            </div>
+
+            @forelse($graduationsByAct as $actNumber => $actItems)
+                @php
+                    $orderedActItems = $actItems->sortBy(['tomo', 'folio', 'asiento', 'id'])->values();
+                    $actFirst = $orderedActItems->first();
+                    $actCourse = $actFirst?->enrollment?->edition?->course?->name ?? 'Programa';
+                    $actEdition = $actFirst?->enrollment?->edition?->name;
+                    $actDate = $actFirst?->graduation_date?->format('d/m/Y');
+                @endphp
+                <div wire:key="grad-act-group-{{ md5($actNumber) }}" class="rounded-xl border border-slate-200 overflow-hidden">
+                    <div class="bg-brand-50/80 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono text-sm font-bold text-brand-950">{{ $actNumber }}</span>
+                                <span class="cecap-badge bg-brand-100 text-brand-950">{{ $orderedActItems->count() }} {{ $orderedActItems->count() === 1 ? 'graduada' : 'graduadas' }}</span>
+                                @if($actDate)
+                                    <span class="text-xs text-slate-500">Fecha: {{ $actDate }}</span>
                                 @endif
-                            </td>
-                            <td class="py-2.5 pr-3 font-semibold">
-                                {{ $grad->student?->full_name }}
-                                <div class="text-xs text-slate-500">Nota: {{ $grad->final_grade }} · Asist: {{ $grad->attendance_percent }}%</div>
-                                @if($grad->solvency_exception_authorized && $grad->solvency_exception_reason)
-                                    <div class="text-[11px] font-normal text-amber-800">Motivo: {{ $grad->solvency_exception_reason }}</div>
-                                @endif
-                            </td>
-                            <td class="py-2.5 pr-3 text-xs">{{ $grad->enrollment?->edition?->course?->name }}</td>
-                            <td class="py-2.5">
-                                <div class="flex flex-wrap gap-1.5">
-                                    <button type="button" data-pdf-modal-url="{{ route('pdf.acta', $grad) }}" data-pdf-modal-title="Acta {{ $grad->act_number }}" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Acta PDF</button>
-                                    <button type="button" data-pdf-modal-url="{{ route('pdf.diploma', $grad) }}" data-pdf-modal-title="Diploma {{ $grad->act_number }}" class="cecap-btn-primary !min-h-9 !px-3 text-xs">Diploma QR PDF</button>
-                                    <a href="{{ route('diploma.verify', $grad->verification_token) }}" target="_blank" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Verificar QR</a>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="py-6 text-center text-slate-500">Sin graduaciones emitidas aún.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+                            </div>
+                            <div class="text-xs font-semibold text-slate-700 mt-0.5">
+                                {{ $actCourse }}@if($actEdition) — {{ $actEdition }}@endif
+                            </div>
+                        </div>
+                        <button type="button" data-pdf-modal-url="{{ route('pdf.acta', $actFirst) }}" data-pdf-modal-title="Acta del Curso {{ $actNumber }}" class="cecap-btn-primary !min-h-9 !px-3.5 text-xs">
+                            Acta PDF del Curso ({{ $orderedActItems->count() }})
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="border-b border-slate-100 bg-slate-50/70 text-xs uppercase text-slate-500">
+                                <tr>
+                                    <th class="py-2 px-4">Libro (Tomo / Folio / Asiento)</th>
+                                    <th class="py-2 px-3">Graduada y Desempeño</th>
+                                    <th class="py-2 px-4">Diploma y Verificación QR</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($orderedActItems as $grad)
+                                    <tr wire:key="grad-rec-{{ $grad->id }}">
+                                        <td class="py-2.5 px-4 font-mono text-xs font-bold text-slate-800">
+                                            T:{{ $grad->tomo }} · F:{{ $grad->folio }} · A:{{ $grad->asiento }}
+                                            @if($grad->solvency_exception_authorized)
+                                                <div class="mt-0.5"><span class="cecap-badge bg-amber-100 text-amber-900 font-sans">Excepción Solvencia</span></div>
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-3">
+                                            <div class="font-semibold text-slate-900">{{ $grad->student?->full_name }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                Nota: {{ number_format((float) $grad->final_grade, 1) }} / 100 · Asist: {{ number_format((float) $grad->attendance_percent, 0) }}%
+                                            </div>
+                                            @if($grad->solvency_exception_authorized && $grad->solvency_exception_reason)
+                                                <div class="text-[11px] font-normal text-amber-800">Motivo: {{ $grad->solvency_exception_reason }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-4">
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <button type="button" data-pdf-modal-url="{{ route('pdf.diploma', $grad) }}" data-pdf-modal-title="Diploma {{ $grad->student?->full_name }}" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Diploma QR PDF</button>
+                                                <a href="{{ route('diploma.verify', $grad->verification_token) }}" target="_blank" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Verificar QR</a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @empty
+                <div class="py-6 text-center text-sm text-slate-500">Sin graduaciones emitidas aún.</div>
+            @endforelse
         </div>
     @endif
 

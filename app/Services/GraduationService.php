@@ -50,6 +50,14 @@ class GraduationService
         ];
     }
 
+    public function existingActNumberForEdition(int $courseEditionId): ?string
+    {
+        return GraduationRecord::query()
+            ->whereHas('enrollment', fn ($q) => $q->where('course_edition_id', $courseEditionId))
+            ->orderBy('id')
+            ->value('act_number');
+    }
+
     public function issueGraduation(
         Enrollment $enrollment,
         string $tomo,
@@ -112,17 +120,29 @@ class GraduationService
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'asiento' => sprintf('Ya existe un acta registrada en Tomo %s, Folio %s, Asiento %s.', $cleanTomo, $cleanFolio, $cleanAsiento),
+                'asiento' => sprintf('Ya existe un registro en Tomo %s, Folio %s, Asiento %s.', $cleanTomo, $cleanFolio, $cleanAsiento),
             ]);
         }
 
-        $finalActNumber = filled($actNumber) ? trim((string) $actNumber) : GraduationRecord::nextActNumber();
+        // Un Acta por curso / cohorte: si esta cohorte ya tiene un Acta abierta, se reutiliza salvo indicación manual
+        $editionExistingAct = $this->existingActNumberForEdition((int) $enrollment->course_edition_id);
+        $finalActNumber = filled($actNumber)
+            ? trim((string) $actNumber)
+            : ($editionExistingAct ?: GraduationRecord::nextActNumber());
 
-        if (GraduationRecord::query()->where('act_number', $finalActNumber)->exists()) {
+        // No permitir que un N.° de Acta de otro curso/cohorte se mezcle con este curso
+        $usedByOtherEdition = GraduationRecord::query()
+            ->where('act_number', $finalActNumber)
+            ->whereHas('enrollment', fn ($q) => $q->where('course_edition_id', '!=', $enrollment->course_edition_id))
+            ->exists();
+
+        if ($usedByOtherEdition) {
             throw ValidationException::withMessages([
-                'act_number' => sprintf('Ya existe una graduación registrada con el N.° de Acta "%s". Indique un número distinto.', $finalActNumber),
+                'act_number' => sprintf('El N.° de Acta "%s" ya pertenece a otro curso/cohorte. Cada curso/cohorte debe tener su propia Acta.', $finalActNumber),
             ]);
         }
+
+        $isNewActNumber = ! GraduationRecord::query()->where('act_number', $finalActNumber)->exists();
 
         return DB::transaction(function () use (
             $enrollment,
@@ -131,6 +151,7 @@ class GraduationService
             $cleanFolio,
             $cleanAsiento,
             $finalActNumber,
+            $isNewActNumber,
             $graduationDate,
             $templateId,
             $solvencyException,
@@ -164,7 +185,7 @@ class GraduationService
             $enrollment->update(['status' => 'graduada']);
             $enrollment->student->update(['status' => 'graduada']);
 
-            // Avanzar automáticamente los consecutivos del libro de graduaciones si el asiento/acta actual los alcanzó o superó
+            // Avanzar automáticamente el Asiento y (solo si se abrió una Acta nueva) el consecutivo de Acta
             $setting = InstitutionSetting::query()->first();
             if ($setting) {
                 $updates = [
@@ -177,7 +198,7 @@ class GraduationService
                         $updates['graduation_next_asiento'] = $asInt + 1;
                     }
                 }
-                if (preg_match('/(\d+)$/', $finalActNumber, $mAct)) {
+                if ($isNewActNumber && preg_match('/(\d+)$/', $finalActNumber, $mAct)) {
                     $actInt = (int) $mAct[1];
                     if ($actInt >= (int) ($setting->graduation_next_act_number ?? 1)) {
                         $updates['graduation_next_act_number'] = $actInt + 1;

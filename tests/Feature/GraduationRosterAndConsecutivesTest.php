@@ -154,35 +154,99 @@ it('lists course students for inline exception approval, updates historical book
     expect($grad1->act_number)->toBe($expectedAct);
     expect($grad1->solvency_exception_authorized)->toBeTrue();
 
-    // Consecutivo debió avanzar automáticamente a 146
+    // Consecutivo de Asiento avanzó a 146 y Acta nueva a 146 (pero esta cohorte conserva su Acta 0145 abierta)
     expect(InstitutionSetting::current()->graduationBookConsecutives()['asiento'])->toBe('146');
+    expect(InstitutionSetting::current()->graduationBookConsecutives()['next_act_int'])->toBe(146);
 
-    // 3. Intentar emitir a Vicky repitiendo el mismo N.° de Acta manualmente -> BLOQUEADO
+    // 3. Al abrir emisión para Vicky (mismo curso/cohorte), precarga automáticamente la misma Acta del curso (0145) y el nuevo Asiento (146)
     Livewire::test(GraduationPage::class)
         ->set('selected_edition_id', $edition->id)
         ->call('startIssueForEnrollment', $enr2->id, true)
+        ->assertSet('edition_existing_act_number', $expectedAct)
+        ->assertSet('act_number', $expectedAct)
+        ->assertSet('asiento', '146')
         ->set('solvency_exception_reason', 'Autorizado Dirección')
-        ->set('asiento', '146')
-        ->set('act_number', $expectedAct)
-        ->call('issue')
-        ->assertHasErrors('act_number');
-
-    // 4. Emitir a Vicky con número de Acta manual personalizado (ej. ACTA-HIST-0999)
-    Livewire::test(GraduationPage::class)
-        ->set('selected_edition_id', $edition->id)
-        ->call('startIssueForEnrollment', $enr2->id, true)
-        ->set('solvency_exception_reason', 'Autorizado Dirección')
-        ->set('tomo', 'IV')
-        ->set('folio', '29')
-        ->set('asiento', '146')
-        ->set('act_number', 'ACTA-HIST-0999')
         ->call('issue')
         ->assertHasNoErrors();
 
     $grad2 = GraduationRecord::where('enrollment_id', $enr2->id)->firstOrFail();
-    expect($grad2->act_number)->toBe('ACTA-HIST-0999');
-    expect($grad2->folio)->toBe('29');
+    expect($grad2->act_number)->toBe($expectedAct);
+    expect($grad2->asiento)->toBe('146');
+    // Como reutilizó el Acta abierta del curso, el consecutivo de próxima Acta nueva sigue en 146 (no saltó a 147)
+    expect(InstitutionSetting::current()->graduationBookConsecutives()['next_act_int'])->toBe(146);
+    expect(InstitutionSetting::current()->graduationBookConsecutives()['asiento'])->toBe('147');
+
+    // El Acta PDF consolidada del curso muestra a AMBAS graduadas
+    $this->get(route('pdf.acta', $grad1).'?vista=html')
+        ->assertOk()
+        ->assertSee($expectedAct)
+        ->assertSee('Lale Bendayan')
+        ->assertSee('Vicky Bendayan');
+
     $this->get(route('diploma.verify', $grad2->verification_token))
         ->assertOk()
-        ->assertSee('ACTA-HIST-0999');
+        ->assertSee($expectedAct);
+
+    // 4. Intentar reutilizar esa misma Acta en OTRO curso/cohorte -> BLOQUEADO
+    $otherEdition = CourseEdition::create([
+        'course_id' => $course->id,
+        'code' => 'COC-2026-G2',
+        'name' => 'Cohorte Graduación II',
+        'shift_id' => $shift->id,
+        'modality_id' => $mod->id,
+        'start_date' => '2026-08-15',
+        'end_date' => '2026-12-15',
+        'max_capacity' => 20,
+        'enrollment_fee' => 15000,
+        'monthly_fee' => 25000,
+        'installments_count' => 1,
+        'status' => 'abierta',
+        'created_by' => $admin->id,
+    ]);
+
+    $st3 = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Sofia',
+        'last_name' => 'Mora',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-2121-3436',
+        'email' => 'sofia.mora@cecap.or.cr',
+        'phone' => '8888-2123',
+        'gender' => 'femenino',
+        'birth_date' => '1997-07-12',
+        'education_level' => 'bachillerato_secundaria',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    $enr3 = $enrService->createPresencialEnrollment($st3, $otherEdition, ['cedula_dimex'], true);
+    AttendanceRecord::create([
+        'enrollment_id' => $enr3->id,
+        'student_id' => $enr3->student_id,
+        'course_edition_id' => $otherEdition->id,
+        'session_date' => '2026-09-12',
+        'status' => 'presente',
+        'version' => 1,
+        'is_current' => true,
+        'recorded_by' => $admin->id,
+    ]);
+    GradeRecord::create([
+        'enrollment_id' => $enr3->id,
+        'student_id' => $enr3->student_id,
+        'evaluation_name' => 'Examen Final',
+        'score' => 92,
+        'weight_percent' => 100,
+        'version' => 1,
+        'is_current' => true,
+        'recorded_by' => $admin->id,
+    ]);
+
+    Livewire::test(GraduationPage::class)
+        ->set('selected_edition_id', $otherEdition->id)
+        ->call('startIssueForEnrollment', $enr3->id, true)
+        ->assertSet('edition_existing_act_number', null)
+        ->set('solvency_exception_reason', 'Autorizado Dirección')
+        ->set('act_number', $expectedAct)
+        ->call('issue')
+        ->assertHasErrors('act_number');
 });
