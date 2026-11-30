@@ -200,6 +200,67 @@ class DocumentPdfController extends Controller
         ], 'Diploma-Excelencia-'.$graduation->act_number.'.pdf', 'landscape');
     }
 
+    public function courseDiplomas(Request $request, GraduationRecord $graduation, GraduationService $service): Response|View
+    {
+        abort_unless($request->user()->hasEffectivePermission('graduacion.view'), 403);
+        abort_unless($graduation->status === 'emitido', 404);
+
+        $actGraduations = GraduationRecord::with(['student', 'enrollment.edition.course.category', 'template'])
+            ->where('status', 'emitido')
+            ->where('act_number', $graduation->act_number)
+            ->orderBy('tomo')
+            ->orderBy('folio')
+            ->orderBy('asiento')
+            ->orderBy('id')
+            ->get();
+
+        $settings = InstitutionSetting::current();
+        $director = $settings->resolveDirectorSignatory();
+        $pages = [];
+
+        foreach ($actGraduations as $grad) {
+            $course = $grad->enrollment?->edition?->course;
+            $courseId = $course?->id;
+            $egresoTemplate = $grad->template ?? \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'egreso');
+            $coordinator = $settings->resolveCoordinatorSignatory($course);
+
+            $verifyUrl = route('diploma.verify', ['token' => $grad->verification_token]);
+            $qrSvg = $service->generateVerificationQrSvg($verifyUrl, 130);
+            $qrDataUri = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
+
+            $pages[] = [
+                'kind' => 'egreso',
+                'graduation' => $grad,
+                'template' => $egresoTemplate,
+                'templateBackgroundDataUri' => $egresoTemplate?->backgroundImageDataUri(),
+                'directorSignatory' => $director,
+                'coordinatorSignatory' => $coordinator,
+                'verifyUrl' => $verifyUrl,
+                'qrDataUri' => $qrDataUri,
+            ];
+
+            if ($grad->is_academic_excellence) {
+                $excTemplate = \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'excelencia') ?? $egresoTemplate;
+                $pages[] = [
+                    'kind' => 'excelencia',
+                    'graduation' => $grad,
+                    'template' => $excTemplate,
+                    'templateBackgroundDataUri' => $excTemplate?->backgroundImageDataUri(),
+                    'directorSignatory' => $director,
+                    'coordinatorSignatory' => $coordinator,
+                    'verifyUrl' => $verifyUrl,
+                    'qrDataUri' => $qrDataUri,
+                ];
+            }
+        }
+
+        return $this->outputDocument($request, 'pdf.diplomas-batch', [
+            'graduation' => $graduation,
+            'pages' => $pages,
+            'settings' => $settings,
+        ], 'Diplomas-Curso-'.$graduation->act_number.'.pdf', 'landscape');
+    }
+
     public function staffContract(Request $request, StaffContract $contract): Response|View
     {
         abort_unless($request->user()->hasEffectivePermission('personal.view'), 403);

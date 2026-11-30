@@ -19,6 +19,7 @@
         <button type="button" wire:click="setTab('payers')" class="{{ $tab === 'payers' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Pagadores / Patrocinantes ({{ $payers->count() }})</button>
         <button type="button" wire:click="setTab('receipts')" class="{{ $tab === 'receipts' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Recibos y Reversos ({{ $receipts->count() }})</button>
         <button type="button" wire:click="setTab('overdue')" class="{{ $tab === 'overdue' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Morosidad ({{ $overdueCharges->count() }})</button>
+        <button type="button" wire:click="setTab('xero')" class="{{ $tab === 'xero' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Importar Xero</button>
     </div>
 
     {{-- TAB: CAJA --}}
@@ -439,6 +440,179 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    @endif
+
+    {{-- TAB: IMPORTAR PAGOS DESDE XERO (.xlsx / .csv) --}}
+    @if($tab === 'xero')
+        <div class="cecap-card space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-brand-950">Importar Informe de Pagos desde Xero (.xlsx o .csv)</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        Suba directamente el archivo exportado de Xero (<strong>Account Transactions</strong> o <strong>Paid Invoices / Receivable Invoice Summary</strong>).
+                        El sistema empareja automáticamente cada pago con su alumna (por cédula, código o nombre), detecta duplicados y aplica los abonos en estricto orden de prelación (<strong>1.º Matrícula → 2.º Mensualidad más antigua</strong>).
+                    </p>
+                </div>
+                <button type="button" wire:click="downloadXeroSample" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">
+                    Descargar CSV de ejemplo Xero
+                </button>
+            </div>
+
+            <div class="rounded-xl border border-brand-200 bg-brand-50/60 p-3.5 text-xs text-brand-950 space-y-1">
+                <div><strong>¿Qué reporte sacar en Xero?</strong> <code>Accounting → Reports → Account Transactions</code> (cuentas de Banco/SINPE/Caja o Ingresos) o <code>Business → Invoices → Paid → Export</code>, exportado en <strong>Excel (.xlsx)</strong> o <strong>CSV</strong>.</div>
+                <div class="text-[11px] text-slate-600"><strong>Frecuencia recomendada:</strong> 1 vez al día al cierre de caja (o mínimo 2 veces por semana, y siempre antes del día {{ $monthlyDueDay }} de cada mes antes de aplicar morosidad y antes de emitir Actas de Graduación).</div>
+            </div>
+
+            @if(auth()->user()->hasEffectivePermission('finanzas.payments.create'))
+                <form wire:submit="analyzeXeroFile" class="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-end gap-3">
+                    <div class="flex-1 min-w-[240px]">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Paso 1: Seleccionar reporte exportado de Xero (.xlsx o .csv) *</label>
+                        <input wire:model="xero_file" type="file" accept=".xlsx,.csv,.txt" required class="cecap-input bg-white text-xs">
+                        <div wire:loading wire:target="xero_file" class="text-[11px] text-brand-800 mt-1 font-medium">Subiendo archivo de Xero...</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="cecap-btn-primary text-xs">Analizar y Ver Vista Previa</button>
+                        @if(! empty($xeroPreviewRows))
+                            <button type="button" wire:click="clearXeroPreview" class="cecap-btn-secondary text-xs">Limpiar</button>
+                        @endif
+                    </div>
+                </form>
+            @else
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                    Tu rol actual es de solo lectura en Finanzas y no puede importar pagos.
+                </div>
+            @endif
+
+            @if($xeroLastResult)
+                <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-2 text-xs text-emerald-950">
+                    <div class="font-bold text-sm">Resultado de la última importación de Xero</div>
+                    <div>
+                        Recibos emitidos: <strong>{{ $xeroLastResult['applied_count'] }}</strong> ·
+                        Total aplicado: <strong>₡{{ number_format((float) $xeroLastResult['applied_total'], 2) }}</strong> ·
+                        Filas omitidas: <strong>{{ $xeroLastResult['skipped_count'] }}</strong>
+                    </div>
+                    @if(! empty($xeroLastResult['receipt_numbers']))
+                        <div class="font-mono text-[11px]">Recibos: {{ implode(', ', $xeroLastResult['receipt_numbers']) }}</div>
+                    @endif
+                    @if(! empty($xeroLastResult['errors']))
+                        <ul class="list-disc pl-4 text-rose-800 space-y-0.5">
+                            @foreach($xeroLastResult['errors'] as $err)<li>{{ $err }}</li>@endforeach
+                        </ul>
+                    @endif
+                </div>
+            @endif
+
+            @if(! empty($xeroPreviewRows))
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                        <div class="rounded-xl border border-slate-200 bg-white p-3">
+                            <div class="text-slate-500 font-semibold uppercase">Detectados</div>
+                            <div class="text-lg font-bold text-slate-900 mt-0.5">{{ $xeroSummary['total'] ?? 0 }}</div>
+                        </div>
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                            <div class="text-emerald-800 font-semibold uppercase">Listos para aplicar</div>
+                            <div class="text-lg font-bold text-emerald-900 mt-0.5">{{ $xeroSummary['ready'] ?? 0 }}</div>
+                        </div>
+                        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                            <div class="text-amber-800 font-semibold uppercase">Asignar alumna</div>
+                            <div class="text-lg font-bold text-amber-950 mt-0.5">{{ $xeroSummary['needs_student'] ?? 0 }}</div>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                            <div class="text-slate-600 font-semibold uppercase">Ya importados</div>
+                            <div class="text-lg font-bold text-slate-700 mt-0.5">{{ $xeroSummary['duplicate'] ?? 0 }}</div>
+                        </div>
+                        <div class="rounded-xl border border-brand-200 bg-brand-50 p-3">
+                            <div class="text-brand-900 font-semibold uppercase">Monto a aplicar</div>
+                            <div class="text-lg font-bold text-brand-950 mt-0.5">₡{{ number_format((float) ($xeroSummary['ready_amount'] ?? 0), 2) }}</div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-xs sm:text-sm text-left">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                                <tr>
+                                    <th class="py-2 px-3">Aplicar</th>
+                                    <th class="py-2 px-3">Fecha / Ref. Xero</th>
+                                    <th class="py-2 px-3">Contacto / Detalle Xero</th>
+                                    <th class="py-2 px-3">Alumna en CeCap</th>
+                                    <th class="py-2 px-3 text-right">Monto Xero</th>
+                                    <th class="py-2 px-3">Estado Conciliación</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($xeroPreviewRows as $idx => $xr)
+                                    <tr wire:key="xero-row-{{ $xr['row_key'] }}" class="{{ $xr['status'] === 'duplicate' ? 'bg-slate-50 text-slate-400' : ($xr['status'] === 'needs_student' ? 'bg-amber-50/40' : ($xr['status'] === 'ready' ? 'bg-emerald-50/20' : '')) }}">
+                                        <td class="py-2.5 px-3 text-center">
+                                            @if($xr['status'] === 'ready')
+                                                <input type="checkbox" wire:click="toggleXeroRowSelected({{ $idx }})" @checked(! empty($xr['selected'])) class="h-4 w-4 rounded text-brand-900 cursor-pointer">
+                                            @else
+                                                <span class="text-slate-300">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-3 text-xs">
+                                            <div class="font-semibold text-slate-800">{{ \Illuminate\Support\Carbon::parse($xr['paid_date'])->format('d/m/Y') }}</div>
+                                            <div class="font-mono text-[11px] text-slate-500">{{ $xr['reference'] ?: 'Sin ref.' }}</div>
+                                            <div class="text-[10px] uppercase text-slate-400">{{ str_replace('_', ' ', $xr['payment_method']) }}</div>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-xs">
+                                            <div class="font-semibold text-slate-900">{{ $xr['contact'] }}</div>
+                                            @if($xr['description'] && $xr['description'] !== $xr['contact'])
+                                                <div class="text-[11px] text-slate-500">{{ \Illuminate\Support\Str::limit($xr['description'], 75) }}</div>
+                                            @endif
+                                            @if($xr['payer_name'])
+                                                <div class="text-[11px] font-medium text-brand-800">Pagador: {{ $xr['payer_name'] }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-3 min-w-[210px]">
+                                            @if($xr['status'] === 'duplicate')
+                                                <span class="text-xs">{{ $xr['student_name'] ?: '—' }}</span>
+                                            @else
+                                                <select wire:model.live="xeroManualStudentIds.{{ $idx }}" class="cecap-input bg-white !py-1 text-xs">
+                                                    <option value="">-- Seleccionar alumna --</option>
+                                                    @foreach($students as $st)
+                                                        <option value="{{ $st->id }}">{{ $st->full_name }} ({{ $st->identification_number }})</option>
+                                                    @endforeach
+                                                </select>
+                                                @if($xr['student_id'])
+                                                    <div class="text-[11px] text-slate-500 mt-0.5">Saldo pendiente: <strong>₡{{ number_format((float) $xr['student_open_balance'], 2) }}</strong></div>
+                                                @endif
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                                            ₡{{ number_format((float) $xr['amount'], 2) }}
+                                        </td>
+                                        <td class="py-2.5 px-3 text-xs">
+                                            @if($xr['status'] === 'ready')
+                                                <span class="cecap-badge bg-emerald-100 text-emerald-900">Listo</span>
+                                            @elseif($xr['status'] === 'needs_student')
+                                                <span class="cecap-badge bg-amber-100 text-amber-950">Asignar alumna</span>
+                                            @elseif($xr['status'] === 'duplicate')
+                                                <span class="cecap-badge bg-slate-200 text-slate-700">Duplicado</span>
+                                            @else
+                                                <span class="cecap-badge bg-slate-100 text-slate-600">Sin saldo</span>
+                                            @endif
+                                            <div class="text-[11px] text-slate-600 mt-0.5">{{ $xr['status_note'] }}</div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/70 p-4">
+                        <div class="text-xs text-emerald-950">
+                            <strong>Paso 2:</strong> Al confirmar, se emitirán los recibos oficiales <code>REC-YYYY-NNNNN</code> únicamente para las filas marcadas, aplicando primero Matrícula y luego la Mensualidad más antigua.
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" wire:click="applyXeroImport" class="cecap-btn-primary text-xs sm:text-sm">
+                                Confirmar e Importar Pagos Conciliados (₡{{ number_format((float) ($xeroSummary['ready_amount'] ?? 0), 2) }})
+                            </button>
+                            <button type="button" wire:click="clearXeroPreview" class="cecap-btn-secondary text-xs">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
     @endif
 </div>

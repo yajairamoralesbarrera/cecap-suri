@@ -92,6 +92,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pdf/acta-grado/{graduation}', [DocumentPdfController::class, 'graduationAct'])->name('pdf.acta');
         Route::get('/pdf/diploma/{graduation}', [DocumentPdfController::class, 'diploma'])->name('pdf.diploma');
         Route::get('/pdf/diploma-excelencia/{graduation}', [DocumentPdfController::class, 'excellenceDiploma'])->name('pdf.diploma-excelencia');
+        Route::get('/pdf/diplomas-curso/{graduation}', [DocumentPdfController::class, 'courseDiplomas'])->name('pdf.diplomas-curso');
         Route::get('/pdf/contrato/{contract}', [DocumentPdfController::class, 'staffContract'])->name('pdf.contrato');
         Route::get('/pdf/comprobante-personal/{payment}', [DocumentPdfController::class, 'staffPaymentVoucher'])->name('pdf.comprobante-personal');
     });

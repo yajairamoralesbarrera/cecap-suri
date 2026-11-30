@@ -406,6 +406,17 @@ it('supports two-step draft approval per student, definitive course Acta submiss
     $this->get(route('pdf.diploma-excelencia', $gradSecond))
         ->assertNotFound();
 
+    // Descarga en lote de todos los Diplomas del Curso en un solo PDF (incluye Egreso de ambas + Excelencia de Camila)
+    $this->get(route('pdf.diplomas-curso', $gradTop).'?vista=html')
+        ->assertOk()
+        ->assertSee('Camila Vargas')
+        ->assertSee('Valeria Rojas')
+        ->assertSee('Diploma de Excelencia Académica');
+
+    $this->get(route('pdf.diplomas-curso', $gradTop))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
     // Verificación pública QR incluye mención de Excelencia Académica
     $this->get(route('diploma.verify', $gradTop->verification_token))
         ->assertOk()

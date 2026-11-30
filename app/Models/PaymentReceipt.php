@@ -18,6 +18,8 @@ class PaymentReceipt extends Model
         'payer_id',
         'payment_method',
         'reference_number',
+        'import_source',
+        'external_reference',
         'total_amount',
         'paid_at',
         'status',

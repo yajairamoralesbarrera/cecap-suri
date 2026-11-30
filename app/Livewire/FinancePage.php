@@ -11,19 +11,38 @@ use App\Models\Scholarship;
 use App\Models\Student;
 use App\Services\AuditService;
 use App\Services\FinanceService;
+use App\Services\XeroImportService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Finanzas y Caja')]
 class FinancePage extends Component
 {
+    use WithFileUploads;
+
     public string $tab = 'cashier';
 
     public ?string $feedback = null;
+
+    // Importación de pagos desde Xero (.xlsx / .csv)
+    public $xero_file = null;
+
+    public array $xeroPreviewRows = [];
+
+    public array $xeroManualStudentIds = [];
+
+    public string $xeroReportType = '';
+
+    public string $xeroFilename = '';
+
+    public array $xeroSummary = [];
+
+    public ?array $xeroLastResult = null;
 
     // Caja (abonos parciales y múltiples)
     public int|string|null $pay_student_id = null;
@@ -338,6 +357,144 @@ class FinancePage extends Component
         $this->reversingReceiptId = null;
         $this->reversal_reason = '';
         $this->feedback = sprintf('Reverso %s aplicado correctamente. El recibo original permanece en historial inmutable.', $reversal->receipt_number);
+    }
+
+    // -------------------------------------------------------------------------
+    // IMPORTACIÓN DE PAGOS DESDE XERO (.xlsx / .csv)
+    // -------------------------------------------------------------------------
+
+    public function analyzeXeroFile(XeroImportService $xeroService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.payments.create'), 403);
+        $this->resetValidation();
+        $this->xeroLastResult = null;
+
+        $this->validate([
+            'xero_file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:20480'],
+        ], [
+            'xero_file.required' => 'Seleccione un archivo Excel (.xlsx) o CSV (.csv) exportado desde Xero.',
+            'xero_file.mimes' => 'El archivo debe ser Excel (.xlsx) o CSV (.csv).',
+            'xero_file.max' => 'El archivo no debe exceder 20 MB.',
+        ]);
+
+        try {
+            $parsed = $xeroService->parseAndMatchFile(
+                $this->xero_file->getRealPath(),
+                $this->xero_file->getClientOriginalName()
+            );
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->xeroReportType = $parsed['report_type'];
+        $this->xeroFilename = $parsed['filename'];
+        $this->xeroPreviewRows = $parsed['rows'];
+        $this->xeroSummary = $parsed['summary'];
+        $this->xeroManualStudentIds = [];
+        foreach ($this->xeroPreviewRows as $idx => $r) {
+            $this->xeroManualStudentIds[$idx] = $r['student_id'] ? (string) $r['student_id'] : '';
+        }
+
+        if (empty($this->xeroPreviewRows)) {
+            $this->addError('xero_file', 'No se encontraron pagos entrantes válidos en el archivo cargado.');
+
+            return;
+        }
+
+        $this->feedback = sprintf(
+            'Archivo "%s" analizado: %d pagos detectados (%d listos para aplicar, %d requieren asignar alumna, %d ya importados). Revise la vista previa antes de confirmar.',
+            $this->xeroFilename,
+            $this->xeroSummary['total'],
+            $this->xeroSummary['ready'],
+            $this->xeroSummary['needs_student'],
+            $this->xeroSummary['duplicate']
+        );
+    }
+
+    public function updatedXeroManualStudentIds($value, $key): void
+    {
+        $this->assignXeroRowStudent((int) $key, $value, app(XeroImportService::class));
+    }
+
+    public function assignXeroRowStudent(int $index, $studentId, XeroImportService $xeroService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.payments.create'), 403);
+        if (! isset($this->xeroPreviewRows[$index])) {
+            return;
+        }
+
+        $cleanId = filled($studentId) ? (int) $studentId : null;
+        $this->xeroPreviewRows[$index] = $xeroService->refreshRowForStudent($this->xeroPreviewRows[$index], $cleanId);
+        $this->xeroManualStudentIds[$index] = $cleanId ? (string) $cleanId : '';
+        $this->xeroSummary = $xeroService->summarizeRows($this->xeroPreviewRows);
+    }
+
+    public function toggleXeroRowSelected(int $index, XeroImportService $xeroService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.payments.create'), 403);
+        if (! isset($this->xeroPreviewRows[$index]) || ($this->xeroPreviewRows[$index]['status'] ?? '') !== 'ready') {
+            return;
+        }
+
+        $this->xeroPreviewRows[$index]['selected'] = ! (bool) ($this->xeroPreviewRows[$index]['selected'] ?? false);
+        $this->xeroSummary = $xeroService->summarizeRows($this->xeroPreviewRows);
+    }
+
+    public function applyXeroImport(XeroImportService $xeroService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.payments.create'), 403);
+        $this->resetValidation();
+
+        if (empty($this->xeroPreviewRows)) {
+            $this->addError('xero_file', 'Primero suba y analice un archivo exportado de Xero.');
+
+            return;
+        }
+
+        $result = $xeroService->applyConciliatedRows($this->xeroPreviewRows, $this->xeroFilename ?: 'Xero');
+        $this->xeroLastResult = $result;
+        $this->xeroPreviewRows = [];
+        $this->xeroSummary = [];
+        $this->xero_file = null;
+
+        if ($result['applied_count'] > 0) {
+            $this->feedback = sprintf(
+                'Importación de Xero completada: %d recibo(s) emitido(s) por un total de ₡%s (%s). %d fila(s) omitida(s).',
+                $result['applied_count'],
+                number_format($result['applied_total'], 2),
+                implode(', ', array_slice($result['receipt_numbers'], 0, 8)).(count($result['receipt_numbers']) > 8 ? '...' : ''),
+                $result['skipped_count']
+            );
+        } else {
+            $this->addError('xero_file', 'No se aplicó ningún pago (verifique que las filas estén conciliadas con alumna y saldo pendiente).');
+        }
+    }
+
+    public function clearXeroPreview(): void
+    {
+        $this->xero_file = null;
+        $this->xeroPreviewRows = [];
+        $this->xeroSummary = [];
+        $this->xeroFilename = '';
+        $this->xeroReportType = '';
+        $this->xeroLastResult = null;
+        $this->resetValidation();
+    }
+
+    public function downloadXeroSample(XeroImportService $xeroService)
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.view'), 403);
+        $content = $xeroService->sampleCsvContent();
+
+        return response()->streamDownload(function () use ($content): void {
+            echo $content;
+        }, 'Plantilla-Ejemplo-Xero-CeCap.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function render(FinanceService $financeService)

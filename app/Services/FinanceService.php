@@ -686,7 +686,10 @@ class FinanceService
         ?int $payerId = null,
         ?int $enrollmentId = null,
         ?string $referenceNumber = null,
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $paidAt = null,
+        ?string $importSource = null,
+        ?string $externalReference = null
     ): PaymentReceipt {
         $cleanAllocations = [];
         foreach ($allocationsByChargeId as $chargeId => $amount) {
@@ -700,7 +703,20 @@ class FinanceService
             throw ValidationException::withMessages(['allocations' => 'Debe indicar al menos un monto de abono mayor a ₡0.']);
         }
 
-        return DB::transaction(function () use ($student, $cleanAllocations, $paymentMethod, $payerId, $enrollmentId, $referenceNumber, $notes): PaymentReceipt {
+        if (filled($externalReference)) {
+            $alreadyImported = PaymentReceipt::query()
+                ->where('status', 'emitido')
+                ->where('external_reference', $externalReference)
+                ->exists();
+
+            if ($alreadyImported) {
+                throw ValidationException::withMessages([
+                    'external_reference' => 'Esta transacción externa ya fue importada anteriormente (protección anti-duplicados).',
+                ]);
+            }
+        }
+
+        return DB::transaction(function () use ($student, $cleanAllocations, $paymentMethod, $payerId, $enrollmentId, $referenceNumber, $notes, $paidAt, $importSource, $externalReference): PaymentReceipt {
             $userId = Auth::id() ?? 1;
             $total = 0.0;
             $charges = FeeCharge::query()->whereIn('id', array_keys($cleanAllocations))->lockForUpdate()->get()->keyBy('id');
@@ -794,8 +810,10 @@ class FinanceService
                 'payer_id' => $payerId,
                 'payment_method' => $paymentMethod,
                 'reference_number' => $referenceNumber,
+                'import_source' => $importSource,
+                'external_reference' => $externalReference,
                 'total_amount' => $total,
-                'paid_at' => now(),
+                'paid_at' => $paidAt ? \Illuminate\Support\Carbon::parse($paidAt) : now(),
                 'status' => 'emitido',
                 'notes' => $notes,
                 'cashier_id' => $userId,
@@ -824,7 +842,13 @@ class FinanceService
                 event: 'finance.receipt_issued',
                 module: 'finanzas',
                 auditable: $receipt,
-                newValues: ['receipt_number' => $receipt->receipt_number, 'total_amount' => $total, 'payment_method' => $paymentMethod]
+                newValues: array_filter([
+                    'receipt_number' => $receipt->receipt_number,
+                    'total_amount' => $total,
+                    'payment_method' => $paymentMethod,
+                    'import_source' => $importSource,
+                    'external_reference' => $externalReference,
+                ], fn ($v) => $v !== null)
             );
 
             return $receipt->load('allocations.charge', 'student', 'payer', 'cashier');

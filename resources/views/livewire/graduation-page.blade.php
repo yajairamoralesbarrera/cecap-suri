@@ -481,9 +481,14 @@
                                 {{ $actCourse }}@if($actEdition) — {{ $actEdition }}@endif
                             </div>
                         </div>
-                        <button type="button" data-pdf-modal-url="{{ route('pdf.acta', $actFirst) }}" data-pdf-modal-title="Acta del Curso {{ $actNumber }}" class="cecap-btn-primary !min-h-9 !px-3.5 text-xs">
-                            Acta PDF del Curso ({{ $orderedActItems->count() }})
-                        </button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-pdf-modal-url="{{ route('pdf.diplomas-curso', $actFirst) }}" data-pdf-modal-title="Diplomas del Curso {{ $actNumber }}" class="cecap-btn-accent !min-h-9 !px-3.5 text-xs">
+                                Diplomas del Curso PDF ({{ $orderedActItems->count() }})
+                            </button>
+                            <button type="button" data-pdf-modal-url="{{ route('pdf.acta', $actFirst) }}" data-pdf-modal-title="Acta del Curso {{ $actNumber }}" class="cecap-btn-primary !min-h-9 !px-3.5 text-xs">
+                                Acta PDF del Curso ({{ $orderedActItems->count() }})
+                            </button>
+                        </div>
                     </div>
 
                     <div class="overflow-x-auto">
