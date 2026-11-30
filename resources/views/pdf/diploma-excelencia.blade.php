@@ -1,6 +1,7 @@
 @php
-    $primary = ($template && $template->template_type === 'excelencia' && $template->primary_color) ? $template->primary_color : '#92400E';
-    $accent = ($template && $template->template_type === 'excelencia' && $template->accent_color) ? $template->accent_color : '#D97706';
+    $primary = ($template && $template->template_type === 'excelencia' && $template->primary_color) ? $template->primary_color : '#107050';
+    $accent = ($template && $template->template_type === 'excelencia' && $template->accent_color) ? $template->accent_color : '#68A040';
+    $lime = '#9ECA3B';
     $course = $graduation->enrollment?->edition?->course;
     $edition = $graduation->enrollment?->edition;
     $headerTitle = ($template && $template->template_type === 'excelencia' && $template->header_title)
@@ -28,15 +29,15 @@
     @page { size: letter landscape; margin: 18px; }
     body { font-family: DejaVu Sans, sans-serif; color: #0f172a; margin: 0; position: relative; }
     .bg-img { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
-    .outer { border: 8px double {{ $primary }}; padding: 14px; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.82)' : '#fffbeb' }}; }
-    .inner { border: 2px solid {{ $accent }}; padding: 20px 32px; text-align: center; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.88)' : '#ffffff' }}; }
-    .inst { font-size: 15px; font-weight: bold; color: #107050; letter-spacing: 1px; text-transform: uppercase; }
+    .outer { border: 8px double {{ $primary }}; padding: 14px; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.82)' : '#f4faf2' }}; }
+    .inner { border: 3px solid {{ $accent }}; padding: 20px 32px; text-align: center; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.88)' : '#ffffff' }}; }
+    .inst { font-size: 15px; font-weight: bold; color: {{ $primary }}; letter-spacing: 1px; text-transform: uppercase; }
     .sub { font-size: 10px; color: #475569; margin-top: 2px; }
-    .ribbon { display: inline-block; background: {{ $accent }}; color: #ffffff; font-size: 10.5px; font-weight: bold; letter-spacing: 1.5px; padding: 4px 16px; border-radius: 999px; margin-top: 10px; text-transform: uppercase; }
-    .heading { font-size: 26px; font-weight: bold; color: {{ $primary }}; margin: 10px 0 6px 0; }
-    .recipient { font-size: 24px; font-weight: bold; color: #0f172a; margin: 8px 0; border-bottom: 2px solid {{ $accent }}; display: inline-block; padding-bottom: 4px; }
+    .ribbon { display: inline-block; background: {{ $primary }}; border-bottom: 3px solid {{ $lime }}; color: #ffffff; font-size: 10.5px; font-weight: bold; letter-spacing: 1.5px; padding: 5px 18px; border-radius: 999px; margin-top: 10px; text-transform: uppercase; }
+    .heading { font-size: 26px; font-weight: bold; color: {{ $accent }}; margin: 10px 0 6px 0; }
+    .recipient { font-size: 24px; font-weight: bold; color: #0f172a; margin: 8px 0; border-bottom: 2.5px solid {{ $lime }}; display: inline-block; padding-bottom: 4px; }
     .body-text { font-size: 12.5px; line-height: 1.6; max-width: 780px; margin: 10px auto; color: #334155; }
-    .score-pill { display: inline-block; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 11px; font-weight: bold; padding: 4px 14px; border-radius: 8px; margin-top: 4px; }
+    .score-pill { display: inline-block; background: #f4faf2; border: 1.5px solid {{ $accent }}; color: {{ $primary }}; font-size: 11px; font-weight: bold; padding: 4px 14px; border-radius: 8px; margin-top: 4px; }
     .footer-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
     .footer-table td { vertical-align: bottom; text-align: center; }
     .sig-line { border-top: 1px solid #334155; width: 200px; margin: 0 auto 4px auto; }

@@ -16,7 +16,7 @@
                         ✓ CERTIFICADO AUTÉNTICO Y VERIFICADO
                     </span>
                     @if($record->is_academic_excellence)
-                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">
+                        <span class="inline-flex items-center gap-1 rounded-full bg-accent-600 px-3 py-1 text-xs font-bold text-white">
                             ★ EXCELENCIA ACADÉMICA (MEJOR PROMEDIO DEL CURSO)
                         </span>
                     @endif

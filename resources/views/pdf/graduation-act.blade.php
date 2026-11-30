@@ -83,7 +83,7 @@
                     <td>
                         <strong>{{ $g->student?->full_name }}</strong>
                         @if($g->is_academic_excellence)
-                            <br><span style="color:#b45309; font-weight:bold; font-size:9px;">★ Excelencia Académica (Mejor Promedio)</span>
+                            <br><span style="color:#107050; font-weight:bold; font-size:9px;">★ Excelencia Académica (Mejor Promedio)</span>
                         @endif
                         <br><span class="muted">{{ $g->enrollment?->enrollment_code }}</span>
                     </td>

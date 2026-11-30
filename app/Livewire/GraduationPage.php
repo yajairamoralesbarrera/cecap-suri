@@ -194,8 +194,8 @@ class GraduationPage extends Component
         if ($this->tpl_type === 'excelencia') {
             $this->tpl_header = 'Diploma de Excelencia Académica';
             $this->tpl_body = 'CeCap — SURÍ Proyecto Educativo otorga la presente distinción honorífica a {{student_name}} ({{student_id}}) por haber alcanzado el Mejor Promedio del curso "{{course_name}}" con una calificación sobresaliente de {{final_grade}} / 100.';
-            $this->tpl_primary_color = '#92400E';
-            $this->tpl_accent_color = '#D97706';
+            $this->tpl_primary_color = '#107050';
+            $this->tpl_accent_color = '#68A040';
         } else {
             $this->tpl_header = 'Certificado Oficial de Aprovechamiento';
             $this->tpl_body = 'CeCap — SURÍ Proyecto Educativo hace constar que {{student_name}} ({{student_id}}) completó y aprobó "{{course_name}}" con nota final de {{final_grade}}.';
