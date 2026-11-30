@@ -80,7 +80,13 @@
             @foreach($items as $g)
                 <tr>
                     <td><strong>T:{{ $g->tomo }}</strong> · F:{{ $g->folio }}<br>A: <strong>{{ $g->asiento }}</strong></td>
-                    <td><strong>{{ $g->student?->full_name }}</strong><br><span class="muted">{{ $g->enrollment?->enrollment_code }}</span></td>
+                    <td>
+                        <strong>{{ $g->student?->full_name }}</strong>
+                        @if($g->is_academic_excellence)
+                            <br><span style="color:#b45309; font-weight:bold; font-size:9px;">★ Excelencia Académica (Mejor Promedio)</span>
+                        @endif
+                        <br><span class="muted">{{ $g->enrollment?->enrollment_code }}</span>
+                    </td>
                     <td>{{ $g->student?->identification_number }}</td>
                     <td><strong>{{ number_format((float) $g->final_grade, 1) }}</strong> / 100</td>
                     <td>{{ number_format((float) $g->attendance_percent, 0) }}%</td>

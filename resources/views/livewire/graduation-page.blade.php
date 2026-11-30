@@ -11,7 +11,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap gap-2">
             <button type="button" wire:click="setTab('issue')" class="{{ $tab === 'issue' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Elegibilidad y Emisión ({{ $graduations->count() }})</button>
-            <button type="button" wire:click="setTab('templates')" class="{{ $tab === 'templates' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Plantillas Gráficas de Diploma ({{ $templates->count() }})</button>
+            <button type="button" wire:click="setTab('templates')" class="{{ $tab === 'templates' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Plantillas Gráficas por Curso ({{ $templates->count() }})</button>
         </div>
         @if($tab === 'issue' && auth()->user()->hasEffectivePermission('graduacion.manage'))
             <button type="button" wire:click="toggleConsecutivesPanel" class="inline-flex min-h-9 items-center justify-center rounded-xl border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-950 hover:bg-brand-100 cursor-pointer">
@@ -67,17 +67,151 @@
             </form>
         @endif
 
-        {{-- LISTADO DE ALUMNAS POR CURSO / COHORTE CON ELEGIBILIDAD Y EXCEPCIÓN INLINE --}}
+        {{-- PASO 2: BORRADORES DE ACTA POR CURSO LISTOS PARA ENVÍO DEFINITIVO --}}
+        @if($draftsByEdition->isNotEmpty())
+            <div class="cecap-card border-2 border-emerald-500 bg-emerald-50/40 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-emerald-950">Paso 2: Borrador de Acta del Curso listo para Envío Definitivo ({{ $draftRecords->count() }} aprobadas)</h2>
+                        <p class="text-xs text-emerald-900">Revise las alumnas aprobadas del curso y pulse <strong>Envío Definitivo</strong> para emitir <strong>1 sola Acta Oficial</strong> con sus Asientos consecutivos, Diplomas QR y el <strong>Diploma de Excelencia Académica</strong> al mejor promedio.</p>
+                    </div>
+                </div>
+
+                @foreach($draftsByEdition as $edId => $edDrafts)
+                    @php
+                        $edFirst = $edDrafts->first();
+                        $edCourseName = $edFirst?->enrollment?->edition?->course?->name ?? 'Curso';
+                        $edName = $edFirst?->enrollment?->edition?->name ?? '';
+                        $edMaxGrade = (float) $edDrafts->max(fn ($d) => (float) $d->final_grade);
+                        $isFinalizing = (int) $finalizing_edition_id === (int) $edId;
+                    @endphp
+                    <div wire:key="draft-edition-{{ $edId }}" class="rounded-xl border border-emerald-300 bg-white overflow-hidden">
+                        <div class="bg-emerald-100/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200">
+                            <div>
+                                <div class="text-sm font-bold text-emerald-950">{{ $edCourseName }}@if($edName) — {{ $edName }}@endif</div>
+                                <div class="text-xs text-emerald-900">{{ $edDrafts->count() }} {{ $edDrafts->count() === 1 ? 'alumna aprobada' : 'alumnas aprobadas' }} en borrador · Mejor promedio del borrador: <strong>{{ number_format($edMaxGrade, 1) }} / 100</strong></div>
+                            </div>
+                            @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
+                                <button type="button" wire:click="startFinalizeEdition({{ $edId }})" class="cecap-btn-primary !min-h-9 !px-4 text-xs">
+                                    Envío Definitivo del Acta ({{ $edDrafts->count() }})
+                                </button>
+                            @endif
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs sm:text-sm text-left">
+                                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                                    <tr>
+                                        <th class="py-2 px-4">Alumna Aprobada</th>
+                                        <th class="py-2 px-3">Nota / Asistencia</th>
+                                        <th class="py-2 px-3">Condición</th>
+                                        <th class="py-2 px-4 text-right">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach($edDrafts as $draft)
+                                        @php $isTopDraft = abs((float) $draft->final_grade - $edMaxGrade) < 0.005; @endphp
+                                        <tr wire:key="draft-row-{{ $draft->id }}" class="{{ $isTopDraft ? 'bg-amber-50/50' : '' }}">
+                                            <td class="py-2 px-4 font-semibold text-slate-900">
+                                                {{ $draft->student?->full_name }}
+                                                @if($isTopDraft)
+                                                    <span class="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">★ Mejor Promedio (Excelencia)</span>
+                                                @endif
+                                                <div class="text-[11px] font-normal text-slate-500">{{ $draft->enrollment?->enrollment_code }} · {{ $draft->student?->identification_number }}</div>
+                                            </td>
+                                            <td class="py-2 px-3 text-xs">
+                                                <strong>{{ number_format((float) $draft->final_grade, 1) }} / 100</strong> · Asist: {{ number_format((float) $draft->attendance_percent, 0) }}%
+                                            </td>
+                                            <td class="py-2 px-3 text-xs">
+                                                @if($draft->solvency_exception_authorized)
+                                                    <span class="cecap-badge bg-amber-100 text-amber-950">Excepción Dirección</span>
+                                                    <div class="text-[11px] text-amber-800">{{ $draft->solvency_exception_reason }}</div>
+                                                @else
+                                                    <span class="cecap-badge bg-emerald-100 text-emerald-900">Solvente</span>
+                                                @endif
+                                            </td>
+                                            <td class="py-2 px-4 text-right">
+                                                @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
+                                                    <button type="button" wire:click="withdrawDraft({{ $draft->id }})" class="cecap-btn-secondary !min-h-7 !px-2.5 text-[11px]">Quitar</button>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        @if($isFinalizing)
+                            <form wire:submit="finalizeEdition" class="border-t-2 border-brand-700 bg-brand-50/70 p-4 space-y-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-brand-950">Confirmar Envío Definitivo — {{ $edCourseName }} ({{ $edDrafts->count() }} alumnas)</h3>
+                                        <p class="text-xs text-slate-600">Se emitirá <strong>1 sola Acta Oficial</strong> para todo el curso, asignando automáticamente un Asiento consecutivo único y Diploma QR a cada graduada, más el <strong>Diploma de Excelencia Académica</strong> al mejor promedio.</p>
+                                    </div>
+                                    <button type="button" wire:click="cancelFinalizeEdition" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
+                                </div>
+
+                                @if($final_existing_act_number)
+                                    <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-950">
+                                        <strong>Acta abierta de este curso:</strong> Se incorporarán automáticamente al Acta <span class="font-mono font-bold">{{ $final_existing_act_number }}</span> (nunca se crea una segunda Acta para la misma cohorte).
+                                    </div>
+                                @endif
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">N.° de Acta del Curso *</label>
+                                        <input wire:model="final_act_number" type="text" required {{ $final_existing_act_number ? 'readonly' : '' }} class="cecap-input font-mono {{ $final_existing_act_number ? 'bg-slate-100 text-slate-700' : 'bg-white' }}">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tomo *</label>
+                                        <input wire:model="final_tomo" type="text" required class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Folio *</label>
+                                        <input wire:model="final_folio" type="text" required class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Asiento Inicial *</label>
+                                        <input wire:model="final_starting_asiento" type="text" required class="cecap-input bg-white" placeholder="Ej. 005">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha Graduación *</label>
+                                        <input wire:model="final_graduation_date" type="date" required class="cecap-input bg-white">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Plantilla de Diploma</label>
+                                        <select wire:model="final_template_id" class="cecap-input bg-white">
+                                            @foreach($templates->where('template_type', 'egreso') as $tpl)
+                                                <option value="{{ $tpl->id }}">{{ $tpl->name }}@if($tpl->course) ({{ $tpl->course->name }})@endif</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 sm:justify-end">
+                                        <button type="submit" class="cecap-btn-primary text-xs sm:text-sm">Confirmar y Emitir Acta Definitiva del Curso</button>
+                                        <button type="button" wire:click="cancelFinalizeEdition" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
+                                    </div>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        {{-- PASO 1: LISTADO DE ALUMNAS POR CURSO / COHORTE CON APROBACIÓN POR ALUMNA Y EXCEPCIÓN INLINE --}}
         <div class="cecap-card space-y-4 overflow-x-auto">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 class="text-base font-bold text-brand-950">Alumnas del Curso — Elegibilidad, Excepción de Solvencia y Emisión</h2>
-                    <p class="text-xs text-slate-500">Seleccione un curso/cohorte para revisar todas sus alumnas, identificar quién requiere aprobación por excepción de Dirección y emitir el Acta + Diploma QR inline.</p>
+                    <h2 class="text-base font-bold text-brand-950">Paso 1: Alumnas del Curso — Aprobación por Alumna y Excepciones</h2>
+                    <p class="text-xs text-slate-500">Seleccione un curso/cohorte, apruebe a cada alumna elegible (o con excepción de Dirección) para incluirla en el borrador, y luego realice el <strong>Envío Definitivo</strong> del Acta única del curso.</p>
                 </div>
                 <div class="w-full sm:w-80">
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Curso / Cohorte</label>
                     <select wire:model.live="selected_edition_id" class="cecap-input">
-                        <option value="">-- Todos los cursos / cohortes ({{ $candidateRows->count() }} alumnas) --</option>
+                        <option value="">-- Todos los cursos / cohortes ({{ $candidateRows->count() }} pendientes) --</option>
                         @foreach($editions as $ed)
                             <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }} [{{ $ed->code }}]</option>
                         @endforeach
@@ -97,7 +231,7 @@
                         Próxima Acta nueva: <span class="font-mono font-bold">{{ $nextActPreview }}</span>
                     @endif
                 </div>
-                <span class="text-[11px] text-slate-500">Se emite <strong>1 Acta por curso/cohorte</strong> (todas las graduadas del mismo curso comparten el mismo N.° de Acta con su propio Asiento y Diploma QR).</span>
+                <span class="text-[11px] text-slate-500">Regla estricta: <strong>1 sola Acta por curso/cohorte</strong> · <strong>1 Asiento único por alumna</strong> · <strong>Diploma de Excelencia al mejor promedio</strong>.</span>
             </div>
 
             <table class="w-full text-sm text-left">
@@ -115,9 +249,10 @@
                         @php
                             $cand = $row['enrollment'];
                             $ev = $row['eval'];
+                            $isApprovingException = (int) $draft_exception_enrollment_id === (int) $cand->id;
                             $isIssuing = (int) $enrollment_id === (int) $cand->id;
                         @endphp
-                        <tr wire:key="grad-cand-{{ $cand->id }}" class="{{ $isIssuing ? 'bg-brand-50/60' : ($ev['needs_solvency_exception'] ? 'bg-amber-50/40' : '') }}">
+                        <tr wire:key="grad-cand-{{ $cand->id }}" class="{{ ($isIssuing || $isApprovingException) ? 'bg-brand-50/60' : ($ev['needs_solvency_exception'] ? 'bg-amber-50/40' : '') }}">
                             <td class="py-2.5 pr-3">
                                 <div class="font-semibold text-slate-900">{{ $cand->student?->full_name }}</div>
                                 <div class="text-xs text-slate-500">{{ $cand->enrollment_code }} · {{ $cand->student?->identification_number }}</div>
@@ -151,19 +286,25 @@
                                     @if($ev['eligible'])
                                         <span class="cecap-badge bg-emerald-100 text-emerald-900">Elegible</span>
                                         @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
-                                            <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, false)" class="cecap-btn-primary !min-h-8 !px-3 !py-1 text-xs">
-                                                Emitir Acta / Diploma
+                                            <button type="button" wire:click="approveCandidateDirect({{ $cand->id }})" class="cecap-btn-primary !min-h-8 !px-3 !py-1 text-xs">
+                                                Aprobar para Acta
+                                            </button>
+                                            <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, false)" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
+                                                Emitir directo
                                             </button>
                                         @endif
                                     @elseif($ev['needs_solvency_exception'])
                                         <span class="cecap-badge bg-amber-200 text-amber-950">Requiere Excepción Dirección</span>
                                         @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
                                             @if($canAuthorizeSolvencyException)
-                                                <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, true)" class="cecap-btn-accent !min-h-8 !px-3 !py-1 text-xs">
+                                                <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-accent !min-h-8 !px-3 !py-1 text-xs">
                                                     Aprobar por Excepción
                                                 </button>
+                                                <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, true)" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
+                                                    Emitir directo
+                                                </button>
                                             @else
-                                                <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, false)" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
+                                                <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
                                                     Ver bloqueo
                                                 </button>
                                             @endif
@@ -177,6 +318,43 @@
                             </td>
                         </tr>
 
+                        {{-- PANEL INLINE PASO 1: APROBAR EXCEPCIÓN DE SOLVENCIA PARA BORRADOR --}}
+                        @if($isApprovingException)
+                            <tr wire:key="grad-draft-exc-{{ $cand->id }}">
+                                <td colspan="5" class="py-3 px-1">
+                                    <form wire:submit="approveCandidateException" class="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 space-y-3">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <h3 class="text-sm font-bold text-amber-950">Aprobar por Excepción para Borrador de Acta — {{ $cand->student?->full_name }}</h3>
+                                                <p class="text-xs text-amber-900">Saldo pendiente: <strong>₡{{ number_format($ev['pending_balance'], 2) }}</strong>. La alumna quedará aprobada en el borrador del curso hasta que realices el <strong>Envío Definitivo</strong>.</p>
+                                            </div>
+                                            <button type="button" wire:click="cancelApproveException" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
+                                        </div>
+
+                                        @if($canAuthorizeSolvencyException)
+                                            <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 cursor-pointer">
+                                                <input type="checkbox" wire:model.live="draft_solvency_exception" class="h-4 w-4 rounded text-accent-600">
+                                                <span>Autorizar graduación por excepción de solvencia financiera (Dirección)</span>
+                                            </label>
+                                            @if($draft_solvency_exception)
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-amber-950 mb-1">Motivo formal de la excepción (Obligatorio para auditoría) *</label>
+                                                    <input wire:model="draft_solvency_exception_reason" type="text" required class="cecap-input bg-white" placeholder="Ej. Arreglo de pago autorizado por Dirección según oficio DIR-2026-10">
+                                                </div>
+                                                <div class="flex flex-wrap gap-2 justify-end">
+                                                    <button type="submit" class="cecap-btn-primary text-xs">Aprobar en Borrador para Acta del Curso</button>
+                                                    <button type="button" wire:click="cancelApproveException" class="cecap-btn-secondary text-xs">Cancelar</button>
+                                                </div>
+                                            @endif
+                                        @else
+                                            <p class="text-xs text-rose-700 font-semibold">Tu cuenta no tiene rol de Dirección ni Super Administrador; no puede autorizar excepciones de solvencia.</p>
+                                        @endif
+                                    </form>
+                                </td>
+                            </tr>
+                        @endif
+
+                        {{-- PANEL INLINE OPCIONAL: EMISIÓN INDIVIDUAL DIRECTA --}}
                         @if($isIssuing)
                             <tr wire:key="grad-issue-panel-{{ $cand->id }}">
                                 <td colspan="5" class="py-3 px-1">
@@ -186,28 +364,18 @@
                                                 <h3 class="text-sm sm:text-base font-bold text-brand-950">
                                                     Incorporar al Acta del Curso y Emitir Diploma QR — {{ $cand->student?->full_name }} ({{ $cand->enrollment_code }})
                                                 </h3>
-                                                <p class="text-xs text-slate-600">{{ $cand->edition?->course?->name }} — {{ $cand->edition?->name }} · Puedes usar los consecutivos sugeridos o digitar manualmente N.° de Acta, Tomo, Folio y Asiento.</p>
+                                                <p class="text-xs text-slate-600">{{ $cand->edition?->course?->name }} — {{ $cand->edition?->name }} · Puedes usar los consecutivos sugeridos o digitar manualmente Tomo, Folio y Asiento.</p>
                                             </div>
                                             <button type="button" wire:click="cancelIssue" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
                                         </div>
 
                                         @if($edition_existing_act_number)
                                             <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-950">
-                                                <strong>Acta del curso ya abierta:</strong> Este curso/cohorte ya utiliza el Acta <span class="font-mono font-bold">{{ $edition_existing_act_number }}</span>. Esta graduada se incorporará automáticamente a esa misma Acta del curso con un nuevo Asiento único y su Diploma QR individual.
+                                                <strong>Acta del curso ya abierta:</strong> Este curso/cohorte ya utiliza el Acta <span class="font-mono font-bold">{{ $edition_existing_act_number }}</span>. Esta graduada se incorporará automáticamente a esa misma Acta con su nuevo Asiento único.
                                             </div>
                                         @else
                                             <div class="rounded-xl border border-brand-200 bg-white px-3.5 py-2 text-xs text-slate-700">
-                                                <strong>Nueva Acta para este curso/cohorte:</strong> Esta primera graduada abrirá el Acta del curso <span class="font-mono font-bold">{{ $act_number }}</span>; las demás graduadas del mismo curso se incorporarán a esta misma Acta.
-                                            </div>
-                                        @endif
-
-                                        @if($errors->any())
-                                            <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-800">
-                                                <ul class="list-disc pl-4 space-y-0.5">
-                                                    @foreach($errors->all() as $err)
-                                                        <li>{{ $err }}</li>
-                                                    @endforeach
-                                                </ul>
+                                                <strong>Nueva Acta para este curso/cohorte:</strong> Esta primera graduada abrirá el Acta del curso <span class="font-mono font-bold">{{ $act_number }}</span>; las demás graduadas del mismo curso compartirán esta misma Acta.
                                             </div>
                                         @endif
 
@@ -235,8 +403,8 @@
 
                                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                                             <div class="sm:col-span-2">
-                                                <label class="block text-xs font-semibold text-slate-700 mb-1">N.° de Acta del Curso (Compartida por Cohorte) *</label>
-                                                <input wire:model="act_number" type="text" required class="cecap-input bg-white font-mono" placeholder="Ej. ACTA-2026-0001">
+                                                <label class="block text-xs font-semibold text-slate-700 mb-1">N.° de Acta del Curso (Única por Cohorte) *</label>
+                                                <input wire:model="act_number" type="text" required {{ $edition_existing_act_number ? 'readonly' : '' }} class="cecap-input font-mono {{ $edition_existing_act_number ? 'bg-slate-100 text-slate-700' : 'bg-white' }}" placeholder="Ej. ACTA-2026-0001">
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-semibold text-slate-700 mb-1">Tomo *</label>
@@ -260,7 +428,9 @@
                                             <div>
                                                 <label class="block text-xs font-semibold text-slate-700 mb-1">Plantilla de Diploma</label>
                                                 <select wire:model="template_id" class="cecap-input bg-white">
-                                                    @foreach($templates as $tpl)<option value="{{ $tpl->id }}">{{ $tpl->name }}</option>@endforeach
+                                                    @foreach($templates->where('template_type', 'egreso') as $tpl)
+                                                        <option value="{{ $tpl->id }}">{{ $tpl->name }}@if($tpl->course) ({{ $tpl->course->name }})@endif</option>
+                                                    @endforeach
                                                 </select>
                                             </div>
                                             <div class="flex flex-wrap gap-2 sm:justify-end">
@@ -273,17 +443,18 @@
                             </tr>
                         @endif
                     @empty
-                        <tr><td colspan="5" class="py-6 text-center text-slate-500">No hay alumnas pendientes de graduación para el filtro seleccionado.</td></tr>
+                        <tr><td colspan="5" class="py-6 text-center text-slate-500">No hay alumnas pendientes de aprobación para el filtro seleccionado.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
 
+        {{-- LIBRO OFICIAL DE GRADUACIONES AGRUPADO POR ACTA DEL CURSO --}}
         <div class="cecap-card space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Libro Oficial de Graduaciones ({{ $graduationsByAct->count() }} Actas · {{ $graduations->count() }} Graduadas)</h2>
-                    <p class="text-xs text-slate-500">Cada curso/cohorte genera 1 Acta Oficial consolidada con todas sus graduadas, y cada graduada cuenta con su Asiento único y Diploma QR individual.</p>
+                    <h2 class="text-base font-bold text-slate-900">Libro Oficial de Graduaciones ({{ $graduationsByAct->count() }} {{ $graduationsByAct->count() === 1 ? 'Acta' : 'Actas' }} · {{ $graduations->count() }} Graduadas)</h2>
+                    <p class="text-xs text-slate-500">Cada curso/cohorte genera 1 Acta Oficial consolidada; cada graduada tiene su Asiento único y Diploma QR, y la alumna con mejor promedio recibe su <strong>Diploma de Excelencia Académica</strong>.</p>
                 </div>
             </div>
 
@@ -320,12 +491,12 @@
                                 <tr>
                                     <th class="py-2 px-4">Libro (Tomo / Folio / Asiento)</th>
                                     <th class="py-2 px-3">Graduada y Desempeño</th>
-                                    <th class="py-2 px-4">Diploma y Verificación QR</th>
+                                    <th class="py-2 px-4">Diplomas y Verificación QR</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach($orderedActItems as $grad)
-                                    <tr wire:key="grad-rec-{{ $grad->id }}">
+                                    <tr wire:key="grad-rec-{{ $grad->id }}" class="{{ $grad->is_academic_excellence ? 'bg-amber-50/40' : '' }}">
                                         <td class="py-2.5 px-4 font-mono text-xs font-bold text-slate-800">
                                             T:{{ $grad->tomo }} · F:{{ $grad->folio }} · A:{{ $grad->asiento }}
                                             @if($grad->solvency_exception_authorized)
@@ -333,7 +504,12 @@
                                             @endif
                                         </td>
                                         <td class="py-2.5 px-3">
-                                            <div class="font-semibold text-slate-900">{{ $grad->student?->full_name }}</div>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="font-semibold text-slate-900">{{ $grad->student?->full_name }}</span>
+                                                @if($grad->is_academic_excellence)
+                                                    <span class="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-900">★ Excelencia Académica</span>
+                                                @endif
+                                            </div>
                                             <div class="text-xs text-slate-500">
                                                 Nota: {{ number_format((float) $grad->final_grade, 1) }} / 100 · Asist: {{ number_format((float) $grad->attendance_percent, 0) }}%
                                             </div>
@@ -344,6 +520,9 @@
                                         <td class="py-2.5 px-4">
                                             <div class="flex flex-wrap gap-1.5">
                                                 <button type="button" data-pdf-modal-url="{{ route('pdf.diploma', $grad) }}" data-pdf-modal-title="Diploma {{ $grad->student?->full_name }}" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Diploma QR PDF</button>
+                                                @if($grad->is_academic_excellence)
+                                                    <button type="button" data-pdf-modal-url="{{ route('pdf.diploma-excelencia', $grad) }}" data-pdf-modal-title="Diploma Excelencia {{ $grad->student?->full_name }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950 hover:bg-amber-200 cursor-pointer">★ Diploma Excelencia PDF</button>
+                                                @endif
                                                 <a href="{{ route('diploma.verify', $grad->verification_token) }}" target="_blank" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Verificar QR</a>
                                             </div>
                                         </td>
@@ -362,11 +541,39 @@
     @if($tab === 'templates')
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <form wire:submit="createTemplate" class="cecap-card space-y-3">
-                <h2 class="text-base font-bold text-brand-950">Nueva Plantilla Gráfica</h2>
+                <h2 class="text-base font-bold text-brand-950">Nueva Plantilla Gráfica (General o por Curso)</h2>
+                <p class="text-xs text-slate-500">Puedes crear plantillas específicas para cada curso (tanto de Egreso como de Excelencia Académica) y subir tu imagen de fondo en PNG o JPG.</p>
+
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">Nombre *</label>
-                    <input wire:model="tpl_name" type="text" required class="cecap-input">
+                    <input wire:model="tpl_name" type="text" required class="cecap-input" placeholder="Ej. Diploma Cocina Internacional 2026">
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Curso Asociado</label>
+                        <select wire:model="tpl_course_id" class="cecap-input">
+                            <option value="">General (Todos los cursos)</option>
+                            @foreach($courses as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Diploma *</label>
+                        <select wire:model.live="tpl_type" class="cecap-input">
+                            <option value="egreso">Egreso / Aprovechamiento</option>
+                            <option value="excelencia">★ Excelencia Académica</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Imagen de Fondo / Plantilla (PNG/JPG, opcional)</label>
+                    <input wire:model="tpl_background_image" type="file" accept=".png,.jpg,.jpeg,.webp" class="cecap-input text-xs">
+                    <div wire:loading wire:target="tpl_background_image" class="text-[11px] text-brand-700 mt-1">Cargando imagen...</div>
+                </div>
+
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">Título del Diploma *</label>
                     <input wire:model="tpl_header" type="text" required class="cecap-input">
@@ -382,11 +589,26 @@
                 <button type="submit" class="cecap-btn-primary w-full">Guardar Plantilla</button>
             </form>
             <div class="cecap-card lg:col-span-2 space-y-3">
-                <h2 class="text-base font-bold text-slate-900">Plantillas Activas</h2>
+                <h2 class="text-base font-bold text-slate-900">Plantillas Activas ({{ $templates->count() }})</h2>
                 @foreach($templates as $tpl)
-                    <div class="rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
-                        <div>
-                            <div class="font-bold text-slate-900">{{ $tpl->name }}</div>
+                    <div class="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-bold text-slate-900">{{ $tpl->name }}</span>
+                                @if($tpl->template_type === 'excelencia')
+                                    <span class="cecap-badge bg-amber-100 text-amber-950">★ Excelencia</span>
+                                @else
+                                    <span class="cecap-badge bg-emerald-100 text-emerald-900">Egreso</span>
+                                @endif
+                                @if($tpl->course)
+                                    <span class="cecap-badge bg-brand-100 text-brand-950">Curso: {{ $tpl->course->name }}</span>
+                                @else
+                                    <span class="cecap-badge bg-slate-100 text-slate-700">General</span>
+                                @endif
+                                @if($tpl->background_image_path)
+                                    <span class="cecap-badge bg-sky-100 text-sky-900">Con imagen propia</span>
+                                @endif
+                            </div>
                             <div class="text-xs text-slate-500">{{ $tpl->header_title }}</div>
                         </div>
                         <div class="flex items-center gap-2">

@@ -97,9 +97,11 @@ class DocumentPdfController extends Controller
     public function graduationAct(Request $request, GraduationRecord $graduation): Response|View
     {
         abort_unless($request->user()->hasEffectivePermission('graduacion.view'), 403);
+        abort_unless($graduation->status === 'emitido', 404);
         $graduation->load(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer']);
 
         $actGraduations = GraduationRecord::with(['student', 'enrollment.edition.course', 'issuer', 'solvencyExceptionAuthorizer'])
+            ->where('status', 'emitido')
             ->where('act_number', $graduation->act_number)
             ->orderBy('tomo')
             ->orderBy('folio')
@@ -119,19 +121,49 @@ class DocumentPdfController extends Controller
         $user = $request->user();
         $isOwner = $graduation->student?->user_id === $user->id;
         abort_unless($isOwner || $user->hasEffectivePermission('graduacion.view') || $user->hasEffectivePermission('consultas.view'), 403);
+        abort_unless($graduation->status === 'emitido', 404);
 
         $graduation->load(['student', 'enrollment.edition.course', 'template']);
+        $courseId = $graduation->enrollment?->edition?->course_id;
+        $template = $graduation->template ?? \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'egreso');
+
         $verifyUrl = route('diploma.verify', ['token' => $graduation->verification_token]);
         $qrSvg = $service->generateVerificationQrSvg($verifyUrl, 130);
         $qrDataUri = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
 
         return $this->outputDocument($request, 'pdf.diploma', [
             'graduation' => $graduation,
-            'template' => $graduation->template,
+            'template' => $template,
+            'templateBackgroundDataUri' => $template?->backgroundImageDataUri(),
             'settings' => InstitutionSetting::current(),
             'verifyUrl' => $verifyUrl,
             'qrDataUri' => $qrDataUri,
         ], 'Diploma-'.$graduation->act_number.'.pdf', 'landscape');
+    }
+
+    public function excellenceDiploma(Request $request, GraduationRecord $graduation, GraduationService $service): Response|View
+    {
+        $user = $request->user();
+        $isOwner = $graduation->student?->user_id === $user->id;
+        abort_unless($isOwner || $user->hasEffectivePermission('graduacion.view') || $user->hasEffectivePermission('consultas.view'), 403);
+        abort_unless($graduation->status === 'emitido' && $graduation->is_academic_excellence, 404);
+
+        $graduation->load(['student', 'enrollment.edition.course', 'template']);
+        $courseId = $graduation->enrollment?->edition?->course_id;
+        $template = \App\Models\DiplomaTemplate::resolveForCourse($courseId, 'excelencia') ?? $graduation->template;
+
+        $verifyUrl = route('diploma.verify', ['token' => $graduation->verification_token]);
+        $qrSvg = $service->generateVerificationQrSvg($verifyUrl, 130);
+        $qrDataUri = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
+
+        return $this->outputDocument($request, 'pdf.diploma-excelencia', [
+            'graduation' => $graduation,
+            'template' => $template,
+            'templateBackgroundDataUri' => $template?->backgroundImageDataUri(),
+            'settings' => InstitutionSetting::current(),
+            'verifyUrl' => $verifyUrl,
+            'qrDataUri' => $qrDataUri,
+        ], 'Diploma-Excelencia-'.$graduation->act_number.'.pdf', 'landscape');
     }
 
     public function staffContract(Request $request, StaffContract $contract): Response|View

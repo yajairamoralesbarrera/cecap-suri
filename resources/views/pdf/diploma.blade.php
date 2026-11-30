@@ -19,9 +19,10 @@
 <title>Diploma {{ $graduation->act_number }}</title>
 <style>
     @page { size: letter landscape; margin: 18px; }
-    body { font-family: DejaVu Sans, sans-serif; color: #0f172a; margin: 0; }
-    .outer { border: 8px double {{ $primary }}; padding: 14px; }
-    .inner { border: 2px solid {{ $accent }}; padding: 22px 32px; text-align: center; }
+    body { font-family: DejaVu Sans, sans-serif; color: #0f172a; margin: 0; position: relative; }
+    .bg-img { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+    .outer { border: 8px double {{ $primary }}; padding: 14px; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.82)' : 'transparent' }}; }
+    .inner { border: 2px solid {{ $accent }}; padding: 22px 32px; text-align: center; background: {{ !empty($templateBackgroundDataUri) ? 'rgba(255,255,255,0.88)' : '#ffffff' }}; }
     .inst { font-size: 16px; font-weight: bold; color: {{ $primary }}; letter-spacing: 1px; text-transform: uppercase; }
     .sub { font-size: 10px; color: #475569; margin-top: 2px; }
     .heading { font-size: 26px; font-weight: bold; color: {{ $accent }}; margin: 14px 0 8px 0; }
@@ -34,6 +35,9 @@
 </style>
 </head>
 <body>
+@if(!empty($templateBackgroundDataUri))
+    <img src="{{ $templateBackgroundDataUri }}" alt="" class="bg-img">
+@endif
 <div class="outer">
     <div class="inner">
         @if(!empty($logoDataUri))

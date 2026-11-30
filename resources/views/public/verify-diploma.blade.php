@@ -11,8 +11,15 @@
 
         @if($record && $record->status === 'emitido')
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-2">
-                <div class="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">
-                    ✓ CERTIFICADO AUTÉNTICO Y VERIFICADO
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">
+                        ✓ CERTIFICADO AUTÉNTICO Y VERIFICADO
+                    </span>
+                    @if($record->is_academic_excellence)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">
+                            ★ EXCELENCIA ACADÉMICA (MEJOR PROMEDIO DEL CURSO)
+                        </span>
+                    @endif
                 </div>
                 <p class="text-sm text-emerald-900">Este certificado consta en los libros oficiales de graduación de {{ $settings->institution_name }}.</p>
             </div>

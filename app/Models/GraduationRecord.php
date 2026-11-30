@@ -17,6 +17,7 @@ class GraduationRecord extends Model
         'diploma_template_id',
         'final_grade',
         'attendance_percent',
+        'is_academic_excellence',
         'is_financially_solvent',
         'solvency_exception_authorized',
         'solvency_exception_reason',
@@ -29,6 +30,10 @@ class GraduationRecord extends Model
         'verification_token',
         'status',
         'issued_by',
+        'approved_by',
+        'approved_at',
+        'finalized_by',
+        'finalized_at',
     ];
 
     protected function casts(): array
@@ -36,9 +41,12 @@ class GraduationRecord extends Model
         return [
             'final_grade' => 'decimal:2',
             'attendance_percent' => 'decimal:2',
+            'is_academic_excellence' => 'boolean',
             'is_financially_solvent' => 'boolean',
             'solvency_exception_authorized' => 'boolean',
             'graduation_date' => 'date',
+            'approved_at' => 'datetime',
+            'finalized_at' => 'datetime',
         ];
     }
 
@@ -71,6 +79,16 @@ class GraduationRecord extends Model
         return $this->belongsTo(User::class, 'issued_by');
     }
 
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function finalizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'finalized_by');
+    }
+
     public function solvencyExceptionAuthorizer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'solvency_exception_by');
@@ -81,10 +99,16 @@ class GraduationRecord extends Model
         $cfg = InstitutionSetting::current()->graduationBookConsecutives();
         $prefix = $cfg['act_prefix'];
         $year = now()->format('Y');
-        $seq = max($cfg['next_act_int'], static::query()->whereYear('created_at', $year)->distinct()->count('act_number') + 1);
+        $distinctActs = static::query()
+            ->where('status', 'emitido')
+            ->whereNotNull('act_number')
+            ->whereYear('created_at', $year)
+            ->distinct()
+            ->count('act_number');
+        $seq = max($cfg['next_act_int'], $distinctActs + 1);
 
         $candidate = sprintf('%s-%s-%04d', $prefix, $year, $seq);
-        while (static::query()->where('act_number', $candidate)->exists()) {
+        while (static::query()->where('status', 'emitido')->where('act_number', $candidate)->exists()) {
             $seq++;
             $candidate = sprintf('%s-%s-%04d', $prefix, $year, $seq);
         }
