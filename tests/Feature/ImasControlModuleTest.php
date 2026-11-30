@@ -301,14 +301,25 @@ it('calculates monthly attendance and generates individual and batch IMAS monthl
     expect((string) $xlsxStudentResp->headers->get('Content-Disposition'))->toContain($student->student_code);
 });
 
-it('serves the official SIGECAP welcome page with the new SIGECAP logo at / and /bienvenida', function () {
-    $this->get('/')
-        ->assertOk()
-        ->assertSee('/images/logo-sigecap.png')
-        ->assertSee('SIGECAP')
-        ->assertSee('Ingresar a la Plataforma');
+it('displays the SIGECAP logo on public enrollment, login, password change, and logout screen without a standalone welcome page', function () {
+    $this->get('/')->assertRedirect(route('inscripcion.publica'));
 
-    $this->get('/bienvenida')
+    $this->get(route('inscripcion.publica'))
         ->assertOk()
         ->assertSee('/images/logo-sigecap.png');
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertSee('/images/logo-sigecap.png');
+
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->get(route('password.change'))
+        ->assertOk()
+        ->assertSee('/images/logo-sigecap.png');
+
+    $this->actingAs($admin)
+        ->post(route('logout'))
+        ->assertRedirect(route('login'));
 });

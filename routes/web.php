@@ -25,9 +25,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
 
-// Raíz y Página de Bienvenida SIGECAP
-Route::view('/', 'welcome')->name('home');
-Route::view('/bienvenida', 'welcome')->name('bienvenida');
+// Raíz -> Portal de Inscripción o Panel si autenticado
+Route::get('/', function () {
+    return auth()->check() ? redirect()->route('panel') : redirect()->route('inscripcion.publica');
+})->name('home');
 
 // Rutas Públicas: Inscripción en Línea, Planilla Firmada (7 días) y Verificación QR de Diploma
 Route::get('/inscripcion', PublicEnrollmentPage::class)->name('inscripcion.publica');

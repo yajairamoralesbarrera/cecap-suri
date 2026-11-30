@@ -1,10 +1,15 @@
 <div class="space-y-6">
     <div class="rounded-2xl bg-gradient-to-r from-brand-950 via-brand-900 to-brand-800 p-6 text-white shadow-sm">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <span class="inline-flex rounded-full bg-accent-500/25 px-3 py-1 text-xs font-semibold text-accent-400">Inscripción en Línea Provisional · {{ $settings->online_enrollment_provisional_days }} días</span>
-                <h1 class="mt-2 text-2xl font-bold">{{ $settings->institution_name }}</h1>
-                <p class="mt-1 text-sm text-brand-100 max-w-3xl">{{ $settings->online_enrollment_notice }}</p>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="shrink-0 rounded-2xl bg-white p-2.5 shadow-sm self-start sm:self-center">
+                    <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-16 w-auto max-h-16 object-contain">
+                </div>
+                <div>
+                    <span class="inline-flex rounded-full bg-accent-500/25 px-3 py-1 text-xs font-semibold text-accent-400">Inscripción en Línea Provisional · {{ $settings->online_enrollment_provisional_days }} días</span>
+                    <h1 class="mt-2 text-2xl font-bold">{{ $settings->institution_name }}</h1>
+                    <p class="mt-1 text-sm text-brand-100 max-w-3xl">{{ $settings->online_enrollment_notice }}</p>
+                </div>
             </div>
             <div class="rounded-xl bg-white/10 p-4 text-xs space-y-1 md:max-w-xs shrink-0">
                 <div class="font-bold text-accent-400 uppercase">Horario de Atención Presencial</div>
@@ -16,6 +21,11 @@
 
     @if($exitedForm)
         <div class="cecap-card border-brand-200 bg-white text-center py-10 px-6 space-y-4">
+            <div class="flex items-center justify-center gap-4">
+                <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-16 w-auto max-h-16 object-contain">
+                <span class="h-12 w-px bg-slate-200"></span>
+                <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-16 w-auto max-h-16 rounded-lg object-contain">
+            </div>
             <span class="cecap-badge bg-brand-100 text-brand-900">SESIÓN DE INSCRIPCIÓN FINALIZADA</span>
             <h2 class="text-xl font-bold text-brand-950">Has salido de la Inscripción en Línea</h2>
             <p class="text-sm text-slate-600 max-w-xl mx-auto">

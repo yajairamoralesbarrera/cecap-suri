@@ -1,15 +1,22 @@
 @component('layouts.app', ['title' => 'Cambio Obligatorio de Contraseña'])
 <div class="mx-auto max-w-lg">
     <div class="cecap-card space-y-5">
-        <div>
-            <h2 class="text-lg font-bold text-brand-950">Actualizar Contraseña</h2>
-            <p class="text-sm text-slate-600 mt-1">
-                @if(auth()->user()->must_change_password)
-                    Su cuenta requiere cambio obligatorio de contraseña antes de acceder a los módulos de la plataforma.
-                @else
-                    Actualice periódicamente su contraseña para mantener protegida su cuenta institucional.
-                @endif
-            </p>
+        <div class="text-center space-y-3 border-b border-slate-100 pb-4">
+            <div class="flex items-center justify-center gap-4">
+                <img src="{{ \App\Models\InstitutionSetting::current()->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-16 w-auto max-h-16 object-contain">
+                <span class="h-12 w-px bg-slate-200"></span>
+                <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-16 w-auto max-h-16 rounded-lg object-contain">
+            </div>
+            <div>
+                <h2 class="text-lg font-bold text-brand-950">Actualizar Contraseña</h2>
+                <p class="text-sm text-slate-600 mt-1">
+                    @if(auth()->user()->must_change_password)
+                        Su cuenta requiere cambio obligatorio de contraseña antes de acceder a los módulos de la plataforma.
+                    @else
+                        Actualice periódicamente su contraseña para mantener protegida su cuenta institucional.
+                    @endif
+                </p>
+            </div>
         </div>
 
         @if($errors->any())

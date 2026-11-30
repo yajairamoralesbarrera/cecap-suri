@@ -20,8 +20,10 @@
 <body class="min-h-screen bg-gradient-to-br from-brand-50 via-slate-50 to-accent-100/50 text-slate-900">
     <header class="border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div class="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
-            <a href="{{ route('home') }}" class="flex items-center gap-3 min-w-0">
+            <a href="{{ route('inscripcion.publica') }}" class="flex items-center gap-3 min-w-0">
                 <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-14 w-auto max-h-14 shrink-0 rounded-md object-contain">
+                <span class="hidden sm:inline-block h-9 w-px bg-slate-200 shrink-0"></span>
+                <img src="/images/logo-sigecap.png" alt="SIGECAP" class="hidden sm:block h-12 w-auto max-h-12 shrink-0 rounded-md object-contain">
                 <div class="truncate">
                     <div class="text-sm sm:text-base font-bold text-brand-950 truncate">{{ $settings->institution_name }}</div>
                     <div class="text-xs text-slate-500 truncate">SIGECAP · Costa Rica · Plataforma Educativa PWA</div>
