@@ -22,7 +22,12 @@
                 </p>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
-                <a href="{{ route('documentos.manuales.zip') }}" class="cecap-btn-primary !min-h-10 !px-4 text-xs">
+                <a
+                    href="{{ route('documentos.manuales.zip', [], false) }}"
+                    data-blob-download="{{ route('documentos.manuales.zip', [], false) }}"
+                    data-download-filename="{{ $isStudentOnly ? 'SIGECAP_Manual_Alumnas_PDF_y_Word_v3.zip' : 'SIGECAP_Manuales_Oficiales_PDF_y_Word_v3.zip' }}"
+                    class="cecap-btn-primary !min-h-10 !px-4 text-xs"
+                >
                     Descargar {{ $isStudentOnly ? 'Manual (.zip · PDF + Word)' : 'Todos los Manuales (.zip · 10 PDF + 10 Word)' }}
                 </a>
             </div>
@@ -45,14 +50,24 @@
                             <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
                                 <button
                                     type="button"
-                                    data-pdf-modal-url="{{ route('documentos.manuales.pdf', $manual['slug']) }}"
+                                    data-pdf-modal-url="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug']], false) }}"
                                     data-pdf-modal-title="{{ $manual['code'] }} — {{ $manual['title'] }}"
                                     class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs"
                                 >Ver PDF</button>
-                                <a href="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1]) }}" class="cecap-btn-primary !min-h-8 !px-3 text-xs">
+                                <a
+                                    href="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1], false) }}"
+                                    data-blob-download="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1], false) }}"
+                                    data-download-filename="{{ $manual['filename_base'] }}.pdf"
+                                    class="cecap-btn-primary !min-h-8 !px-3 text-xs"
+                                >
                                     Descargar PDF
                                 </a>
-                                <a href="{{ route('documentos.manuales.docx', $manual['slug']) }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 hover:bg-blue-100">
+                                <a
+                                    href="{{ route('documentos.manuales.docx', ['slug' => $manual['slug']], false) }}"
+                                    data-blob-download="{{ route('documentos.manuales.docx', ['slug' => $manual['slug']], false) }}"
+                                    data-download-filename="{{ $manual['filename_base'] }}.docx"
+                                    class="inline-flex min-h-8 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 hover:bg-blue-100"
+                                >
                                     Word Editable (.docx)
                                 </a>
                             </div>
@@ -81,14 +96,24 @@
                             <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
                                 <button
                                     type="button"
-                                    data-pdf-modal-url="{{ route('documentos.manuales.pdf', $manual['slug']) }}"
+                                    data-pdf-modal-url="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug']], false) }}"
                                     data-pdf-modal-title="{{ $manual['code'] }} — {{ $manual['title'] }}"
                                     class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs"
                                 >Ver PDF</button>
-                                <a href="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1]) }}" class="cecap-btn-primary !min-h-8 !px-3 text-xs">
+                                <a
+                                    href="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1], false) }}"
+                                    data-blob-download="{{ route('documentos.manuales.pdf', ['slug' => $manual['slug'], 'descargar' => 1], false) }}"
+                                    data-download-filename="{{ $manual['filename_base'] }}.pdf"
+                                    class="cecap-btn-primary !min-h-8 !px-3 text-xs"
+                                >
                                     PDF
                                 </a>
-                                <a href="{{ route('documentos.manuales.docx', $manual['slug']) }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 hover:bg-blue-100">
+                                <a
+                                    href="{{ route('documentos.manuales.docx', ['slug' => $manual['slug']], false) }}"
+                                    data-blob-download="{{ route('documentos.manuales.docx', ['slug' => $manual['slug']], false) }}"
+                                    data-download-filename="{{ $manual['filename_base'] }}.docx"
+                                    class="inline-flex min-h-8 items-center justify-center rounded-xl border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 hover:bg-blue-100"
+                                >
                                     Word (.docx)
                                 </a>
                             </div>

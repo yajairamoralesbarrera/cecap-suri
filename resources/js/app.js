@@ -227,9 +227,14 @@
             document.body.removeChild(tempLink);
 
             setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-        } catch {
-            const fallbackUrl = buildRelativePath(url, { vista: 'html' }, ['descargar']);
-            window.open(fallbackUrl, '_blank', 'noopener');
+        } catch (err) {
+            const relUrl = buildRelativePath(url);
+            if (relUrl.includes('.docx') || relUrl.includes('/docx') || relUrl.includes('/zip') || relUrl.includes('/excel')) {
+                window.location.assign(relUrl);
+            } else {
+                const fallbackUrl = buildRelativePath(url, { vista: 'html' }, ['descargar']);
+                window.open(fallbackUrl, '_blank', 'noopener');
+            }
         } finally {
             if (triggerEl && prevText !== null) {
                 triggerEl.removeAttribute('aria-busy');
@@ -357,10 +362,12 @@
             return;
         }
 
-        const binaryLink = e.target.closest('a[href*="/direccion/exportar/"]');
+        const binaryLink = e.target.closest('[data-blob-download], a[href*="/direccion/exportar/"], a[href*="/documentos/manuales/"], a[href*="/excel"], a[href*="descargar=1"]');
         if (binaryLink) {
             e.preventDefault();
-            downloadViaBlob(binaryLink.getAttribute('href'), '', binaryLink);
+            const href = binaryLink.dataset.blobDownload || binaryLink.getAttribute('href');
+            const fname = binaryLink.dataset.downloadFilename || '';
+            downloadViaBlob(href, fname, binaryLink);
             return;
         }
 

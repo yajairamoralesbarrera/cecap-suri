@@ -28,8 +28,10 @@ class ManualDownloadController extends Controller
             $viewData = array_merge($service->buildPdfViewData($manual), ['isHtmlPreview' => true]);
             $html = view('pdf.manual', $viewData)->render();
             $pdfDataUri = 'data:application/pdf;base64,'.base64_encode($pdfBinary);
-            $docxUrl = e(route('documentos.manuales.docx', $manual['slug']));
+            $docxBinary = $service->buildDocxBinary($manual);
+            $docxDataUri = 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,'.base64_encode($docxBinary);
             $safeFilename = e($filename);
+            $safeDocxFilename = e($manual['filename_base'].'.docx');
 
             $toolbar = <<<HTML
 <style>
@@ -54,7 +56,7 @@ class ManualDownloadController extends Controller
     <div class="cecap-doc-toolbar-actions">
         <button type="button" id="cecap-doc-print-btn" class="cecap-doc-btn cecap-doc-btn-secondary">Imprimir</button>
         <a href="{$pdfDataUri}" download="{$safeFilename}" class="cecap-doc-btn cecap-doc-btn-primary">Descargar PDF</a>
-        <a href="{$docxUrl}" class="cecap-doc-btn cecap-doc-btn-word">Word Editable (.docx)</a>
+        <a href="{$docxDataUri}" download="{$safeDocxFilename}" class="cecap-doc-btn cecap-doc-btn-word">Word Editable (.docx)</a>
     </div>
 </div>
 <script>
@@ -109,6 +111,7 @@ HTML;
     {
         $user = $request->user();
         abort_unless($user->hasEffectivePermission('documentos.view'), 403);
+        @set_time_limit(180);
 
         $isStudent = $service->isStudentOnly($user);
         $filename = $isStudent
