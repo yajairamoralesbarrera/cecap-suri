@@ -93,6 +93,9 @@ class FinancePage extends Component
             return;
         }
 
+        // Aplicar automáticamente recargo único por mora a mensualidades vencidas de esta alumna (si aplica)
+        app(FinanceService::class)->applyOverdueLateFees($studentId);
+
         $student = Student::with('sponsorPayer')->find($studentId);
         if ($student) {
             $this->pay_payer_id = $student->sponsor_payer_id;
@@ -109,6 +112,17 @@ class FinancePage extends Component
         foreach ($charges as $c) {
             $this->charge_allocations[$c->id] = (string) $c->balance;
         }
+    }
+
+    public function applyOverdueLateFeesAction(FinanceService $financeService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('finanzas.view'), 403);
+        $count = $financeService->applyOverdueLateFees();
+        $pct = rtrim(rtrim(number_format($financeService->lateFeePercent(), 2), '0'), '.');
+
+        $this->feedback = $count > 0
+            ? sprintf('Se aplicó el recargo único de morosidad (%s%%) a %d mensualidad(es) vencida(s).', $pct, $count)
+            : sprintf('Verificación completada: todas las mensualidades vencidas ya cuentan con su recargo único del %s%% (no se vuelve a recargar).', $pct);
     }
 
     public function collectPayment(FinanceService $financeService): void
@@ -305,6 +319,10 @@ class FinancePage extends Component
 
     public function render(FinanceService $financeService)
     {
+        if ($this->tab === 'overdue') {
+            $financeService->applyOverdueLateFees();
+        }
+
         $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
         $studentCharges = $studentId
             ? FeeCharge::where('student_id', $studentId)
@@ -336,6 +354,8 @@ class FinancePage extends Component
             'scholarships' => $scholarships,
             'pendingScholarshipsCount' => $scholarships->where('status', 'pendiente_autorizacion')->count(),
             'scholarshipThreshold' => $financeService->scholarshipApprovalThreshold(),
+            'lateFeePercent' => $financeService->lateFeePercent(),
+            'monthlyDueDay' => $financeService->monthlyDueDay(),
             'canAuthorizeHighScholarship' => $financeService->userCanAuthorizeHighScholarship(Auth::user()),
             'receipts' => PaymentReceipt::with(['student', 'payer', 'cashier'])->latest('paid_at')->limit(60)->get(),
             'overdueCharges' => $overdueCharges,

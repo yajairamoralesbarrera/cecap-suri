@@ -377,15 +377,24 @@
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Teléfono</label><input wire:model="set_phone" type="text" class="cecap-input"></div>
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Correo Institucional</label><input wire:model="set_email" type="email" class="cecap-input"></div>
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Prefijo Recibos</label><input wire:model="set_receipt_prefix" type="text" class="cecap-input"></div>
-                <div class="md:col-span-3 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                <div class="md:col-span-3 rounded-xl border border-amber-300 bg-amber-50/80 p-4 space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wide text-amber-950">Parámetros Financieros — Becas y Morosidad</div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                            <label class="block text-sm font-bold text-amber-950 mb-1">% Mínimo de Beca que Requiere Autorización de Dirección *</label>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">% Mínimo de Beca para Autorización de Dirección *</label>
                             <input wire:model="set_scholarship_approval_threshold" type="number" step="0.01" min="1" max="100" required class="cecap-input">
+                            <p class="mt-1 text-[11px] text-amber-900">Becas ≥ este % (defecto <strong>80%</strong>) requieren autorización de Dirección.</p>
                         </div>
-                        <p class="md:col-span-2 text-xs text-amber-900">
-                            Toda beca cuyo porcentaje sea <strong>mayor o igual</strong> a este umbral (por defecto <strong>80%</strong>) requerirá autorización de <strong>Dirección</strong> (o Super Administrador) antes de aplicarse a los cargos en Finanzas.
-                        </p>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">% de Recargo por Morosidad (Una Sola Vez) *</label>
+                            <input wire:model="set_late_fee_percent" type="number" step="0.01" min="0" max="100" required class="cecap-input">
+                            <p class="mt-1 text-[11px] text-amber-900">Se aplica <strong>una sola vez</strong> sobre cada mensualidad vencida (defecto <strong>10%</strong>).</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">Día de Vencimiento de Mensualidad (1 al 28) *</label>
+                            <input wire:model="set_monthly_due_day" type="number" min="1" max="28" required class="cecap-input">
+                            <p class="mt-1 text-[11px] text-amber-900">Día límite de pago del mes en curso (defecto día <strong>15</strong>).</p>
+                        </div>
                     </div>
                 </div>
             </div>

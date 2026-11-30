@@ -131,6 +131,10 @@ class DirectionPage extends Component
 
     public float|string $set_scholarship_approval_threshold = 80;
 
+    public float|string $set_late_fee_percent = 10;
+
+    public int|string $set_monthly_due_day = 15;
+
     public array $set_enabled_modules = [];
 
     public string $set_director_name = '';
@@ -158,6 +162,8 @@ class DirectionPage extends Component
         $this->set_gender_policy_message = (string) $s->gender_policy_message;
         $this->set_require_solvency = (bool) $s->require_financial_solvency_for_graduation;
         $this->set_scholarship_approval_threshold = (float) $s->scholarshipApprovalThreshold();
+        $this->set_late_fee_percent = (float) $s->lateFeePercent();
+        $this->set_monthly_due_day = (int) $s->monthlyDueDay();
         $this->set_enabled_modules = $s->enabled_modules ?? array_fill_keys(array_keys(config('cecap.modules')), true);
         $this->set_director_name = (string) $s->director_name;
         $this->set_director_title = (string) $s->director_title;
@@ -587,6 +593,8 @@ class DirectionPage extends Component
             'set_gender_policy_message' => ['required', 'string', 'min:10'],
             'set_receipt_prefix' => ['required', 'string', 'max:15'],
             'set_scholarship_approval_threshold' => ['required', 'numeric', 'min:1', 'max:100'],
+            'set_late_fee_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'set_monthly_due_day' => ['required', 'integer', 'min:1', 'max:28'],
         ]);
 
         $setting = InstitutionSetting::query()->firstOrFail();
@@ -596,6 +604,8 @@ class DirectionPage extends Component
             'attention_hours',
             'gender_policy_message',
             'scholarship_direction_approval_threshold',
+            'late_fee_percent',
+            'monthly_due_day',
             'enabled_modules',
         ]);
 
@@ -606,6 +616,8 @@ class DirectionPage extends Component
         $modulesMap['direccion'] = true; // Nunca bloquear el panel de dirección
 
         $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
+        $cleanLateFee = round((float) $this->set_late_fee_percent, 2);
+        $cleanDueDay = max(1, min(28, (int) $this->set_monthly_due_day));
 
         $setting->update([
             'institution_name' => trim($this->set_institution_name),
@@ -619,6 +631,8 @@ class DirectionPage extends Component
             'gender_policy_message' => trim($this->set_gender_policy_message),
             'require_financial_solvency_for_graduation' => $this->set_require_solvency,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
+            'late_fee_percent' => $cleanLateFee,
+            'monthly_due_day' => $cleanDueDay,
             'enabled_modules' => $modulesMap,
             'director_name' => trim($this->set_director_name),
             'director_title' => trim($this->set_director_title),
@@ -631,6 +645,8 @@ class DirectionPage extends Component
         AuditService::log('settings.updated', 'direccion', $setting, $old, [
             'online_enrollment_provisional_days' => $this->set_provisional_days,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
+            'late_fee_percent' => $cleanLateFee,
+            'monthly_due_day' => $cleanDueDay,
             'enabled_modules' => $modulesMap,
         ]);
 

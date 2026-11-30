@@ -55,6 +55,107 @@ class FinanceService
         return $this->effectiveScholarshipPercent($enrollment, $discountType, $discountValue) >= $this->scholarshipApprovalThreshold();
     }
 
+    public function lateFeePercent(): float
+    {
+        return InstitutionSetting::current()->lateFeePercent();
+    }
+
+    public function monthlyDueDay(): int
+    {
+        return InstitutionSetting::current()->monthlyDueDay();
+    }
+
+    /**
+     * Aplica el recargo de morosidad (por defecto 10%) UNA SOLA VEZ sobre cada mensualidad vencida.
+     * Nunca altera gross_amount ni vuelve a recargar un cargo ya marcado con late_fee_applied_at.
+     */
+    public function applyOverdueLateFees(?int $studentId = null): int
+    {
+        $percent = $this->lateFeePercent();
+        if ($percent <= 0) {
+            return 0;
+        }
+
+        $today = now()->toDateString();
+        $userId = Auth::id() ?? 1;
+
+        $candidateIds = FeeCharge::query()
+            ->where('charge_type', 'mensualidad')
+            ->whereIn('status', ['pendiente', 'parcial'])
+            ->whereNull('late_fee_applied_at')
+            ->whereDate('due_date', '<', $today)
+            ->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))
+            ->pluck('id');
+
+        if ($candidateIds->isEmpty()) {
+            return 0;
+        }
+
+        $appliedCount = 0;
+
+        DB::transaction(function () use ($candidateIds, $percent, $userId, &$appliedCount): void {
+            $charges = FeeCharge::query()
+                ->whereIn('id', $candidateIds)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($charges as $charge) {
+                // Garantía estricta: UNA SOLA VEZ por mes vencido
+                if ($charge->late_fee_applied_at !== null || ! in_array($charge->status, ['pendiente', 'parcial'], true)) {
+                    continue;
+                }
+
+                $overdueBase = $charge->balance;
+                if ($overdueBase <= 0) {
+                    continue;
+                }
+
+                $surcharge = round($overdueBase * ($percent / 100), 2);
+                if ($surcharge <= 0) {
+                    continue;
+                }
+
+                $baseNet = round(max(0.0, (float) $charge->gross_amount - (float) $charge->scholarship_discount), 2);
+                $newNet = round($baseNet + $surcharge, 2);
+
+                $charge->update([
+                    'late_fee_amount' => $surcharge,
+                    'late_fee_percent_applied' => $percent,
+                    'late_fee_applied_at' => now(),
+                    'net_amount' => $newNet,
+                ]);
+
+                $this->recordLedger(
+                    'recargo_mora',
+                    $surcharge,
+                    sprintf('Recargo único por morosidad (%s%%) — %s', rtrim(rtrim(number_format($percent, 2), '0'), '.'), $charge->concept),
+                    $charge->student_id,
+                    $charge->enrollment_id,
+                    $charge->id,
+                    null,
+                    $userId
+                );
+
+                AuditService::log(
+                    event: 'finance.late_fee_applied',
+                    module: 'finanzas',
+                    auditable: $charge,
+                    oldValues: ['late_fee_amount' => 0, 'net_amount' => $baseNet],
+                    newValues: [
+                        'late_fee_percent_applied' => $percent,
+                        'late_fee_amount' => $surcharge,
+                        'net_amount' => $newNet,
+                    ],
+                    reason: sprintf('Recargo único por mes vencido (%s%%)', rtrim(rtrim(number_format($percent, 2), '0'), '.'))
+                );
+
+                $appliedCount++;
+            }
+        });
+
+        return $appliedCount;
+    }
+
     public function generateFeePlanForEnrollment(Enrollment $enrollment, ?int $payerId = null): array
     {
         $edition = $enrollment->edition()->with('course')->firstOrFail();
@@ -62,8 +163,9 @@ class FinanceService
         $effectivePayerId = $payerId ?? $student?->sponsor_payer_id;
         $created = [];
         $userId = Auth::id() ?? $enrollment->created_by ?? 1;
+        $monthlyDueDay = $this->monthlyDueDay();
 
-        DB::transaction(function () use ($enrollment, $edition, $effectivePayerId, $userId, &$created): void {
+        DB::transaction(function () use ($enrollment, $edition, $effectivePayerId, $userId, $monthlyDueDay, &$created): void {
             if ((float) $edition->enrollment_fee > 0) {
                 $charge = FeeCharge::create([
                     'enrollment_id' => $enrollment->id,
@@ -75,6 +177,7 @@ class FinanceService
                     'due_date' => now()->toDateString(),
                     'gross_amount' => $edition->enrollment_fee,
                     'scholarship_discount' => 0,
+                    'late_fee_amount' => 0,
                     'net_amount' => $edition->enrollment_fee,
                     'paid_amount' => 0,
                     'status' => 'pendiente',
@@ -86,8 +189,18 @@ class FinanceService
 
             $installments = max(1, (int) $edition->installments_count);
             if ((float) $edition->monthly_fee > 0) {
-                $startDate = $edition->start_date ?? now();
+                $startDate = ($edition->start_date ?? now())->copy();
+                $baseMonth = $startDate->copy()->startOfMonth();
+                // Si el curso inicia después del día de vencimiento configurado (ej. día 27 > día 15),
+                // la primera mensualidad vence el día configurado del mes siguiente y nunca retroactivamente.
+                if ($startDate->day > $monthlyDueDay) {
+                    $baseMonth->addMonthNoOverflow();
+                }
+
                 for ($i = 1; $i <= $installments; $i++) {
+                    $dueDate = $baseMonth->copy()->addMonthsNoOverflow($i - 1);
+                    $dueDate->day(min($monthlyDueDay, $dueDate->daysInMonth));
+
                     $charge = FeeCharge::create([
                         'enrollment_id' => $enrollment->id,
                         'student_id' => $enrollment->student_id,
@@ -95,9 +208,10 @@ class FinanceService
                         'concept' => sprintf('Mensualidad %d/%d — %s', $i, $installments, $edition->name),
                         'charge_type' => 'mensualidad',
                         'installment_number' => $i,
-                        'due_date' => $startDate->copy()->addMonths($i - 1)->toDateString(),
+                        'due_date' => $dueDate->toDateString(),
                         'gross_amount' => $edition->monthly_fee,
                         'scholarship_discount' => 0,
+                        'late_fee_amount' => 0,
                         'net_amount' => $edition->monthly_fee,
                         'paid_amount' => 0,
                         'status' => 'pendiente',
@@ -219,8 +333,9 @@ class FinanceService
                     // Recalcular limpiamente desde monto bruto (nunca altera gross_amount ni duplica descuento)
                     foreach ($enr->feeCharges()->whereIn('status', ['pendiente', 'parcial', 'exonerado'])->get() as $charge) {
                         $gross = (float) $charge->gross_amount;
+                        $lateFee = (float) ($charge->late_fee_amount ?? 0);
                         $discount = round($gross * ($percent / 100), 2);
-                        $newNet = round(max(0.0, $gross - $discount), 2);
+                        $newNet = round(max(0.0, $gross - $discount) + $lateFee, 2);
                         $newStatus = $newNet <= (float) $charge->paid_amount
                             ? ($newNet == 0.0 ? 'exonerado' : 'pagado')
                             : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
@@ -241,13 +356,15 @@ class FinanceService
                     $existingAdmSchol->update(['status' => 'inactiva']);
                     foreach ($enr->feeCharges()->whereIn('status', ['pendiente', 'parcial', 'exonerado'])->get() as $charge) {
                         $gross = (float) $charge->gross_amount;
-                        $newStatus = $gross <= (float) $charge->paid_amount
+                        $lateFee = (float) ($charge->late_fee_amount ?? 0);
+                        $newNet = round($gross + $lateFee, 2);
+                        $newStatus = $newNet <= (float) $charge->paid_amount
                             ? 'pagado'
                             : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
 
                         $charge->update([
                             'scholarship_discount' => 0,
-                            'net_amount' => $gross,
+                            'net_amount' => $newNet,
                             'payer_id' => $payerId,
                             'status' => $newStatus,
                         ]);
@@ -491,7 +608,8 @@ class FinanceService
             }
 
             $newTotalDiscount = round(min($gross, $baseExistingDiscount + $discount), 2);
-            $newNet = round(max(0.0, $gross - $newTotalDiscount), 2);
+            $lateFee = (float) ($charge->late_fee_amount ?? 0);
+            $newNet = round(max(0.0, $gross - $newTotalDiscount) + $lateFee, 2);
             $newStatus = $newNet <= (float) $charge->paid_amount
                 ? ($newNet == 0.0 ? 'exonerado' : 'pagado')
                 : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');

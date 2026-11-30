@@ -335,3 +335,130 @@ it('exports a 3-sheet Excel (.xlsx) report of payers and sponsors both globally 
     expect(substr($filtered->getContent(), 0, 2))->toBe('PK');
 });
 
+it('sets mensualidad due date to parametrizable day (default 15) and applies parametrizable late fee (default 10%) strictly once per overdue month', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $this->actingAs($admin);
+
+    expect(InstitutionSetting::current()->monthlyDueDay())->toBe(15);
+    expect(InstitutionSetting::current()->lateFeePercent())->toBe(10.0);
+
+    $cat = AcademicCategory::create(['code' => 'CAT-MORA', 'name' => 'Costura', 'created_by' => $admin->id]);
+    $shift = AcademicShift::create(['code' => 'MAN-MORA', 'name' => 'Mañana', 'start_time' => '08:00', 'end_time' => '12:00']);
+    $mod = AcademicModality::create(['code' => 'PRES-MORA', 'name' => 'Presencial']);
+
+    $course = Course::create([
+        'academic_category_id' => $cat->id,
+        'code' => 'MOD-101',
+        'name' => 'Corte y Confección',
+        'program_type' => 'curso_corto',
+        'required_documents' => ['cedula_dimex'],
+        'created_by' => $admin->id,
+    ]);
+
+    // Cohorte que inició hace 2 meses para que Mensualidad 1 esté vencida (día 15 de hace 2 meses)
+    $startTwoMonthsAgo = now()->copy()->subMonthsNoOverflow(2)->startOfMonth()->addDays(2);
+    $edition = CourseEdition::create([
+        'course_id' => $course->id,
+        'code' => 'MOD-2026-I',
+        'name' => 'Cohorte Modas I',
+        'shift_id' => $shift->id,
+        'modality_id' => $mod->id,
+        'start_date' => $startTwoMonthsAgo->toDateString(),
+        'end_date' => $startTwoMonthsAgo->copy()->addMonths(4)->toDateString(),
+        'max_capacity' => 20,
+        'enrollment_fee' => 15000,
+        'monthly_fee' => 30000,
+        'installments_count' => 2,
+        'status' => 'abierta',
+        'created_by' => $admin->id,
+    ]);
+
+    $student = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Valeria',
+        'last_name' => 'Castro',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-8181-9292',
+        'email' => 'valeria.castro@cecap.or.cr',
+        'phone' => '8888-8181',
+        'gender' => 'femenino',
+        'birth_date' => '1996-06-15',
+        'education_level' => 'bachillerato_secundaria',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    $enrollment = app(EnrollmentService::class)->createPresencialEnrollment($student, $edition, ['cedula_dimex'], true);
+
+    $mensualidad1 = FeeCharge::where('enrollment_id', $enrollment->id)->where('installment_number', 1)->firstOrFail();
+    $mensualidad2 = FeeCharge::where('enrollment_id', $enrollment->id)->where('installment_number', 2)->firstOrFail();
+    $matricula = FeeCharge::where('enrollment_id', $enrollment->id)->where('charge_type', 'matricula')->firstOrFail();
+
+    // Ambas mensualidades deben vencer el día 15 de su respectivo mes
+    expect((int) $mensualidad1->due_date->day)->toBe(15);
+    expect((int) $mensualidad2->due_date->day)->toBe(15);
+
+    // Poner matrícula vencida también para confirmar que el recargo mensual NO aplica a matrícula
+    $matricula->update(['due_date' => now()->subDays(10)->toDateString()]);
+
+    // Abrir tab Morosidad aplica el 10% UNA SOLA VEZ a los meses vencidos
+    Livewire::test(FinancePage::class)
+        ->call('setTab', 'overdue')
+        ->assertSee('Valeria Castro')
+        ->assertSee('día 15')
+        ->assertSee('10%');
+
+    $mensualidad1->refresh();
+    $matricula->refresh();
+    expect((float) $mensualidad1->gross_amount)->toBe(30000.0);
+    expect((float) $mensualidad1->late_fee_amount)->toBe(3000.0);
+    expect((float) $mensualidad1->late_fee_percent_applied)->toBe(10.0);
+    expect($mensualidad1->late_fee_applied_at)->not->toBeNull();
+    expect((float) $mensualidad1->net_amount)->toBe(33000.0);
+    expect((float) $matricula->late_fee_amount)->toBe(0.0);
+
+    // Volver a ejecutar verificación/aplicación NO debe volver a recargar (estrictamente UNA SOLA VEZ)
+    $secondRun = app(\App\Services\FinanceService::class)->applyOverdueLateFees();
+    expect($secondRun)->toBe(0);
+    expect((float) $mensualidad1->fresh()->late_fee_amount)->toBe(3000.0);
+    expect((float) $mensualidad1->fresh()->net_amount)->toBe(33000.0);
+
+    // Parametrizar desde Dirección Tab 5: recargo 15% y día de vencimiento 20
+    Livewire::test(DirectionPage::class)
+        ->set('set_late_fee_percent', 15)
+        ->set('set_monthly_due_day', 20)
+        ->call('saveSettings')
+        ->assertHasNoErrors();
+
+    expect(InstitutionSetting::current()->lateFeePercent())->toBe(15.0);
+    expect(InstitutionSetting::current()->monthlyDueDay())->toBe(20);
+
+    // Nueva matrícula usa día 20 y si vence recibe 15% una sola vez
+    $student2 = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Natalia',
+        'last_name' => 'Gómez',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-8181-9293',
+        'email' => 'natalia.gomez@cecap.or.cr',
+        'phone' => '8888-8182',
+        'gender' => 'femenino',
+        'birth_date' => '1997-07-15',
+        'education_level' => 'bachillerato_secundaria',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    $enr2 = app(EnrollmentService::class)->createPresencialEnrollment($student2, $edition, ['cedula_dimex'], true);
+    $natM1 = FeeCharge::where('enrollment_id', $enr2->id)->where('installment_number', 1)->firstOrFail();
+    expect((int) $natM1->due_date->day)->toBe(20);
+
+    $appliedCustom = app(\App\Services\FinanceService::class)->applyOverdueLateFees($student2->id);
+    expect($appliedCustom)->toBeGreaterThanOrEqual(1);
+    $natM1->refresh();
+    expect((float) $natM1->late_fee_percent_applied)->toBe(15.0);
+    expect((float) $natM1->late_fee_amount)->toBe(4500.0);
+    expect((float) $natM1->net_amount)->toBe(34500.0);
+});
+
+

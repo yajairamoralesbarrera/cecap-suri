@@ -21,6 +21,9 @@ class FeeCharge extends Model
         'due_date',
         'gross_amount',
         'scholarship_discount',
+        'late_fee_amount',
+        'late_fee_percent_applied',
+        'late_fee_applied_at',
         'net_amount',
         'paid_amount',
         'status',
@@ -33,6 +36,9 @@ class FeeCharge extends Model
             'due_date' => 'date',
             'gross_amount' => 'decimal:2',
             'scholarship_discount' => 'decimal:2',
+            'late_fee_amount' => 'decimal:2',
+            'late_fee_percent_applied' => 'decimal:2',
+            'late_fee_applied_at' => 'datetime',
             'net_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
         ];
@@ -67,6 +73,11 @@ class FeeCharge extends Model
     {
         return in_array($this->status, ['pendiente', 'parcial'], true)
             && $this->due_date !== null
-            && $this->due_date->isPast();
+            && $this->due_date->lt(now()->startOfDay());
+    }
+
+    public function hasLateFeeApplied(): bool
+    {
+        return $this->late_fee_applied_at !== null;
     }
 }

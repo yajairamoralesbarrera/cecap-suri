@@ -56,7 +56,7 @@
                 <div class="overflow-x-auto" wire:key="student-charges-wrap-{{ $pay_student_id }}">
                     <table class="w-full text-sm text-left">
                         <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                            <tr><th class="py-2 pr-3">Concepto</th><th class="py-2 pr-3">Vence</th><th class="py-2 pr-3">Bruto</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Saldo</th><th class="py-2">Abono a Aplicar (CRC)</th></tr>
+                            <tr><th class="py-2 pr-3">Concepto</th><th class="py-2 pr-3">Vence</th><th class="py-2 pr-3">Bruto</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Mora</th><th class="py-2 pr-3">Saldo</th><th class="py-2">Abono a Aplicar (CRC)</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100" wire:key="student-charges-body-{{ $pay_student_id }}">
                             @forelse($studentCharges as $ch)
@@ -65,13 +65,21 @@
                                     <td class="py-2 pr-3 text-xs">{{ $ch->due_date?->format('d/m/Y') }}</td>
                                     <td class="py-2 pr-3">₡{{ number_format((float) $ch->gross_amount, 2) }}</td>
                                     <td class="py-2 pr-3 text-emerald-700">-₡{{ number_format((float) $ch->scholarship_discount, 2) }}</td>
+                                    <td class="py-2 pr-3 text-xs">
+                                        @if((float) ($ch->late_fee_amount ?? 0) > 0)
+                                            <span class="font-bold text-rose-700">+₡{{ number_format((float) $ch->late_fee_amount, 2) }}</span>
+                                            <div class="text-[10px] text-rose-600">{{ rtrim(rtrim(number_format((float) ($ch->late_fee_percent_applied ?? $lateFeePercent), 2), '0'), '.') }}% (1 vez)</div>
+                                        @else
+                                            <span class="text-slate-400">—</span>
+                                        @endif
+                                    </td>
                                     <td class="py-2 pr-3 font-bold">₡{{ number_format($ch->balance, 2) }}</td>
                                     <td class="py-2 w-44">
                                         <input wire:key="charge-input-{{ $pay_student_id }}-{{ $ch->id }}" wire:model="charge_allocations.{{ $ch->id }}" type="number" step="0.01" min="0" max="{{ $ch->balance }}" class="cecap-input">
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="py-4 text-center text-slate-500">Esta alumna no posee saldos pendientes.</td></tr>
+                                <tr><td colspan="7" class="py-4 text-center text-slate-500">Esta alumna no posee saldos pendientes.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -353,22 +361,63 @@
 
     {{-- TAB: MOROSIDAD --}}
     @if($tab === 'overdue')
+        @php
+            $lateFeeLabel = rtrim(rtrim(number_format((float) $lateFeePercent, 2), '0'), '.');
+        @endphp
+        <div class="rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs text-rose-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <strong>Política institucional de morosidad:</strong> las mensualidades vencen el <strong>día {{ $monthlyDueDay }}</strong> de cada mes y aplican un recargo de <strong>{{ $lateFeeLabel }}% una sola vez sobre mes vencido</strong> (sin volver a recargarse).
+                <span class="text-rose-800">Parámetros editables en <em>Dirección → Tab 5 Configuración</em>.</span>
+            </div>
+            <button type="button" wire:click="applyOverdueLateFeesAction" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer">
+                Verificar / Aplicar Recargos ({{ $lateFeeLabel }}%)
+            </button>
+        </div>
+
         <div class="cecap-card overflow-x-auto">
             <h2 class="text-base font-bold text-slate-900 mb-3">Control de Morosidad (Cargos Vencidos)</h2>
             <table class="w-full text-sm text-left">
                 <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr><th class="py-2 pr-3">Alumna</th><th class="py-2 pr-3">Concepto</th><th class="py-2 pr-3">Vencimiento</th><th class="py-2">Saldo Pendiente</th></tr>
+                    <tr>
+                        <th class="py-2 pr-3">Alumna</th>
+                        <th class="py-2 pr-3">Concepto</th>
+                        <th class="py-2 pr-3">Vencimiento</th>
+                        <th class="py-2 pr-3">Bruto / Beca</th>
+                        <th class="py-2 pr-3">Recargo Mora (1 vez)</th>
+                        <th class="py-2">Saldo Pendiente</th>
+                    </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($overdueCharges as $ov)
                         <tr>
                             <td class="py-2.5 pr-3 font-semibold">{{ $ov->student?->full_name }}<div class="text-xs text-slate-500">{{ $ov->student?->phone }}</div></td>
-                            <td class="py-2.5 pr-3">{{ $ov->concept }}</td>
+                            <td class="py-2.5 pr-3">
+                                <div>{{ $ov->concept }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $ov->enrollment?->edition?->course?->name }}</div>
+                            </td>
                             <td class="py-2.5 pr-3 text-rose-700 font-semibold">{{ $ov->due_date?->format('d/m/Y') }}</td>
+                            <td class="py-2.5 pr-3 text-xs">
+                                <div>Bruto: ₡{{ number_format((float) $ov->gross_amount, 2) }}</div>
+                                @if((float) $ov->scholarship_discount > 0)
+                                    <div class="text-emerald-700">Beca: -₡{{ number_format((float) $ov->scholarship_discount, 2) }}</div>
+                                @endif
+                            </td>
+                            <td class="py-2.5 pr-3 text-xs">
+                                @if($ov->charge_type !== 'mensualidad')
+                                    <span class="text-slate-400">No aplica (matrícula)</span>
+                                @elseif($ov->hasLateFeeApplied())
+                                    <span class="font-bold text-rose-700">+₡{{ number_format((float) $ov->late_fee_amount, 2) }}</span>
+                                    <div class="text-[11px] text-rose-700">
+                                        {{ rtrim(rtrim(number_format((float) ($ov->late_fee_percent_applied ?? $lateFeePercent), 2), '0'), '.') }}% aplicado el {{ $ov->late_fee_applied_at?->format('d/m/Y') }}
+                                    </div>
+                                @else
+                                    <span class="cecap-badge bg-amber-100 text-amber-900">Pendiente aplicar</span>
+                                @endif
+                            </td>
                             <td class="py-2.5 font-bold text-rose-800">₡{{ number_format($ov->balance, 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="py-6 text-center text-emerald-700 font-medium">Excelente: no hay cargos vencidos en morosidad.</td></tr>
+                        <tr><td colspan="6" class="py-6 text-center text-emerald-700 font-medium">Excelente: no hay cargos vencidos en morosidad.</td></tr>
                     @endforelse
                 </tbody>
             </table>
