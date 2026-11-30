@@ -47,12 +47,12 @@
     <aside id="cecap-sidebar"
            data-sidebar-collapsed="false"
            class="fixed inset-y-0 left-0 z-30 hidden md:flex md:w-64 flex-col bg-brand-950 text-slate-100 transition-all duration-200 border-r border-brand-900/80">
-        <div class="flex h-16 items-center justify-between px-4 border-b border-white/10">
+        <div class="flex h-20 items-center justify-between px-3.5 border-b border-white/10">
             <a href="{{ route('panel') }}" class="flex items-center gap-3 min-w-0" title="{{ $settings->institution_name }}">
-                <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-9 w-9 max-h-9 shrink-0 rounded-lg bg-white p-0.5 object-contain shadow-xs">
+                <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-12 w-12 max-h-12 shrink-0 rounded-xl bg-white p-1 object-contain shadow-xs">
                 <div class="sidebar-label truncate">
                     <div class="text-sm font-bold tracking-tight text-white truncate">{{ $settings->short_name }}</div>
-                    <div class="text-[11px] text-accent-400 truncate">SURÍ · Costa Rica</div>
+                    <div class="text-[11px] text-accent-400 truncate">SIGECAP · Costa Rica</div>
                 </div>
             </a>
             <button type="button"
@@ -107,9 +107,9 @@
     <div id="cecap-mobile-drawer" class="fixed inset-0 z-50 hidden md:hidden">
         <div class="absolute inset-0 bg-slate-900/60" data-mobile-drawer-toggle></div>
         <div class="relative flex h-full w-72 max-w-[85vw] flex-col bg-brand-950 text-white shadow-2xl">
-            <div class="flex h-16 items-center justify-between px-4 border-b border-white/10">
-                <div class="flex items-center gap-2.5">
-                    <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-8 w-8 max-h-8 rounded-lg bg-white p-0.5 object-contain">
+            <div class="flex h-20 items-center justify-between px-4 border-b border-white/10">
+                <div class="flex items-center gap-3">
+                    <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-11 w-11 max-h-11 rounded-xl bg-white p-1 object-contain">
                     <span class="font-bold text-sm">{{ $settings->short_name }}</span>
                 </div>
                 <button type="button" data-mobile-drawer-toggle class="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10">
@@ -191,8 +191,8 @@
 
         <footer class="mx-auto max-w-7xl px-4 pb-20 pt-2 sm:px-6 md:pb-6">
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-4 text-xs text-slate-500">
-                <div class="flex items-center gap-2.5">
-                    <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-5 w-auto object-contain opacity-90">
+                <div class="flex items-center gap-3">
+                    <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-9 w-auto object-contain">
                     <span><strong class="text-slate-700">SIGECAP</strong> · Sistema Integral de Gestión Educativa y Capacitación</span>
                 </div>
                 <div>© {{ date('Y') }} <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados.</div>
