@@ -151,6 +151,12 @@ class DirectionPage extends Component
 
     public string $set_academic_coordinator_title = 'Coordinadora Académica';
 
+    public int|string|null $set_administrative_assistant_user_id = '';
+
+    public string $set_administrative_assistant_name = '';
+
+    public string $set_administrative_assistant_title = 'Asistente Administrativo';
+
     public int|string|null $set_soft_skills_teacher_user_id = '';
 
     public string $set_soft_skills_teacher_name = '';
@@ -188,6 +194,9 @@ class DirectionPage extends Component
         $this->set_academic_coordinator_user_id = $s->academic_coordinator_user_id ? (string) $s->academic_coordinator_user_id : '';
         $this->set_academic_coordinator_name = (string) ($s->academic_coordinator_name ?? '');
         $this->set_academic_coordinator_title = (string) ($s->academic_coordinator_title ?: 'Coordinadora Académica');
+        $this->set_administrative_assistant_user_id = $s->administrative_assistant_user_id ? (string) $s->administrative_assistant_user_id : '';
+        $this->set_administrative_assistant_name = (string) ($s->administrative_assistant_name ?? '');
+        $this->set_administrative_assistant_title = (string) ($s->administrative_assistant_title ?: 'Asistente Administrativo');
         $this->set_soft_skills_teacher_user_id = $s->soft_skills_teacher_user_id ? (string) $s->soft_skills_teacher_user_id : '';
         $this->set_soft_skills_teacher_name = (string) ($s->soft_skills_teacher_name ?? '');
         $this->set_soft_skills_teacher_title = (string) ($s->soft_skills_teacher_title ?: 'Profesora de Habilidades Blandas');
@@ -626,6 +635,9 @@ class DirectionPage extends Component
             'set_academic_coordinator_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'set_academic_coordinator_name' => ['nullable', 'string', 'max:140'],
             'set_academic_coordinator_title' => ['nullable', 'string', 'max:140'],
+            'set_administrative_assistant_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'set_administrative_assistant_name' => ['nullable', 'string', 'max:140'],
+            'set_administrative_assistant_title' => ['nullable', 'string', 'max:140'],
             'set_soft_skills_teacher_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'set_soft_skills_teacher_name' => ['nullable', 'string', 'max:140'],
             'set_soft_skills_teacher_title' => ['nullable', 'string', 'max:140'],
@@ -647,6 +659,9 @@ class DirectionPage extends Component
             'academic_coordinator_user_id',
             'academic_coordinator_name',
             'academic_coordinator_title',
+            'administrative_assistant_user_id',
+            'administrative_assistant_name',
+            'administrative_assistant_title',
             'soft_skills_teacher_user_id',
             'soft_skills_teacher_name',
             'soft_skills_teacher_title',
@@ -686,6 +701,9 @@ class DirectionPage extends Component
             'academic_coordinator_user_id' => filled($this->set_academic_coordinator_user_id) ? (int) $this->set_academic_coordinator_user_id : null,
             'academic_coordinator_name' => filled($this->set_academic_coordinator_name) ? trim($this->set_academic_coordinator_name) : null,
             'academic_coordinator_title' => trim($this->set_academic_coordinator_title) ?: 'Coordinadora Académica',
+            'administrative_assistant_user_id' => filled($this->set_administrative_assistant_user_id) ? (int) $this->set_administrative_assistant_user_id : null,
+            'administrative_assistant_name' => filled($this->set_administrative_assistant_name) ? trim($this->set_administrative_assistant_name) : null,
+            'administrative_assistant_title' => trim($this->set_administrative_assistant_title) ?: 'Asistente Administrativo',
             'soft_skills_teacher_user_id' => filled($this->set_soft_skills_teacher_user_id) ? (int) $this->set_soft_skills_teacher_user_id : null,
             'soft_skills_teacher_name' => filled($this->set_soft_skills_teacher_name) ? trim($this->set_soft_skills_teacher_name) : null,
             'soft_skills_teacher_title' => trim($this->set_soft_skills_teacher_title) ?: 'Profesora de Habilidades Blandas',
@@ -705,12 +723,14 @@ class DirectionPage extends Component
             'director_name' => $setting->director_name,
             'academic_coordinator_user_id' => $setting->academic_coordinator_user_id,
             'academic_coordinator_name' => $setting->academic_coordinator_name,
+            'administrative_assistant_user_id' => $setting->administrative_assistant_user_id,
+            'administrative_assistant_name' => $setting->administrative_assistant_name,
             'soft_skills_teacher_user_id' => $setting->soft_skills_teacher_user_id,
             'soft_skills_teacher_name' => $setting->soft_skills_teacher_name,
             'enabled_modules' => $modulesMap,
         ]);
 
-        $this->feedback = 'Configuración institucional (Tab 5), firmantes y parámetros de Habilidades Blandas actualizados.';
+        $this->feedback = 'Configuración institucional (Tab 5), firmantes y parámetros actualizados.';
     }
 
     public function render()

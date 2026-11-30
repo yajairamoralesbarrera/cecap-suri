@@ -72,6 +72,9 @@ class ImasPage extends Component
 
     public string $letter_observations = '';
 
+    // Firmante seleccionable de la Carta Mensual IMAS (directora | coordinadora_academica | asistente_administrativo)
+    public string $letter_signer = 'directora';
+
     public function mount(): void
     {
         $this->filter_year = (int) now()->year;
@@ -280,7 +283,8 @@ class ImasPage extends Component
             student: $student,
             year: $this->filter_year,
             month: $this->filter_month,
-            observations: $this->letter_observations
+            observations: $this->letter_observations,
+            signerRole: $this->letter_signer
         );
 
         $this->editingLetterStudentId = null;
@@ -297,7 +301,8 @@ class ImasPage extends Component
             student: $student,
             year: $this->filter_year,
             month: $this->filter_month,
-            markDelivered: true
+            markDelivered: true,
+            signerRole: $this->letter_signer
         );
 
         $this->feedback = sprintf(
@@ -356,7 +361,10 @@ class ImasPage extends Component
             'month' => $this->filter_month,
             'course_id' => $courseId,
             'search' => trim($this->filter_search) !== '' ? trim($this->filter_search) : null,
+            'signer' => $this->letter_signer,
         ], fn ($v) => $v !== null && $v !== ''));
+
+        $signatoryOptions = \App\Models\InstitutionSetting::current()->imasSignatoryOptions();
 
         return view('livewire.imas-page', [
             'matrix' => $matrix,
@@ -373,6 +381,7 @@ class ImasPage extends Component
             'periodLabel' => ImasService::periodLabel($this->filter_year, $this->filter_month),
             'excelUrl' => $excelUrl,
             'batchLettersUrl' => $batchLettersUrl,
+            'signatoryOptions' => $signatoryOptions,
             'canManage' => Auth::user()->hasEffectivePermission('imas.manage'),
         ]);
     }

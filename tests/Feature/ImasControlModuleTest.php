@@ -253,27 +253,62 @@ it('calculates monthly attendance and generates individual and batch IMAS monthl
     expect($letter->delivered_at)->not->toBeNull();
     expect($letter->observations)->toBe('Excelente disposición en clases prácticas.');
 
-    // Carta individual HTML preview & PDF binario
-    $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11, 'vista' => 'html']))
+    // Carta individual HTML preview & PDF binario (con los 3 firmantes posibles: Directora, Coordinadora Académica y Asistente Administrativo)
+    \App\Models\InstitutionSetting::query()->firstOrFail()->update([
+        'director_name' => 'Ana Directora SURÍ',
+        'academic_coordinator_name' => 'Karla Coordinadora Académica',
+        'administrative_assistant_name' => 'Laura Asistente Admin',
+    ]);
+    \App\Models\InstitutionSetting::clearCache();
+
+    $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11, 'signer' => 'directora', 'vista' => 'html']))
         ->assertOk()
         ->assertSee('Constancia Mensual de Asistencia')
         ->assertSee($student->full_name)
         ->assertSee('75.0%')
         ->assertSee('Noviembre de 2026')
-        ->assertSee('Excelente disposición en clases prácticas.');
+        ->assertSee('Excelente disposición en clases prácticas.')
+        ->assertSee('Ana Directora SURÍ');
 
-    $pdfResp = $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11]));
+    $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11, 'signer' => 'coordinadora_academica', 'vista' => 'html']))
+        ->assertOk()
+        ->assertSee('Karla Coordinadora Académica');
+
+    $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11, 'signer' => 'asistente_administrativo', 'vista' => 'html']))
+        ->assertOk()
+        ->assertSee('Laura Asistente Admin')
+        ->assertSee('Asistente Administrativo');
+
+    // Descarga directa PDF individual por alumna (?descargar=1)
+    $pdfResp = $this->get(route('pdf.imas.carta-asistencia', ['student' => $student, 'year' => 2026, 'month' => 11, 'signer' => 'asistente_administrativo', 'descargar' => 1]));
     $pdfResp->assertOk();
     expect((string) $pdfResp->headers->get('Content-Type'))->toContain('application/pdf');
+    expect((string) $pdfResp->headers->get('Content-Disposition'))->toContain('attachment');
 
     // Lote mensual completo PDF (1 hoja por alumna)
-    $batchResp = $this->get(route('pdf.imas.cartas-mes', ['year' => 2026, 'month' => 11]));
+    $batchResp = $this->get(route('pdf.imas.cartas-mes', ['year' => 2026, 'month' => 11, 'signer' => 'coordinadora_academica']));
     $batchResp->assertOk();
     expect((string) $batchResp->headers->get('Content-Type'))->toContain('application/pdf');
 
-    // Exportación Excel (.xlsx)
+    // Exportación Excel general (.xlsx) y por alumna (?student_id=)
     $xlsxResp = $this->get(route('imas.export.excel', ['year' => 2026, 'month' => 11]));
     $xlsxResp->assertOk();
     expect((string) $xlsxResp->headers->get('Content-Type'))->toContain('spreadsheetml.sheet');
     expect(substr((string) $xlsxResp->getContent(), 0, 2))->toBe('PK');
+
+    $xlsxStudentResp = $this->get(route('imas.export.excel', ['year' => 2026, 'month' => 11, 'student_id' => $student->id]));
+    $xlsxStudentResp->assertOk();
+    expect((string) $xlsxStudentResp->headers->get('Content-Disposition'))->toContain($student->student_code);
+});
+
+it('serves the official SIGECAP welcome page with the new SIGECAP logo at / and /bienvenida', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('/images/logo-sigecap.png')
+        ->assertSee('SIGECAP')
+        ->assertSee('Ingresar a la Plataforma');
+
+    $this->get('/bienvenida')
+        ->assertOk()
+        ->assertSee('/images/logo-sigecap.png');
 });

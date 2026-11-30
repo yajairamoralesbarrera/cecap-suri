@@ -23,13 +23,17 @@
                             data-pdf-modal-url="{{ $batchLettersUrl }}"
                             data-pdf-modal-title="Cartas Mensuales de Asistencia IMAS — {{ $periodLabel }}"
                             class="cecap-btn-primary !min-h-10 text-xs">
-                        Descargar Todas las Cartas del Mes (PDF · 1 hoja/alumna)
+                        Ver Todas las Cartas del Mes (PDF)
                     </button>
+                    <a href="{{ $batchLettersUrl }}&descargar=1"
+                       class="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-500 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-950 hover:bg-emerald-100">
+                        Descargar Lote PDF
+                    </a>
                 @endif
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div>
                 <label class="cecap-label">Mes</label>
                 <select wire:model.live="filter_month" class="cecap-input bg-white">
@@ -52,6 +56,14 @@
                     <option value="">Todos los cursos</option>
                     @foreach($courses as $c)
                         <option value="{{ $c->id }}">{{ $c->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="cecap-label">Firmante Carta IMAS</label>
+                <select wire:model.live="letter_signer" class="cecap-input bg-white">
+                    @foreach($signatoryOptions as $sigKey => $sigOpt)
+                        <option value="{{ $sigKey }}">{{ $sigOpt['label'] }}</option>
                     @endforeach
                 </select>
             </div>
@@ -165,6 +177,8 @@
                                     'rose' => 'bg-rose-100 text-rose-900',
                                     default => 'bg-slate-100 text-slate-600',
                                 };
+                                $studentLetterUrl = route('pdf.imas.carta-asistencia', ['student' => $st, 'year' => $filter_year, 'month' => $filter_month, 'signer' => $letter_signer]);
+                                $studentExcelUrl = route('imas.export.excel', ['year' => $filter_year, 'month' => $filter_month, 'student_id' => $st->id]);
                             @endphp
                             <tr class="hover:bg-slate-50/70">
                                 <td class="px-3 py-2.5 whitespace-nowrap">
@@ -201,12 +215,22 @@
                                                 + Abono
                                             </button>
                                         @endif
+                                        <a href="{{ $studentExcelUrl }}"
+                                           title="Descargar Excel IMAS de {{ $st->full_name }}"
+                                           class="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
+                                            Excel
+                                        </a>
                                         <button type="button"
-                                                data-pdf-modal-url="{{ route('pdf.imas.carta-asistencia', ['student' => $st, 'year' => $filter_year, 'month' => $filter_month]) }}"
+                                                data-pdf-modal-url="{{ $studentLetterUrl }}"
                                                 data-pdf-modal-title="Carta Asistencia IMAS — {{ $st->full_name }} ({{ $periodLabel }})"
-                                                class="inline-flex min-h-8 items-center rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
-                                            Carta PDF
+                                                class="inline-flex min-h-8 items-center rounded-lg border border-emerald-400 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
+                                            Ver Carta
                                         </button>
+                                        <a href="{{ $studentLetterUrl }}&descargar=1"
+                                           title="Descargar Carta PDF de {{ $st->full_name }}"
+                                           class="inline-flex min-h-8 items-center rounded-lg bg-brand-900 px-2 text-[11px] font-semibold text-white hover:bg-brand-800">
+                                            Descargar PDF
+                                        </a>
                                     </div>
                                 </td>
                             </tr>
@@ -497,16 +521,22 @@
                 <div>
                     <h3 class="text-base font-bold text-brand-950">Cartas Mensuales de Asistencia IMAS — {{ $periodLabel }}</h3>
                     <p class="text-xs text-slate-500">
-                        Constancia oficial mensual firmada por Dirección y Coordinación Académica para entregar a cada alumna patrocinada por el IMAS (1 hoja tamaño Carta por alumna).
+                        Constancia oficial mensual firmada por <strong>{{ $signatoryOptions[$letter_signer]['label'] ?? 'Directora' }}</strong> (puede elegir entre Directora, Coordinadora Académica o Asistente Administrativo en el selector superior). 1 hoja tamaño Carta por alumna.
                     </p>
                 </div>
                 @if($matrix['kpis']['students_count'] > 0)
-                    <button type="button"
-                            data-pdf-modal-url="{{ $batchLettersUrl }}"
-                            data-pdf-modal-title="Todas las Cartas IMAS — {{ $periodLabel }}"
-                            class="cecap-btn-primary !min-h-10 text-xs">
-                        Descargar Lote Completo del Mes (PDF · {{ $matrix['kpis']['students_count'] }} hoja(s))
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                data-pdf-modal-url="{{ $batchLettersUrl }}"
+                                data-pdf-modal-title="Todas las Cartas IMAS — {{ $periodLabel }}"
+                                class="cecap-btn-secondary !min-h-10 text-xs">
+                            Ver Lote ({{ $matrix['kpis']['students_count'] }} hoja(s))
+                        </button>
+                        <a href="{{ $batchLettersUrl }}&descargar=1"
+                           class="cecap-btn-primary !min-h-10 text-xs">
+                            Descargar Lote Completo del Mes (PDF)
+                        </a>
+                    </div>
                 @endif
             </div>
 
@@ -532,7 +562,7 @@
                             <th class="px-2.5 py-2.5 text-center font-semibold">% Asistencia / Nivel</th>
                             <th class="px-2.5 py-2.5 text-center font-semibold">Hab. Blandas</th>
                             <th class="px-2.5 py-2.5 text-left font-semibold">Estado Carta</th>
-                            <th class="px-3 py-2.5 text-right font-semibold">Acciones</th>
+                            <th class="px-3 py-2.5 text-right font-semibold">Acciones por Alumna</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -548,6 +578,7 @@
                                     'rose' => 'bg-rose-100 text-rose-900',
                                     default => 'bg-slate-100 text-slate-600',
                                 };
+                                $studentLetterUrl = route('pdf.imas.carta-asistencia', ['student' => $st, 'year' => $filter_year, 'month' => $filter_month, 'signer' => $letter_signer]);
                             @endphp
                             <tr class="hover:bg-slate-50/70">
                                 <td class="px-3 py-2.5">
@@ -581,11 +612,14 @@
                                         <span class="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
                                             Entregada {{ $letter->delivered_at->format('d/m/Y') }}
                                         </span>
-                                        <div class="text-[10px] text-slate-500">{{ $letter->letter_number }}</div>
+                                        <div class="text-[10px] text-slate-500">{{ $letter->letter_number }}@if($letter->signer_title) · {{ $letter->signer_title }}@endif</div>
                                     @elseif($letter)
                                         <span class="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-900">
                                             Emitida ({{ $letter->letter_number }})
                                         </span>
+                                        @if($letter->signer_title)
+                                            <div class="text-[10px] text-slate-500">Firma: {{ $letter->signer_title }}</div>
+                                        @endif
                                     @else
                                         <span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
                                             Pendiente de emisión
@@ -597,23 +631,27 @@
                                         @if($canManage)
                                             <button type="button"
                                                     wire:click="openLetterObservations({{ $st->id }})"
-                                                    class="cecap-btn-secondary !min-h-8 !px-2.5 text-[11px]">
+                                                    class="cecap-btn-secondary !min-h-8 !px-2 text-[11px]">
                                                 Obs.
                                             </button>
                                             @if(! $letter?->delivered_at)
                                                 <button type="button"
                                                         wire:click="markMonthlyLetterDelivered({{ $st->id }})"
-                                                        class="inline-flex min-h-8 items-center rounded-lg border border-sky-300 bg-sky-50 px-2.5 text-[11px] font-semibold text-sky-900 hover:bg-sky-100 cursor-pointer">
-                                                    Marcar entregada
+                                                        class="inline-flex min-h-8 items-center rounded-lg border border-sky-300 bg-sky-50 px-2 text-[11px] font-semibold text-sky-900 hover:bg-sky-100 cursor-pointer">
+                                                    Entregada
                                                 </button>
                                             @endif
                                         @endif
                                         <button type="button"
-                                                data-pdf-modal-url="{{ route('pdf.imas.carta-asistencia', ['student' => $st, 'year' => $filter_year, 'month' => $filter_month]) }}"
+                                                data-pdf-modal-url="{{ $studentLetterUrl }}"
                                                 data-pdf-modal-title="Carta Mensual IMAS — {{ $st->full_name }} ({{ $periodLabel }})"
-                                                class="inline-flex min-h-8 items-center rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
-                                            Carta PDF
+                                                class="inline-flex min-h-8 items-center rounded-lg border border-emerald-400 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
+                                            Ver Carta
                                         </button>
+                                        <a href="{{ $studentLetterUrl }}&descargar=1"
+                                           class="inline-flex min-h-8 items-center rounded-lg bg-brand-900 px-2.5 text-[11px] font-semibold text-white hover:bg-brand-800">
+                                            Descargar PDF
+                                        </a>
                                     </div>
                                 </td>
                             </tr>

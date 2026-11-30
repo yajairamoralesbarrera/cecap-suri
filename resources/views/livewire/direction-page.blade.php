@@ -452,7 +452,27 @@
                             <input wire:model="set_academic_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora Académica">
                         </div>
                     </div>
-                    <p class="text-[11px] text-emerald-900">La <strong>Carta de Habilidades Blandas</strong> la firman siempre la <strong>Directora</strong> y la <strong>Coordinadora Académica</strong>. Las Actas y Diplomas los firman la <strong>Directora</strong> y la <strong>Coordinadora del Curso / Área</strong> (configurable por curso en <strong>Académico → Cursos</strong>).</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 border-t border-emerald-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Asistente Administrativo (Usuario por Rol)</label>
+                            <select wire:model="set_administrative_assistant_user_id" class="cecap-input bg-white">
+                                <option value="">Automático (Secretaría / Caja) o nombre manual</option>
+                                @foreach($users->where('is_active', true) as $u)
+                                    <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->roles->pluck('name')->implode(', ') ?: 'sin rol' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Manual Asistente Administrativo</label>
+                            <input wire:model="set_administrative_assistant_name" type="text" class="cecap-input bg-white" placeholder="Opcional (para Cartas IMAS)">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo Asistente en Cartas IMAS</label>
+                            <input wire:model="set_administrative_assistant_title" type="text" class="cecap-input bg-white" placeholder="Asistente Administrativo">
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-emerald-900">La <strong>Carta de Habilidades Blandas</strong> la firman siempre la <strong>Directora</strong> y la <strong>Coordinadora Académica</strong>. La <strong>Carta Mensual IMAS</strong> puede firmarla la <strong>Directora</strong>, la <strong>Coordinadora Académica</strong> o el <strong>Asistente Administrativo</strong>. Las Actas y Diplomas los firman la <strong>Directora</strong> y la <strong>Coordinadora del Curso / Área</strong>.</p>
                 </div>
             </div>
 

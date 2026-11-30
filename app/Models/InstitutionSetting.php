@@ -45,6 +45,9 @@ class InstitutionSetting extends Model
         'academic_coordinator_user_id',
         'academic_coordinator_name',
         'academic_coordinator_title',
+        'administrative_assistant_user_id',
+        'administrative_assistant_name',
+        'administrative_assistant_title',
         'soft_skills_teacher_user_id',
         'soft_skills_teacher_name',
         'soft_skills_teacher_title',
@@ -102,6 +105,7 @@ class InstitutionSetting extends Model
                 'director_name' => 'Dirección General CeCap',
                 'director_title' => 'Directora General',
                 'academic_coordinator_title' => 'Coordinadora Académica',
+                'administrative_assistant_title' => 'Asistente Administrativo',
                 'soft_skills_teacher_title' => 'Profesora de Habilidades Blandas',
                 'enabled_modules' => json_encode(array_fill_keys(array_keys(config('cecap.modules', [])), true)),
                 'receipt_prefix' => 'REC',
@@ -196,6 +200,97 @@ class InstitutionSetting extends Model
         }
 
         return ['name' => 'Coordinación Académica', 'title' => $defaultTitle, 'source' => 'defecto'];
+    }
+
+    /**
+     * Resuelve el firmante Asistente Administrativo:
+     * 1) Usuario asignado explícitamente (administrative_assistant_user_id)
+     * 2) Nombre manual parametrizado (administrative_assistant_name)
+     * 3) Primer usuario activo con rol 'secretaria' o 'administracion_caja'
+     * 4) Fallback a 'Asistente Administrativo'
+     *
+     * @return array{name: string, title: string, source: string}
+     */
+    public function resolveAdministrativeAssistantSignatory(): array
+    {
+        $title = trim((string) ($this->administrative_assistant_title ?: 'Asistente Administrativo')) ?: 'Asistente Administrativo';
+
+        if (! empty($this->administrative_assistant_user_id)) {
+            $user = User::query()->where('id', $this->administrative_assistant_user_id)->where('is_active', true)->first();
+            if ($user) {
+                return ['name' => $user->name, 'title' => $title, 'source' => 'usuario'];
+            }
+        }
+
+        if (filled($this->administrative_assistant_name)) {
+            return ['name' => trim((string) $this->administrative_assistant_name), 'title' => $title, 'source' => 'manual'];
+        }
+
+        $roleUser = User::query()
+            ->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['secretaria', 'administracion_caja']))
+            ->orderBy('id')
+            ->first();
+
+        if ($roleUser) {
+            return ['name' => $roleUser->name, 'title' => $title, 'source' => 'rol_asistente'];
+        }
+
+        return ['name' => 'Asistente Administrativo', 'title' => $title, 'source' => 'defecto'];
+    }
+
+    /**
+     * Resuelve el firmante único de la Carta Mensual de Asistencia IMAS:
+     * 'directora' | 'coordinadora_academica' | 'asistente_administrativo'
+     *
+     * @return array{role: string, name: string, title: string, source: string}
+     */
+    public function resolveImasLetterSignatory(string $signerRole = 'directora'): array
+    {
+        $cleanRole = in_array($signerRole, ['directora', 'coordinadora_academica', 'asistente_administrativo'], true)
+            ? $signerRole
+            : 'directora';
+
+        $resolved = match ($cleanRole) {
+            'coordinadora_academica' => $this->resolveAcademicCoordinatorSignatory(),
+            'asistente_administrativo' => $this->resolveAdministrativeAssistantSignatory(),
+            default => $this->resolveDirectorSignatory(),
+        };
+
+        return array_merge(['role' => $cleanRole], $resolved);
+    }
+
+    /**
+     * Devuelve las 3 opciones de firmante disponibles para la Carta Mensual IMAS con su nombre actual resuelto.
+     *
+     * @return array<string, array{role: string, label: string, name: string, title: string}>
+     */
+    public function imasSignatoryOptions(): array
+    {
+        $director = $this->resolveDirectorSignatory();
+        $coord = $this->resolveAcademicCoordinatorSignatory();
+        $asistente = $this->resolveAdministrativeAssistantSignatory();
+
+        return [
+            'directora' => [
+                'role' => 'directora',
+                'label' => 'Directora — '.$director['name'],
+                'name' => $director['name'],
+                'title' => $director['title'],
+            ],
+            'coordinadora_academica' => [
+                'role' => 'coordinadora_academica',
+                'label' => 'Coordinadora Académica — '.$coord['name'],
+                'name' => $coord['name'],
+                'title' => $coord['title'],
+            ],
+            'asistente_administrativo' => [
+                'role' => 'asistente_administrativo',
+                'label' => 'Asistente Administrativo — '.$asistente['name'],
+                'name' => $asistente['name'],
+                'title' => $asistente['title'],
+            ],
+        ];
     }
 
     /**

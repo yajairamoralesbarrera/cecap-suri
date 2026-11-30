@@ -61,7 +61,8 @@ Módulo dedicado para controlar mensualmente, por alumna patrocinada por el **IM
    - Permite filtrar por rubro y estado. Bajo la política de cero borrado físico, un error solo se corrige mediante **`Anular`** con motivo obligatorio.
 4. **Cartas Mensuales de Asistencia IMAS (`Cartas Mensuales de Asistencia IMAS`):**
    - Calcula automáticamente el nivel real de asistencia de cada alumna IMAS para el mes seleccionado (sesiones totales, presentes, tardías, justificadas, ausentes, `%` del mes y sesiones de Habilidades Blandas).
-   - Permite agregar observaciones institucionales (`Obs.`), marcar la entrega mensual (`Marcar entregada`), generar la **`Carta PDF`** individual (con consecutivo `IMAS-YYYY-MM-NNNN` y firmas de Directora + Coordinadora Académica), o descargar **`Descargar Lote Completo del Mes (PDF)`** con **1 hoja tamaño Carta por alumna** lista para imprimir y entregar.
+   - Seleccione en **`Firmante Carta IMAS`** quién firma la constancia: **Directora**, **Coordinadora Académica** o **Asistente Administrativo** (configurable por usuario o nombre en `Dirección → Configuración Institucional`).
+   - Permite agregar observaciones institucionales (`Obs.`), marcar la entrega mensual (`Entregada`), ver o **`Descargar PDF`** individual **por alumna** (y descargar su **`Excel`** individual), o descargar **`Descargar Lote Completo del Mes (PDF)`** con **1 hoja tamaño Carta por alumna**.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

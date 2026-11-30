@@ -298,9 +298,12 @@ class ImasService
      *   disbursements: Collection
      * }
      */
-    public function monthlyMatrix(int $year, int $month, ?int $courseId = null, ?string $search = null): array
+    public function monthlyMatrix(int $year, int $month, ?int $courseId = null, ?string $search = null, ?int $studentId = null): array
     {
         $students = $this->sponsoredStudents($search, $courseId);
+        if ($studentId) {
+            $students = $students->where('id', $studentId)->values();
+        }
         $studentIds = $students->pluck('id')->all();
 
         $disbursements = ImasDisbursement::query()
@@ -656,7 +659,8 @@ class ImasService
         int $month,
         ?int $enrollmentId = null,
         ?string $observations = null,
-        bool $markDelivered = false
+        bool $markDelivered = false,
+        ?string $signerRole = null
     ): ImasMonthlyLetter {
         $enrollment = $this->primaryEnrollmentFor($student, $enrollmentId);
         $attendance = $this->calculateMonthlyAttendance($student, $year, $month, $enrollmentId);
@@ -666,6 +670,11 @@ class ImasService
             ->where('period_year', $year)
             ->where('period_month', $month)
             ->first();
+
+        $effectiveSignerRole = $signerRole
+            ?? $existing?->signer_role
+            ?? 'directora';
+        $signatory = \App\Models\InstitutionSetting::current()->resolveImasLetterSignatory($effectiveSignerRole);
 
         $payload = [
             'enrollment_id' => $enrollment?->id,
@@ -677,6 +686,9 @@ class ImasService
             'attendance_percent' => $attendance['attendance_percent'],
             'soft_skills_attended' => $attendance['soft_skills_attended'],
             'soft_skills_total' => $attendance['soft_skills_total'],
+            'signer_role' => $signatory['role'],
+            'signer_name' => $signatory['name'],
+            'signer_title' => $signatory['title'],
             'issued_by' => $actor->id,
         ];
 
@@ -708,6 +720,8 @@ class ImasService
                 'letter_number' => $letter->letter_number,
                 'period' => sprintf('%04d-%02d', $year, $month),
                 'attendance_percent' => $letter->attendance_percent,
+                'signer_role' => $letter->signer_role,
+                'signer_name' => $letter->signer_name,
                 'delivered_at' => $letter->delivered_at?->toDateTimeString(),
             ]
         );

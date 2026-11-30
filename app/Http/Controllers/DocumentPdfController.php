@@ -354,15 +354,25 @@ class DocumentPdfController extends Controller
         $year = max(2020, min(2100, (int) $request->query('year', now()->year)));
         $month = max(1, min(12, (int) $request->query('month', now()->month)));
         $enrollmentId = $request->filled('enrollment_id') ? (int) $request->query('enrollment_id') : null;
+        $requestedSigner = $request->filled('signer') ? (string) $request->query('signer') : null;
 
         $student->loadMissing(['sponsorPayer', 'enrollments.edition.course', 'enrollments.edition.shift', 'enrollments.edition.modality']);
         $enrollment = $imasService->primaryEnrollmentFor($student, $enrollmentId);
         $attendance = $imasService->calculateMonthlyAttendance($student, $year, $month, $enrollmentId);
 
+        $settings = InstitutionSetting::current();
+
         // Registrar / actualizar el consecutivo oficial de la carta mensual al emitirla (para personal con permisos)
         $letter = null;
         if (! $isOwner || $user->hasEffectivePermission('imas.view')) {
-            $letter = $imasService->generateOrRefreshMonthlyLetter($user, $student, $year, $month, $enrollment?->id);
+            $letter = $imasService->generateOrRefreshMonthlyLetter(
+                actor: $user,
+                student: $student,
+                year: $year,
+                month: $month,
+                enrollmentId: $enrollment?->id,
+                signerRole: $requestedSigner
+            );
         } else {
             $letter = \App\Models\ImasMonthlyLetter::query()
                 ->where('student_id', $student->id)
@@ -371,15 +381,16 @@ class DocumentPdfController extends Controller
                 ->first();
         }
 
-        $settings = InstitutionSetting::current();
+        $signatory = $settings->resolveImasLetterSignatory(
+            $requestedSigner ?? $letter?->signer_role ?? 'directora'
+        );
 
         return $this->outputDocument($request, 'pdf.imas-attendance-letter', [
             'student' => $student,
             'enrollment' => $enrollment,
             'attendance' => $attendance,
             'letter' => $letter,
-            'directorSignatory' => $settings->resolveDirectorSignatory(),
-            'academicCoordinatorSignatory' => $settings->resolveAcademicCoordinatorSignatory(),
+            'signatory' => $signatory,
             'settings' => $settings,
         ], sprintf('Carta-IMAS-%s-%04d-%02d.pdf', $student->student_code, $year, $month));
     }
@@ -398,17 +409,26 @@ class DocumentPdfController extends Controller
         $month = max(1, min(12, (int) $request->query('month', now()->month)));
         $courseId = $request->filled('course_id') ? (int) $request->query('course_id') : null;
         $search = $request->filled('search') ? (string) $request->query('search') : null;
+        $requestedSigner = $request->filled('signer') ? (string) $request->query('signer') : 'directora';
 
         $students = $imasService->sponsoredStudents($search, $courseId);
         abort_unless($students->isNotEmpty(), 422, 'No se encontraron alumnas patrocinadas por IMAS para el filtro seleccionado.');
 
         $settings = InstitutionSetting::current();
+        $signatory = $settings->resolveImasLetterSignatory($requestedSigner);
         $letters = [];
 
         foreach ($students as $student) {
             $enrollment = $imasService->primaryEnrollmentFor($student);
             $attendance = $imasService->calculateMonthlyAttendance($student, $year, $month);
-            $letter = $imasService->generateOrRefreshMonthlyLetter($user, $student, $year, $month, $enrollment?->id);
+            $letter = $imasService->generateOrRefreshMonthlyLetter(
+                actor: $user,
+                student: $student,
+                year: $year,
+                month: $month,
+                enrollmentId: $enrollment?->id,
+                signerRole: $signatory['role']
+            );
 
             $letters[] = [
                 'student' => $student,
@@ -423,8 +443,7 @@ class DocumentPdfController extends Controller
         return $this->outputDocument($request, 'pdf.imas-attendance-letters-batch', [
             'periodLabel' => $periodLabel,
             'letters' => $letters,
-            'directorSignatory' => $settings->resolveDirectorSignatory(),
-            'academicCoordinatorSignatory' => $settings->resolveAcademicCoordinatorSignatory(),
+            'signatory' => $signatory,
             'settings' => $settings,
         ], sprintf('Cartas-Asistencia-IMAS-%04d-%02d.pdf', $year, $month));
     }

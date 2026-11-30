@@ -24,9 +24,9 @@
     .data-table th { background: #107050; color: #ffffff; }
     .section-title { font-size: 10px; font-weight: bold; color: #107050; margin-top: 10px; margin-bottom: 4px; text-transform: uppercase; }
     .obs-box { background: #f8fafc; border-left: 3px solid #107050; padding: 7px 10px; margin: 9px 0; font-size: 9.5px; color: #334155; }
-    .sig-table { width: 100%; border: none; margin-top: 28px; page-break-inside: avoid; }
-    .sig-table td { border: none; text-align: center; width: 50%; vertical-align: top; padding-top: 22px; }
-    .sig-line { border-top: 1px solid #334155; width: 82%; margin: 0 auto 5px auto; }
+    .sig-table { width: 100%; border: none; margin-top: 34px; page-break-inside: avoid; }
+    .sig-table td { border: none; text-align: center; width: 100%; vertical-align: top; padding-top: 24px; }
+    .sig-line { border-top: 1px solid #334155; width: 46%; margin: 0 auto 6px auto; }
     .footer-note { margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 5px; font-size: 8.2px; color: #64748b; text-align: center; }
 </style>
 </head>
@@ -37,8 +37,7 @@
         $enrollment = $item['enrollment'];
         $attendance = $item['attendance'];
         $letter = $item['letter'];
-        $director = $directorSignatory ?? $settings->resolveDirectorSignatory();
-        $academicCoordinator = $academicCoordinatorSignatory ?? $settings->resolveAcademicCoordinatorSignatory();
+        $signer = $signatory ?? $settings->resolveImasLetterSignatory($letter?->signer_role ?? 'directora');
         $courseName = $enrollment?->edition?->course?->name ?? 'Programa de Capacitación CeCap SURÍ';
         $editionName = $enrollment?->edition?->name ?? null;
         $modalityName = $enrollment?->edition?->modality?->name ?? null;
@@ -177,13 +176,9 @@
             <tr>
                 <td>
                     <div class="sig-line"></div>
-                    <strong>{{ $director['name'] }}</strong><br>
-                    <span style="font-size:9.3px; color:#475569;">{{ $director['title'] }}</span>
-                </td>
-                <td>
-                    <div class="sig-line"></div>
-                    <strong>{{ $academicCoordinator['name'] }}</strong><br>
-                    <span style="font-size:9.3px; color:#475569;">{{ $academicCoordinator['title'] }}</span>
+                    <strong>{{ $signer['name'] }}</strong><br>
+                    <span style="font-size:9.3px; color:#475569;">{{ $signer['title'] }}</span><br>
+                    <span style="font-size:8.5px; color:#64748b;">{{ $settings->institution_name }}</span>
                 </td>
             </tr>
         </table>

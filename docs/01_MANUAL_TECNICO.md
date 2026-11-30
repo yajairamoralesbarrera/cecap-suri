@@ -58,7 +58,7 @@ Implementado en `InstitutionSetting`:
 | **Diploma de Excelencia Académica** | Directora | Coordinadora del Curso / Área | Carta Horizontal colores SURÍ (1 hoja / alumna) |
 | **Diplomas del Curso (Lote PDF)** | Directora | Coordinadora del Curso / Área | Carta Horizontal (**1 hoja exacta por diploma**) |
 | **Carta de Habilidades Blandas** (individual y lote por curso) | Directora | Coordinadora Académica | Carta Vertical (**1 hoja por alumna**) |
-| **Carta Mensual de Asistencia IMAS** (individual y lote del mes) | Directora | Coordinadora Académica | Carta Vertical (**1 hoja por alumna**) |
+| **Carta Mensual de Asistencia IMAS** (individual y lote del mes) | Seleccionable: Directora, Coordinadora Académica o Asistente Administrativo | *(1 firma seleccionable)* | Carta Vertical (**1 hoja por alumna**) |
 
 ---
 

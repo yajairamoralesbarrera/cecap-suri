@@ -25,6 +25,9 @@ class ImasMonthlyLetter extends Model
         'soft_skills_attended',
         'soft_skills_total',
         'observations',
+        'signer_role',
+        'signer_name',
+        'signer_title',
         'delivered_at',
         'issued_by',
     ];

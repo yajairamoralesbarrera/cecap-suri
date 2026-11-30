@@ -626,8 +626,9 @@ class ExportController extends Controller
         $month = max(1, min(12, (int) $request->query('month', now()->month)));
         $courseId = $request->filled('course_id') ? (int) $request->query('course_id') : null;
         $search = $request->filled('search') ? (string) $request->query('search') : null;
+        $studentId = $request->filled('student_id') ? (int) $request->query('student_id') : null;
 
-        $matrix = $imasService->monthlyMatrix($year, $month, $courseId, $search);
+        $matrix = $imasService->monthlyMatrix($year, $month, $courseId, $search, $studentId);
         $categories = \App\Models\ImasDisbursement::CATEGORIES;
         $periodLabel = \App\Services\ImasService::periodLabel($year, $month);
 
@@ -751,11 +752,15 @@ class ExportController extends Controller
 
         AuditService::log('imas.excel_exported', 'imas', null, null, [
             'period' => sprintf('%04d-%02d', $year, $month),
+            'student_id' => $studentId,
             'students' => $matrix['kpis']['students_count'],
             'movements' => count($detailRows),
         ]);
 
-        $filename = sprintf('sigecap_control_imas_%04d_%02d.xlsx', $year, $month);
+        $singleCode = $studentId ? ($matrix['rows']->first()['student']?->student_code ?? ('alumna_'.$studentId)) : null;
+        $filename = $singleCode
+            ? sprintf('sigecap_imas_%s_%04d_%02d.xlsx', $singleCode, $year, $month)
+            : sprintf('sigecap_control_imas_%04d_%02d.xlsx', $year, $month);
 
         return response($binary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
