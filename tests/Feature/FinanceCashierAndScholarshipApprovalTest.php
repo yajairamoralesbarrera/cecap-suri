@@ -277,3 +277,61 @@ it('enforces parametrizable Direction authorization threshold for scholarships >
     $schol2 = Scholarship::where('enrollment_id', $enr2->id)->firstOrFail();
     expect($schol2->status)->toBe('pendiente_autorizacion');
 });
+
+it('exports a 3-sheet Excel (.xlsx) report of payers and sponsors both globally and filtered by payer', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $this->actingAs($admin);
+
+    $imas = \App\Models\Payer::whereRaw('LOWER(full_name) LIKE ?', ['%imas%'])->firstOrFail();
+
+    $student = Student::create([
+        'student_code' => Student::nextCode(),
+        'first_name' => 'Elena',
+        'last_name' => 'Rojas',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '1-9090-1212',
+        'email' => 'elena.rojas@cecap.or.cr',
+        'phone' => '8888-9090',
+        'gender' => 'femenino',
+        'birth_date' => '1997-09-10',
+        'education_level' => 'bachillerato_secundaria',
+        'sponsor_payer_id' => $imas->id,
+        'scholarship_percent' => 100,
+        'scholarship_notes' => 'Oficio IMAS-2026-777',
+        'status' => 'activo',
+        'created_by' => $admin->id,
+    ]);
+
+    // Reporte general de pagadores y patrocinantes
+    $response = $this->get(route('finanzas.payers.excel'));
+    $response->assertOk();
+    expect($response->headers->get('Content-Type'))->toContain('spreadsheetml.sheet');
+    $content = $response->getContent();
+    expect(substr($content, 0, 2))->toBe('PK');
+
+    // Verificar que el archivo ZIP contiene las 3 hojas y los datos de IMAS y la alumna
+    $tmpPath = tempnam(sys_get_temp_dir(), 'cecap_payers_').'.xlsx';
+    file_put_contents($tmpPath, $content);
+    $zip = new ZipArchive;
+    expect($zip->open($tmpPath))->toBeTrue();
+    $workbookXml = (string) $zip->getFromName('xl/workbook.xml');
+    $sheet1 = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+    $sheet2 = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
+    $sheet3 = (string) $zip->getFromName('xl/worksheets/sheet3.xml');
+    $zip->close();
+    @unlink($tmpPath);
+
+    expect($workbookXml)->toContain('Resumen Patrocinantes');
+    expect($workbookXml)->toContain('Alumnas y Becas');
+    expect($workbookXml)->toContain('Recibos y Aportes');
+    expect($sheet1)->toContain('IMAS');
+    expect($sheet2)->toContain('Elena Rojas');
+    expect($sheet2)->toContain('Oficio IMAS-2026-777');
+    expect($sheet3)->not->toBeEmpty();
+
+    // Reporte filtrado por un patrocinante específico
+    $filtered = $this->get(route('finanzas.payers.excel', ['payer_id' => $imas->id]));
+    $filtered->assertOk();
+    expect(substr($filtered->getContent(), 0, 2))->toBe('PK');
+});
+

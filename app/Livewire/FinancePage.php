@@ -329,7 +329,10 @@ class FinancePage extends Component
             'students' => Student::orderBy('first_name')->limit(100)->get(),
             'studentCharges' => $studentCharges,
             'enrollments' => Enrollment::with(['student', 'edition.course'])->whereIn('status', ['confirmada', 'en_curso'])->latest()->limit(80)->get(),
-            'payers' => Payer::where('is_active', true)->orderBy('full_name')->get(),
+            'payers' => Payer::where('is_active', true)
+                ->withCount(['sponsoredStudents', 'scholarships' => fn ($q) => $q->where('status', 'activa')])
+                ->orderBy('full_name')
+                ->get(),
             'scholarships' => $scholarships,
             'pendingScholarshipsCount' => $scholarships->where('status', 'pendiente_autorizacion')->count(),
             'scholarshipThreshold' => $financeService->scholarshipApprovalThreshold(),

@@ -253,17 +253,45 @@
                 </div>
                 <button type="submit" class="cecap-btn-primary w-full">Guardar Patrocinante</button>
             </form>
-            <div class="cecap-card lg:col-span-2 overflow-x-auto">
-                <h2 class="text-base font-bold text-slate-900 mb-3">Pagadores y Patrocinantes</h2>
+            <div class="cecap-card lg:col-span-2 overflow-x-auto space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Pagadores y Patrocinantes</h2>
+                        <p class="text-xs text-slate-500">Descarga el reporte Excel con 3 hojas: Resumen de Patrocinantes, Alumnas y Becas, y Recibos y Aportes.</p>
+                    </div>
+                    <a href="{{ route('finanzas.payers.excel') }}" class="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100">
+                        Descargar Reporte Excel (.xlsx)
+                    </a>
+                </div>
                 <table class="w-full text-sm text-left">
                     <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Tipo</th><th class="py-2">Identificación</th></tr>
+                        <tr><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Tipo</th><th class="py-2 pr-3">Identificación / Contacto</th><th class="py-2 pr-3">Alumnas</th><th class="py-2">Reporte</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($payers as $p)
-                            <tr><td class="py-2.5 pr-3 font-semibold">{{ $p->full_name }}</td><td class="py-2.5 pr-3 text-xs">{{ $payerTypes[$p->payer_type] ?? $p->payer_type }}</td><td class="py-2.5 text-xs">{{ $p->identification_number ?? '—' }}</td></tr>
+                            <tr>
+                                <td class="py-2.5 pr-3 font-semibold">{{ $p->full_name }}</td>
+                                <td class="py-2.5 pr-3 text-xs">{{ $payerTypes[$p->payer_type] ?? $p->payer_type }}</td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    <div>{{ $p->identification_number ?? '—' }}</div>
+                                    @if($p->email || $p->phone)
+                                        <div class="text-[11px] text-slate-500">{{ collect([$p->email, $p->phone])->filter()->implode(' · ') }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    <span class="cecap-badge bg-slate-100 text-slate-800">{{ $p->sponsored_students_count ?? 0 }} exp.</span>
+                                    @if(($p->scholarships_count ?? 0) > 0)
+                                        <span class="cecap-badge bg-emerald-100 text-emerald-900">{{ $p->scholarships_count }} beca(s)</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5">
+                                    <a href="{{ route('finanzas.payers.excel', ['payer_id' => $p->id]) }}" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-50">
+                                        Excel (.xlsx)
+                                    </a>
+                                </td>
+                            </tr>
                         @empty
-                            <tr><td colspan="3" class="py-6 text-center text-slate-500">Sin pagadores externos registrados.</td></tr>
+                            <tr><td colspan="5" class="py-6 text-center text-slate-500">Sin pagadores externos registrados.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

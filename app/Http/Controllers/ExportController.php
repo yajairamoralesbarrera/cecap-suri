@@ -270,6 +270,238 @@ class ExportController extends Controller
         ]);
     }
 
+    public function exportPayersExcel(Request $request): Response
+    {
+        abort_unless($request->user()->hasEffectivePermission('finanzas.view'), 403);
+
+        $payerId = $request->query('payer_id') ? (int) $request->query('payer_id') : null;
+        $payerTypes = \App\Models\Picklist::optionsFor('payer_type');
+        $paymentMethods = \App\Models\Picklist::optionsFor('payment_method');
+
+        $payersQuery = \App\Models\Payer::query()
+            ->with([
+                'sponsoredStudents.enrollments.edition.course',
+                'scholarships.enrollment.student',
+                'scholarships.enrollment.edition.course',
+                'feeCharges.student',
+                'feeCharges.enrollment.edition.course',
+                'paymentReceipts.student',
+            ])
+            ->orderBy('full_name');
+
+        if ($payerId) {
+            $payersQuery->whereKey($payerId);
+        }
+
+        $payers = $payersQuery->get();
+
+        // Participaciones en talleres cubiertas por IMAS (si aplica)
+        $imasWorkshops = \App\Models\WorkshopParticipant::query()
+            ->with(['workshop', 'student'])
+            ->where('payment_method', 'imas')
+            ->latest('id')
+            ->get();
+
+        $summaryRows = [];
+        $studentRows = [];
+        $receiptRows = [];
+
+        foreach ($payers as $payer) {
+            $typeLabel = $payerTypes[$payer->payer_type] ?? $payer->payer_type;
+            $isImasPayer = str_contains(mb_strtolower((string) $payer->full_name), 'imas');
+
+            // Consolidar todas las alumnas asociadas a este pagador (expediente, becas, cargos o recibos)
+            $relatedStudentIds = collect()
+                ->merge($payer->sponsoredStudents->pluck('id'))
+                ->merge($payer->scholarships->map(fn ($s) => $s->enrollment?->student_id))
+                ->merge($payer->feeCharges->pluck('student_id'))
+                ->merge($payer->paymentReceipts->pluck('student_id'))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $relatedStudents = $relatedStudentIds->isNotEmpty()
+                ? Student::with(['enrollments.edition.course'])->whereIn('id', $relatedStudentIds)->orderBy('first_name')->get()
+                : collect();
+
+            $activeScholarships = $payer->scholarships->where('status', 'activa');
+            $pendingScholarships = $payer->scholarships->where('status', 'pendiente_autorizacion');
+
+            $totalGross = round((float) $payer->feeCharges->sum('gross_amount'), 2);
+            $totalDiscount = round((float) $payer->feeCharges->sum('scholarship_discount'), 2);
+            $totalNet = round((float) $payer->feeCharges->sum('net_amount'), 2);
+            $totalPending = round((float) $payer->feeCharges->whereIn('status', ['pendiente', 'parcial'])->sum(fn ($c) => $c->balance), 2);
+            $totalReceipts = round((float) $payer->paymentReceipts->where('status', 'emitido')->sum('total_amount'), 2);
+            $workshopImasTotal = $isImasPayer ? round((float) $imasWorkshops->sum('amount_charged'), 2) : 0.0;
+
+            $summaryRows[] = [
+                $payer->full_name,
+                $typeLabel,
+                $payer->identification_number ?: '—',
+                $payer->email ?: '—',
+                $payer->phone ?: '—',
+                $payer->is_active ? 'Activo' : 'Inactivo',
+                $relatedStudents->count(),
+                $activeScholarships->count(),
+                $pendingScholarships->count(),
+                $totalGross,
+                $totalDiscount,
+                $totalNet,
+                $totalReceipts,
+                $totalPending,
+                $workshopImasTotal,
+            ];
+
+            foreach ($relatedStudents as $st) {
+                $stCourses = $st->enrollments
+                    ->whereIn('status', ['confirmada', 'en_curso', 'finalizada', 'graduada'])
+                    ->map(fn ($enr) => trim(($enr->edition?->course?->name ?? 'Curso').($enr->edition?->name ? ' ('.$enr->edition->name.')' : '')))
+                    ->unique()
+                    ->implode(' | ');
+
+                $stSchols = $payer->scholarships
+                    ->filter(fn ($sc) => (int) ($sc->enrollment?->student_id ?? 0) === (int) $st->id)
+                    ->map(fn ($sc) => sprintf(
+                        '%s (%s · %s)',
+                        $sc->name,
+                        $sc->discount_type === 'porcentaje' ? rtrim(rtrim(number_format((float) $sc->discount_value, 2), '0'), '.').'%' : '₡'.number_format((float) $sc->discount_value, 2),
+                        $sc->status_label
+                    ))
+                    ->implode(' | ');
+
+                $stCharges = $payer->feeCharges->where('student_id', $st->id);
+                $stGross = round((float) $stCharges->sum('gross_amount'), 2);
+                $stDisc = round((float) $stCharges->sum('scholarship_discount'), 2);
+                $stPaid = round((float) $stCharges->sum('paid_amount'), 2);
+                $stBal = round((float) $stCharges->whereIn('status', ['pendiente', 'parcial'])->sum(fn ($c) => $c->balance), 2);
+
+                $studentRows[] = [
+                    $payer->full_name,
+                    $typeLabel,
+                    $st->student_code,
+                    $st->full_name,
+                    $st->identification_number,
+                    trim(collect([$st->email, $st->phone])->filter()->implode(' · ')) ?: '—',
+                    $stCourses ?: '—',
+                    (float) ($st->scholarship_percent ?? 0),
+                    $st->scholarship_notes ?: '—',
+                    $stSchols ?: '—',
+                    $stGross,
+                    $stDisc,
+                    $stPaid,
+                    $stBal,
+                ];
+            }
+
+            foreach ($payer->paymentReceipts->sortByDesc('paid_at') as $rec) {
+                $receiptRows[] = [
+                    $rec->paid_at?->format('d/m/Y H:i') ?? '',
+                    $payer->full_name,
+                    'Recibo '.$rec->receipt_number,
+                    $rec->student?->full_name ?? '—',
+                    $rec->student?->identification_number ?? '—',
+                    $paymentMethods[$rec->payment_method] ?? $rec->payment_method,
+                    $rec->reference_number ?: '—',
+                    strtoupper((string) $rec->status),
+                    (float) $rec->total_amount,
+                ];
+            }
+
+            if ($isImasPayer) {
+                foreach ($imasWorkshops as $wp) {
+                    $receiptRows[] = [
+                        $wp->created_at?->format('d/m/Y H:i') ?? '',
+                        $payer->full_name,
+                        'Actividad: '.($wp->workshop?->title ?? 'Taller'),
+                        $wp->student?->full_name ?? $wp->participant_name,
+                        $wp->student?->identification_number ?? ($wp->identification_number ?: '—'),
+                        $paymentMethods['imas'] ?? 'IMAS',
+                        $wp->payment_reference ?: '—',
+                        strtoupper((string) $wp->payment_status),
+                        (float) $wp->amount_charged,
+                    ];
+                }
+            }
+        }
+
+        $binary = SimpleXlsxWriter::build([
+            [
+                'title' => 'Resumen Patrocinantes',
+                'headers' => [
+                    'Nombre / Razón Social',
+                    'Tipo',
+                    'Identificación',
+                    'Correo',
+                    'Teléfono',
+                    'Estado',
+                    'Alumnas Asociadas',
+                    'Becas Activas',
+                    'Becas Pend. Dirección',
+                    'Cargos Brutos (CRC)',
+                    'Becas Aplicadas (CRC)',
+                    'Neto Cargos (CRC)',
+                    'Recibos Emitidos (CRC)',
+                    'Saldo Pendiente (CRC)',
+                    'Talleres Cubiertos (CRC)',
+                ],
+                'rows' => $summaryRows,
+            ],
+            [
+                'title' => 'Alumnas y Becas',
+                'headers' => [
+                    'Pagador / Patrocinante',
+                    'Tipo',
+                    'Código Alumna',
+                    'Alumna',
+                    'Identificación',
+                    'Contacto',
+                    'Curso(s) / Cohorte(s)',
+                    '% Beca Expediente',
+                    'Detalle / Oficio de Beca',
+                    'Becas Registradas',
+                    'Cargos Brutos (CRC)',
+                    'Descuento Beca (CRC)',
+                    'Pagado (CRC)',
+                    'Saldo Pendiente (CRC)',
+                ],
+                'rows' => $studentRows,
+            ],
+            [
+                'title' => 'Recibos y Aportes',
+                'headers' => [
+                    'Fecha',
+                    'Pagador / Patrocinante',
+                    'Concepto / N.° Recibo',
+                    'Alumna',
+                    'Identificación',
+                    'Método de Pago',
+                    'Referencia',
+                    'Estado',
+                    'Monto (CRC)',
+                ],
+                'rows' => $receiptRows,
+            ],
+        ]);
+
+        AuditService::log('finanzas.payers_excel_exported', 'finanzas', null, null, [
+            'payer_id' => $payerId,
+            'payers_count' => count($summaryRows),
+            'students_rows' => count($studentRows),
+            'receipts_rows' => count($receiptRows),
+        ]);
+
+        $slug = $payerId && $payers->first()
+            ? '_'.\Illuminate\Support\Str::slug($payers->first()->full_name, '_')
+            : '';
+        $filename = sprintf('cecap_pagadores_patrocinantes%s_%s.xlsx', $slug, now()->format('Ymd_His'));
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
     public function exportCsv(Request $request, string $type): StreamedResponse
     {
         abort_unless($request->user()->hasEffectivePermission('direccion.exports.csv'), 403);
