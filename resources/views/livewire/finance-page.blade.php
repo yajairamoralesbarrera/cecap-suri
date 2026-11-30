@@ -10,7 +10,12 @@
 
     <div class="flex flex-wrap gap-2">
         <button type="button" wire:click="setTab('cashier')" class="{{ $tab === 'cashier' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Caja y Abonos</button>
-        <button type="button" wire:click="setTab('scholarships')" class="{{ $tab === 'scholarships' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Becas ({{ $scholarships->count() }})</button>
+        <button type="button" wire:click="setTab('scholarships')" class="{{ $tab === 'scholarships' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">
+            Becas ({{ $scholarships->count() }})
+            @if($pendingScholarshipsCount > 0)
+                <span class="ml-1 rounded-full bg-amber-200 px-1.5 py-0.5 text-[11px] font-bold text-amber-950">{{ $pendingScholarshipsCount }} pend. Dirección</span>
+            @endif
+        </button>
         <button type="button" wire:click="setTab('payers')" class="{{ $tab === 'payers' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Pagadores / Patrocinantes ({{ $payers->count() }})</button>
         <button type="button" wire:click="setTab('receipts')" class="{{ $tab === 'receipts' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Recibos y Reversos ({{ $receipts->count() }})</button>
         <button type="button" wire:click="setTab('overdue')" class="{{ $tab === 'overdue' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Morosidad ({{ $overdueCharges->count() }})</button>
@@ -48,21 +53,21 @@
             </div>
 
             @if($pay_student_id)
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto" wire:key="student-charges-wrap-{{ $pay_student_id }}">
                     <table class="w-full text-sm text-left">
                         <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
                             <tr><th class="py-2 pr-3">Concepto</th><th class="py-2 pr-3">Vence</th><th class="py-2 pr-3">Bruto</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Saldo</th><th class="py-2">Abono a Aplicar (CRC)</th></tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
+                        <tbody class="divide-y divide-slate-100" wire:key="student-charges-body-{{ $pay_student_id }}">
                             @forelse($studentCharges as $ch)
-                                <tr>
+                                <tr wire:key="charge-row-{{ $pay_student_id }}-{{ $ch->id }}">
                                     <td class="py-2 pr-3 font-semibold">{{ $ch->concept }}</td>
                                     <td class="py-2 pr-3 text-xs">{{ $ch->due_date?->format('d/m/Y') }}</td>
                                     <td class="py-2 pr-3">₡{{ number_format((float) $ch->gross_amount, 2) }}</td>
                                     <td class="py-2 pr-3 text-emerald-700">-₡{{ number_format((float) $ch->scholarship_discount, 2) }}</td>
                                     <td class="py-2 pr-3 font-bold">₡{{ number_format($ch->balance, 2) }}</td>
                                     <td class="py-2 w-44">
-                                        <input wire:model="charge_allocations.{{ $ch->id }}" type="number" step="0.01" min="0" max="{{ $ch->balance }}" class="cecap-input">
+                                        <input wire:key="charge-input-{{ $pay_student_id }}-{{ $ch->id }}" wire:model="charge_allocations.{{ $ch->id }}" type="number" step="0.01" min="0" max="{{ $ch->balance }}" class="cecap-input">
                                     </td>
                                 </tr>
                             @empty
@@ -81,6 +86,22 @@
 
     {{-- TAB: BECAS --}}
     @if($tab === 'scholarships')
+        @php
+            $thresholdLabel = rtrim(rtrim(number_format((float) $scholarshipThreshold, 2), '0'), '.');
+            $inputNeedsDirection = $schol_type === 'porcentaje' && is_numeric($schol_value) && (float) $schol_value >= (float) $scholarshipThreshold;
+        @endphp
+        <div class="rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <strong>Política institucional de becas:</strong> toda beca <strong>≥ {{ $thresholdLabel }}%</strong> (o monto fijo equivalente) requiere <strong>autorización de Dirección</strong>.
+                @if($canAuthorizeHighScholarship)
+                    <span class="text-emerald-800 font-semibold">Tu cuenta tiene perfil de Dirección / Super Admin y puede autorizarlas directamente.</span>
+                @else
+                    <span>Las becas ≥ {{ $thresholdLabel }}% quedarán en estado <strong>PENDIENTE DIRECCIÓN</strong> hasta su aprobación.</span>
+                @endif
+            </div>
+            <span class="text-[11px] text-amber-800">Umbral parametrizable en <em>Dirección → Tab 5 Configuración</em>.</span>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             @if(auth()->user()->hasEffectivePermission('finanzas.scholarships.manage'))
                 <form wire:submit="applyScholarship" class="cecap-card space-y-4">
@@ -90,7 +111,7 @@
                         <select wire:model="schol_enrollment_id" required class="cecap-input">
                             <option value="">-- Seleccione --</option>
                             @foreach($enrollments as $enr)
-                                <option value="{{ $enr->id }}">{{ $enr->enrollment_code }} — {{ $enr->student?->full_name }}</option>
+                                <option value="{{ $enr->id }}">{{ $enr->enrollment_code }} — {{ $enr->student?->full_name }} ({{ $enr->edition?->course?->name }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -101,16 +122,25 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Tipo *</label>
-                            <select wire:model="schol_type" class="cecap-input">
+                            <select wire:model.live="schol_type" class="cecap-input">
                                 <option value="porcentaje">Porcentaje (0-100%)</option>
                                 <option value="monto_fijo">Monto Fijo (CRC)</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Valor *</label>
-                            <input wire:model="schol_value" type="number" step="0.01" min="0" required class="cecap-input">
+                            <input wire:model.live="schol_value" type="number" step="0.01" min="0" required class="cecap-input">
                         </div>
                     </div>
+                    @if($inputNeedsDirection)
+                        <div class="rounded-lg border {{ $canAuthorizeHighScholarship ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950' }} px-3 py-2 text-xs font-medium">
+                            @if($canAuthorizeHighScholarship)
+                                ✓ Beca ≥ {{ $thresholdLabel }}%: se aplicará inmediatamente con tu autorización de Dirección.
+                            @else
+                                ⚠ Beca ≥ {{ $thresholdLabel }}%: se enviará a <strong>Autorización de Dirección</strong> antes de rebajar el saldo.
+                            @endif
+                        </div>
+                    @endif
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1">Patrocinante</label>
                         <select wire:model="schol_payer_id" class="cecap-input">
@@ -120,27 +150,74 @@
                     </div>
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1">Justificación</label>
-                        <input wire:model="schol_reason" type="text" class="cecap-input">
+                        <input wire:model="schol_reason" type="text" class="cecap-input" placeholder="Ej. Estudio socioeconómico / Oficio IMAS">
                     </div>
-                    <button type="submit" class="cecap-btn-primary w-full">Aplicar Beca</button>
+                    <button type="submit" class="cecap-btn-primary w-full">
+                        {{ ($inputNeedsDirection && ! $canAuthorizeHighScholarship) ? 'Solicitar Autorización de Dirección' : 'Aplicar Beca' }}
+                    </button>
                 </form>
             @endif
             <div class="cecap-card lg:col-span-2 overflow-x-auto">
-                <h2 class="text-base font-bold text-slate-900 mb-3">Becas Activas</h2>
+                <h2 class="text-base font-bold text-slate-900 mb-3">Becas Registradas y Pendientes de Autorización</h2>
                 <table class="w-full text-sm text-left">
                     <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr><th class="py-2 pr-3">Matrícula</th><th class="py-2 pr-3">Alumna</th><th class="py-2 pr-3">Beca</th><th class="py-2">Descuento</th></tr>
+                        <tr><th class="py-2 pr-3">Matrícula</th><th class="py-2 pr-3">Alumna</th><th class="py-2 pr-3">Beca</th><th class="py-2 pr-3">Descuento</th><th class="py-2">Estado / Acciones</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($scholarships as $sc)
-                            <tr>
+                            <tr wire:key="schol-row-{{ $sc->id }}" class="{{ $sc->status === 'pendiente_autorizacion' ? 'bg-amber-50/70' : '' }}">
                                 <td class="py-2.5 pr-3 font-mono text-xs">{{ $sc->enrollment?->enrollment_code }}</td>
-                                <td class="py-2.5 pr-3 font-semibold">{{ $sc->enrollment?->student?->full_name }}</td>
-                                <td class="py-2.5 pr-3">{{ $sc->name }}</td>
-                                <td class="py-2.5 font-bold text-emerald-700">{{ $sc->discount_type === 'porcentaje' ? $sc->discount_value.'%' : '₡'.number_format((float) $sc->discount_value, 2) }}</td>
+                                <td class="py-2.5 pr-3 font-semibold">
+                                    {{ $sc->enrollment?->student?->full_name }}
+                                    <div class="text-[11px] font-normal text-slate-500">{{ $sc->enrollment?->edition?->course?->name }}</div>
+                                </td>
+                                <td class="py-2.5 pr-3">
+                                    <div>{{ $sc->name }}</div>
+                                    @if($sc->payer)
+                                        <div class="text-[11px] text-slate-500">Patrocinante: {{ $sc->payer->full_name }}</div>
+                                    @endif
+                                    @if($sc->requester)
+                                        <div class="text-[11px] text-slate-500">Solicitó: {{ $sc->requester->name }}</div>
+                                    @endif
+                                    @if($sc->approver && $sc->status === 'activa')
+                                        <div class="text-[11px] text-emerald-700">Autorizó: {{ $sc->approver->name }}</div>
+                                    @elseif($sc->status === 'rechazada' && $sc->rejection_reason)
+                                        <div class="text-[11px] text-rose-700">Motivo rechazo: {{ $sc->rejection_reason }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3 font-bold text-emerald-700">{{ $sc->discount_type === 'porcentaje' ? rtrim(rtrim(number_format((float) $sc->discount_value, 2), '0'), '.').'%' : '₡'.number_format((float) $sc->discount_value, 2) }}</td>
+                                <td class="py-2.5">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="cecap-badge {{ $sc->status === 'activa' ? 'bg-emerald-100 text-emerald-900' : ($sc->status === 'pendiente_autorizacion' ? 'bg-amber-200 text-amber-950' : ($sc->status === 'rechazada' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700')) }}">
+                                            {{ $sc->status_label }}
+                                        </span>
+                                        @if($sc->status === 'pendiente_autorizacion' && $canAuthorizeHighScholarship)
+                                            <button type="button" wire:click="startReviewScholarship({{ $sc->id }}, 'approve')" class="cecap-btn-primary !min-h-8 !px-2.5 !py-1 text-xs">Autorizar</button>
+                                            <button type="button" wire:click="startReviewScholarship({{ $sc->id }}, 'reject')" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Rechazar</button>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
+                            @if($reviewingScholarshipId === $sc->id)
+                                <tr wire:key="schol-review-{{ $sc->id }}">
+                                    <td colspan="5" class="py-3 px-1">
+                                        <div class="rounded-2xl border-2 {{ $review_action === 'approve' ? 'border-emerald-500 bg-emerald-50/80' : 'border-rose-400 bg-rose-50/80' }} p-4 space-y-3">
+                                            <h3 class="text-sm font-bold {{ $review_action === 'approve' ? 'text-emerald-950' : 'text-rose-950' }}">
+                                                {{ $review_action === 'approve' ? 'Autorizar Beca por Dirección' : 'Rechazar Solicitud de Beca' }} — {{ $sc->enrollment?->student?->full_name }} ({{ $sc->discount_type === 'porcentaje' ? rtrim(rtrim(number_format((float) $sc->discount_value, 2), '0'), '.').'%' : '₡'.number_format((float) $sc->discount_value, 2) }})
+                                            </h3>
+                                            <div class="flex flex-col sm:flex-row gap-2">
+                                                <input wire:model="review_notes" type="text" class="cecap-input flex-1" placeholder="{{ $review_action === 'approve' ? 'Observación de Dirección (opcional)' : 'Motivo formal del rechazo (obligatorio) *' }}">
+                                                <button type="button" wire:click="submitReviewScholarship" class="cecap-btn-primary text-xs sm:text-sm">
+                                                    {{ $review_action === 'approve' ? 'Confirmar Autorización' : 'Confirmar Rechazo' }}
+                                                </button>
+                                                <button type="button" wire:click="cancelReviewScholarship" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
                         @empty
-                            <tr><td colspan="4" class="py-6 text-center text-slate-500">Sin becas registradas.</td></tr>
+                            <tr><td colspan="5" class="py-6 text-center text-slate-500">Sin becas registradas.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -377,6 +377,17 @@
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Teléfono</label><input wire:model="set_phone" type="text" class="cecap-input"></div>
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Correo Institucional</label><input wire:model="set_email" type="email" class="cecap-input"></div>
                 <div><label class="block text-sm font-semibold text-slate-700 mb-1">Prefijo Recibos</label><input wire:model="set_receipt_prefix" type="text" class="cecap-input"></div>
+                <div class="md:col-span-3 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+                        <div>
+                            <label class="block text-sm font-bold text-amber-950 mb-1">% Mínimo de Beca que Requiere Autorización de Dirección *</label>
+                            <input wire:model="set_scholarship_approval_threshold" type="number" step="0.01" min="1" max="100" required class="cecap-input">
+                        </div>
+                        <p class="md:col-span-2 text-xs text-amber-900">
+                            Toda beca cuyo porcentaje sea <strong>mayor o igual</strong> a este umbral (por defecto <strong>80%</strong>) requerirá autorización de <strong>Dirección</strong> (o Super Administrador) antes de aplicarse a los cargos en Finanzas.
+                        </p>
+                    </div>
+                </div>
             </div>
 
             <div class="space-y-4">

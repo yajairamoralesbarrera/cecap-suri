@@ -5,16 +5,56 @@ namespace App\Services;
 use App\Models\Enrollment;
 use App\Models\FeeCharge;
 use App\Models\FinancialLedgerEntry;
+use App\Models\InstitutionSetting;
 use App\Models\PaymentAllocation;
 use App\Models\PaymentReceipt;
 use App\Models\Scholarship;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FinanceService
 {
+    public function scholarshipApprovalThreshold(): float
+    {
+        return InstitutionSetting::current()->scholarshipApprovalThreshold();
+    }
+
+    public function userCanAuthorizeHighScholarship(?User $user = null): bool
+    {
+        $actor = $user ?? Auth::user();
+
+        return $actor instanceof User && $actor->hasAnyRole(['direccion', 'super_admin']);
+    }
+
+    public function effectiveScholarshipPercent(Enrollment $enrollment, string $discountType, float $discountValue): float
+    {
+        if ($discountType === 'porcentaje') {
+            return round($discountValue, 2);
+        }
+
+        $totalGross = (float) $enrollment->feeCharges()->sum('gross_amount');
+        if ($totalGross <= 0) {
+            $edition = $enrollment->edition;
+            if ($edition) {
+                $totalGross = (float) $edition->enrollment_fee + ((float) $edition->monthly_fee * max(1, (int) $edition->installments_count));
+            }
+        }
+
+        if ($totalGross <= 0) {
+            return 0.0;
+        }
+
+        return round(min(100.0, ($discountValue / $totalGross) * 100), 2);
+    }
+
+    public function requiresDirectionApproval(Enrollment $enrollment, string $discountType, float $discountValue): bool
+    {
+        return $this->effectiveScholarshipPercent($enrollment, $discountType, $discountValue) >= $this->scholarshipApprovalThreshold();
+    }
+
     public function generateFeePlanForEnrollment(Enrollment $enrollment, ?int $payerId = null): array
     {
         $edition = $enrollment->edition()->with('course')->firstOrFail();
@@ -85,11 +125,19 @@ class FinanceService
         return $created;
     }
 
-    public function syncStudentSponsorAndScholarship(Student $student, ?Enrollment $specificEnrollment = null, ?string $reason = null): void
+    /**
+     * @return array{pending_direction_approval: bool, threshold: float}
+     */
+    public function syncStudentSponsorAndScholarship(Student $student, ?Enrollment $specificEnrollment = null, ?string $reason = null): array
     {
         $student->loadMissing('sponsorPayer');
         $payerId = $student->sponsor_payer_id;
         $percent = round((float) ($student->scholarship_percent ?? 0), 2);
+        $threshold = $this->scholarshipApprovalThreshold();
+        $needsDirectionApproval = $percent >= $threshold;
+        $canAuthorize = $this->userCanAuthorizeHighScholarship();
+        $pendingApprovalTriggered = false;
+
         $sponsorLabel = $student->sponsorPayer?->full_name;
         $scholName = $sponsorLabel ? 'Beca Admisiones — '.$sponsorLabel : 'Beca Admisiones';
 
@@ -113,7 +161,42 @@ class FinanceService
                 ->where('name', 'LIKE', 'Beca Admisiones%')
                 ->first();
 
+            $existingPendingAdmSchol = $enr->scholarships()
+                ->where('status', 'pendiente_autorizacion')
+                ->where('name', 'LIKE', 'Beca Admisiones%')
+                ->first();
+
             if ($percent > 0) {
+                if ($needsDirectionApproval && ! $canAuthorize) {
+                    $pendingApprovalTriggered = true;
+                    $userId = Auth::id() ?? 1;
+                    if ($existingPendingAdmSchol) {
+                        $existingPendingAdmSchol->update([
+                            'name' => $scholName,
+                            'payer_id' => $payerId,
+                            'discount_value' => $percent,
+                            'reason' => $reason ?: ($student->scholarship_notes ?: $existingPendingAdmSchol->reason),
+                            'requested_by' => $userId,
+                            'requested_at' => now(),
+                        ]);
+                    } else {
+                        $this->applyScholarship(
+                            enrollment: $enr,
+                            name: $scholName,
+                            discountType: 'porcentaje',
+                            discountValue: $percent,
+                            payerId: $payerId,
+                            reason: $reason ?: ($student->scholarship_notes ?: 'Solicitada desde Admisiones')
+                        );
+                    }
+                    continue;
+                }
+
+                // Si había una pendiente y ahora Dirección/SuperAdmin guarda o el % bajó del umbral, cerrarla
+                if ($existingPendingAdmSchol) {
+                    $existingPendingAdmSchol->update(['status' => 'inactiva']);
+                }
+
                 if (! $existingAdmSchol) {
                     $this->applyScholarship(
                         enrollment: $enr,
@@ -129,6 +212,8 @@ class FinanceService
                         'payer_id' => $payerId,
                         'discount_value' => $percent,
                         'reason' => $reason ?: ($student->scholarship_notes ?: $existingAdmSchol->reason),
+                        'approved_by' => Auth::id() ?? $existingAdmSchol->approved_by,
+                        'approved_at' => now(),
                     ]);
 
                     // Recalcular limpiamente desde monto bruto (nunca altera gross_amount ni duplica descuento)
@@ -148,27 +233,38 @@ class FinanceService
                         ]);
                     }
                 }
-            } elseif ($existingAdmSchol) {
-                $existingAdmSchol->update(['status' => 'inactiva']);
-                foreach ($enr->feeCharges()->whereIn('status', ['pendiente', 'parcial', 'exonerado'])->get() as $charge) {
-                    $gross = (float) $charge->gross_amount;
-                    $newStatus = $gross <= (float) $charge->paid_amount
-                        ? 'pagado'
-                        : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
+            } else {
+                if ($existingPendingAdmSchol) {
+                    $existingPendingAdmSchol->update(['status' => 'inactiva']);
+                }
+                if ($existingAdmSchol) {
+                    $existingAdmSchol->update(['status' => 'inactiva']);
+                    foreach ($enr->feeCharges()->whereIn('status', ['pendiente', 'parcial', 'exonerado'])->get() as $charge) {
+                        $gross = (float) $charge->gross_amount;
+                        $newStatus = $gross <= (float) $charge->paid_amount
+                            ? 'pagado'
+                            : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
 
-                    $charge->update([
-                        'scholarship_discount' => 0,
-                        'net_amount' => $gross,
-                        'payer_id' => $payerId,
-                        'status' => $newStatus,
-                    ]);
+                        $charge->update([
+                            'scholarship_discount' => 0,
+                            'net_amount' => $gross,
+                            'payer_id' => $payerId,
+                            'status' => $newStatus,
+                        ]);
+                    }
                 }
             }
         }
+
+        return [
+            'pending_direction_approval' => $pendingApprovalTriggered || ($percent > 0 && $needsDirectionApproval && ! $canAuthorize),
+            'threshold' => $threshold,
+        ];
     }
 
     /**
      * Apply scholarship (0-100% or fixed amount) WITHOUT altering gross_amount.
+     * Scholarships >= institution threshold require Direction / Super Admin authorization.
      */
     public function applyScholarship(
         Enrollment $enrollment,
@@ -176,7 +272,8 @@ class FinanceService
         string $discountType,
         float $discountValue,
         ?int $payerId = null,
-        ?string $reason = null
+        ?string $reason = null,
+        ?User $actor = null
     ): Scholarship {
         if ($discountType === 'porcentaje' && ($discountValue < 0 || $discountValue > 100)) {
             throw ValidationException::withMessages(['discount_value' => 'El porcentaje de beca debe estar entre 0% y 100%.']);
@@ -185,8 +282,46 @@ class FinanceService
             throw ValidationException::withMessages(['discount_value' => 'El monto de beca no puede ser negativo.']);
         }
 
-        return DB::transaction(function () use ($enrollment, $name, $discountType, $discountValue, $payerId, $reason): Scholarship {
-            $userId = Auth::id() ?? 1;
+        $effectiveActor = $actor ?? Auth::user();
+        $requiresDirection = $this->requiresDirectionApproval($enrollment, $discountType, $discountValue);
+        $canAuthorize = $this->userCanAuthorizeHighScholarship($effectiveActor);
+        $threshold = $this->scholarshipApprovalThreshold();
+
+        return DB::transaction(function () use ($enrollment, $name, $discountType, $discountValue, $payerId, $reason, $effectiveActor, $requiresDirection, $canAuthorize, $threshold): Scholarship {
+            $userId = $effectiveActor?->id ?? Auth::id() ?? 1;
+
+            if ($requiresDirection && ! $canAuthorize) {
+                $scholarship = Scholarship::create([
+                    'enrollment_id' => $enrollment->id,
+                    'payer_id' => $payerId,
+                    'name' => $name,
+                    'discount_type' => $discountType,
+                    'discount_value' => $discountValue,
+                    'reason' => $reason,
+                    'status' => 'pendiente_autorizacion',
+                    'requested_by' => $userId,
+                    'requested_at' => now(),
+                    'approved_by' => null,
+                    'approved_at' => null,
+                ]);
+
+                AuditService::log(
+                    event: 'finance.scholarship_pending_direction_approval',
+                    module: 'finanzas',
+                    auditable: $scholarship,
+                    newValues: [
+                        'name' => $name,
+                        'discount_type' => $discountType,
+                        'discount_value' => $discountValue,
+                        'threshold_percent' => $threshold,
+                        'status' => 'pendiente_autorizacion',
+                    ],
+                    reason: $reason ?: sprintf('Requiere autorización de Dirección (umbral ≥ %s%%)', $threshold)
+                );
+
+                return $scholarship;
+            }
+
             $scholarship = Scholarship::create([
                 'enrollment_id' => $enrollment->id,
                 'payer_id' => $payerId,
@@ -195,54 +330,184 @@ class FinanceService
                 'discount_value' => $discountValue,
                 'reason' => $reason,
                 'status' => 'activa',
+                'requested_by' => $userId,
+                'requested_at' => now(),
                 'approved_by' => $userId,
                 'approved_at' => now(),
             ]);
 
-            $charges = $enrollment->feeCharges()->whereIn('status', ['pendiente', 'parcial'])->get();
-            $remainingFixed = $discountType === 'monto_fijo' ? $discountValue : 0.0;
-
-            foreach ($charges as $charge) {
-                $gross = (float) $charge->gross_amount;
-                if ($discountType === 'porcentaje') {
-                    $discount = round($gross * ($discountValue / 100), 2);
-                } else {
-                    $availableForDiscount = max(0.0, $gross - (float) $charge->scholarship_discount);
-                    $discount = round(min($availableForDiscount, $remainingFixed), 2);
-                    $remainingFixed = round(max(0.0, $remainingFixed - $discount), 2);
-                }
-
-                if ($discount <= 0) {
-                    continue;
-                }
-
-                $newTotalDiscount = round(min($gross, (float) $charge->scholarship_discount + $discount), 2);
-                $newNet = round(max(0.0, $gross - $newTotalDiscount), 2);
-                $newStatus = $newNet <= (float) $charge->paid_amount
-                    ? ($newNet == 0.0 ? 'exonerado' : 'pagado')
-                    : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
-
-                // gross_amount is NEVER modified!
-                $charge->update([
-                    'scholarship_discount' => $newTotalDiscount,
-                    'net_amount' => $newNet,
-                    'payer_id' => $payerId ?? $charge->payer_id,
-                    'status' => $newStatus,
-                ]);
-
-                $this->recordLedger('beca', -$discount, 'Beca aplicada: '.$name, $enrollment->student_id, $enrollment->id, $charge->id, null, $userId);
-            }
+            $this->applyScholarshipDiscountToCharges($enrollment, $scholarship, $userId);
 
             AuditService::log(
                 event: 'finance.scholarship_applied',
                 module: 'finanzas',
                 auditable: $scholarship,
-                newValues: ['name' => $name, 'discount_type' => $discountType, 'discount_value' => $discountValue],
+                newValues: [
+                    'name' => $name,
+                    'discount_type' => $discountType,
+                    'discount_value' => $discountValue,
+                    'authorized_by_direction' => $requiresDirection,
+                ],
                 reason: $reason
             );
 
             return $scholarship;
         });
+    }
+
+    public function approvePendingScholarship(Scholarship $scholarship, User $actor, ?string $notes = null): Scholarship
+    {
+        $threshold = $this->scholarshipApprovalThreshold();
+        if (! $this->userCanAuthorizeHighScholarship($actor)) {
+            throw ValidationException::withMessages([
+                'scholarship' => sprintf('Solo Dirección o Super Administrador puede autorizar becas mayores o iguales al %s%%.', rtrim(rtrim(number_format($threshold, 2), '0'), '.')),
+            ]);
+        }
+
+        if ($scholarship->status !== 'pendiente_autorizacion') {
+            throw ValidationException::withMessages([
+                'scholarship' => 'Esta beca no se encuentra pendiente de autorización.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($scholarship, $actor, $notes): Scholarship {
+            $enrollment = $scholarship->enrollment()->with('student')->firstOrFail();
+
+            // Si es una Beca Admisiones y ya había otra Beca Admisiones activa, reemplazarla limpiamente sin duplicar descuento
+            $recalculateFromGross = false;
+            if (str_starts_with((string) $scholarship->name, 'Beca Admisiones')) {
+                $existingActiveAdm = $enrollment->scholarships()
+                    ->where('status', 'activa')
+                    ->where('name', 'LIKE', 'Beca Admisiones%')
+                    ->where('id', '!=', $scholarship->id)
+                    ->get();
+                if ($existingActiveAdm->isNotEmpty()) {
+                    $existingActiveAdm->each->update(['status' => 'inactiva']);
+                    $recalculateFromGross = true;
+                }
+            }
+
+            $finalReason = trim(collect([$scholarship->reason, $notes ? 'Autorización Dirección: '.trim($notes) : null])->filter()->implode(' | '));
+
+            $scholarship->update([
+                'status' => 'activa',
+                'approved_by' => $actor->id,
+                'approved_at' => now(),
+                'reason' => $finalReason !== '' ? $finalReason : $scholarship->reason,
+            ]);
+
+            $this->applyScholarshipDiscountToCharges($enrollment, $scholarship, $actor->id, $recalculateFromGross);
+
+            // Sincronizar en el expediente de la alumna si es beca porcentual
+            if ($enrollment->student && $scholarship->discount_type === 'porcentaje') {
+                $enrollment->student->update([
+                    'scholarship_percent' => (float) $scholarship->discount_value,
+                    'sponsor_payer_id' => $scholarship->payer_id ?? $enrollment->student->sponsor_payer_id,
+                    'updated_by' => $actor->id,
+                ]);
+            }
+
+            AuditService::log(
+                event: 'finance.scholarship_approved_by_direction',
+                module: 'finanzas',
+                auditable: $scholarship,
+                oldValues: ['status' => 'pendiente_autorizacion'],
+                newValues: ['status' => 'activa', 'approved_by' => $actor->id, 'discount_value' => $scholarship->discount_value],
+                reason: $notes ?: 'Autorizada por Dirección'
+            );
+
+            return $scholarship->fresh(['enrollment.student', 'payer', 'requester', 'approver']);
+        });
+    }
+
+    public function rejectPendingScholarship(Scholarship $scholarship, User $actor, string $reason): Scholarship
+    {
+        if (! $this->userCanAuthorizeHighScholarship($actor)) {
+            throw ValidationException::withMessages([
+                'scholarship' => 'Solo Dirección o Super Administrador puede rechazar solicitudes de beca de alto porcentaje.',
+            ]);
+        }
+
+        if ($scholarship->status !== 'pendiente_autorizacion') {
+            throw ValidationException::withMessages([
+                'scholarship' => 'Esta beca no se encuentra pendiente de autorización.',
+            ]);
+        }
+
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages([
+                'scholarship_reject_reason' => 'Debe indicar el motivo del rechazo para auditoría.',
+            ]);
+        }
+
+        $scholarship->update([
+            'status' => 'rechazada',
+            'rejection_reason' => trim($reason),
+            'approved_by' => $actor->id,
+            'approved_at' => now(),
+        ]);
+
+        AuditService::log(
+            event: 'finance.scholarship_rejected_by_direction',
+            module: 'finanzas',
+            auditable: $scholarship,
+            oldValues: ['status' => 'pendiente_autorizacion'],
+            newValues: ['status' => 'rechazada', 'rejection_reason' => trim($reason)],
+            reason: trim($reason)
+        );
+
+        return $scholarship->fresh();
+    }
+
+    protected function applyScholarshipDiscountToCharges(
+        Enrollment $enrollment,
+        Scholarship $scholarship,
+        int $userId,
+        bool $recalculateFromGross = false
+    ): void {
+        $discountType = (string) $scholarship->discount_type;
+        $discountValue = (float) $scholarship->discount_value;
+        $payerId = $scholarship->payer_id;
+        $name = (string) $scholarship->name;
+
+        $statuses = $recalculateFromGross ? ['pendiente', 'parcial', 'exonerado'] : ['pendiente', 'parcial'];
+        $charges = $enrollment->feeCharges()->whereIn('status', $statuses)->get();
+        $remainingFixed = $discountType === 'monto_fijo' ? $discountValue : 0.0;
+
+        foreach ($charges as $charge) {
+            $gross = (float) $charge->gross_amount;
+            $baseExistingDiscount = $recalculateFromGross ? 0.0 : (float) $charge->scholarship_discount;
+
+            if ($discountType === 'porcentaje') {
+                $discount = round($gross * ($discountValue / 100), 2);
+            } else {
+                $availableForDiscount = max(0.0, $gross - $baseExistingDiscount);
+                $discount = round(min($availableForDiscount, $remainingFixed), 2);
+                $remainingFixed = round(max(0.0, $remainingFixed - $discount), 2);
+            }
+
+            if ($discount <= 0 && ! $recalculateFromGross) {
+                continue;
+            }
+
+            $newTotalDiscount = round(min($gross, $baseExistingDiscount + $discount), 2);
+            $newNet = round(max(0.0, $gross - $newTotalDiscount), 2);
+            $newStatus = $newNet <= (float) $charge->paid_amount
+                ? ($newNet == 0.0 ? 'exonerado' : 'pagado')
+                : ((float) $charge->paid_amount > 0 ? 'parcial' : 'pendiente');
+
+            // gross_amount is NEVER modified!
+            $charge->update([
+                'scholarship_discount' => $newTotalDiscount,
+                'net_amount' => $newNet,
+                'payer_id' => $payerId ?? $charge->payer_id,
+                'status' => $newStatus,
+            ]);
+
+            if ($discount > 0) {
+                $this->recordLedger('beca', -$discount, 'Beca aplicada: '.$name, $enrollment->student_id, $enrollment->id, $charge->id, null, $userId);
+            }
+        }
     }
 
     /**
@@ -278,7 +543,7 @@ class FinanceService
 
             foreach ($cleanAllocations as $chargeId => $amount) {
                 $charge = $charges->get($chargeId);
-                if (! $charge || $charge->student_id !== $student->id) {
+                if (! $charge || (int) $charge->student_id !== (int) $student->id) {
                     throw ValidationException::withMessages(['allocations' => 'Cargo inválido para la alumna seleccionada.']);
                 }
                 if ($amount > $charge->balance + 0.01) {

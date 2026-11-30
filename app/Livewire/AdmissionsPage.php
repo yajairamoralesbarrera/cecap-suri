@@ -560,7 +560,7 @@ class AdmissionsPage extends Component
                 'updated_by' => Auth::id(),
             ]);
 
-            $financeService->syncStudentSponsorAndScholarship($student->fresh(), null, $this->edit_reason);
+            $syncResult = $financeService->syncStudentSponsorAndScholarship($student->fresh(), null, $this->edit_reason);
 
             AuditService::log(
                 event: 'student.updated_controlled',
@@ -575,7 +575,10 @@ class AdmissionsPage extends Component
                 reason: $this->edit_reason
             );
             $this->cancelEditStudent();
-            $this->feedback = 'Expediente actualizado bajo edición controlada y auditada (pagador/beca sincronizados con Finanzas).';
+            $thresholdLabel = rtrim(rtrim(number_format($syncResult['threshold'], 2), '0'), '.');
+            $this->feedback = $syncResult['pending_direction_approval']
+                ? sprintf('Expediente actualizado. La beca iguala o supera el %s%% y quedó PENDIENTE DE AUTORIZACIÓN DE DIRECCIÓN en Finanzas → Becas.', $thresholdLabel)
+                : 'Expediente actualizado bajo edición controlada y auditada (pagador/beca sincronizados con Finanzas).';
         }
     }
 
@@ -1280,11 +1283,14 @@ class AdmissionsPage extends Component
             );
         });
 
-        $financeService->syncStudentSponsorAndScholarship($student->fresh(), null, $cleanReason);
+        $syncResult = $financeService->syncStudentSponsorAndScholarship($student->fresh(), null, $cleanReason);
 
         $code = $enrollment->enrollment_code;
         $this->cancelEditEnrollment();
-        $this->feedback = sprintf('Solicitud %s actualizada correctamente (cambio auditado y pagador/beca sincronizados con Finanzas).', $code);
+        $thresholdLabel = rtrim(rtrim(number_format($syncResult['threshold'], 2), '0'), '.');
+        $this->feedback = $syncResult['pending_direction_approval']
+            ? sprintf('Solicitud %s actualizada. La beca iguala o supera el %s%% y quedó PENDIENTE DE AUTORIZACIÓN DE DIRECCIÓN en Finanzas → Becas.', $code, $thresholdLabel)
+            : sprintf('Solicitud %s actualizada correctamente (cambio auditado y pagador/beca sincronizados con Finanzas).', $code);
     }
 
     public function startReopenEnrollment(int $enrollmentId): void

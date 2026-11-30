@@ -26,9 +26,9 @@ class FinancePage extends Component
     public ?string $feedback = null;
 
     // Caja (abonos parciales y múltiples)
-    public ?int $pay_student_id = null;
+    public int|string|null $pay_student_id = null;
 
-    public ?int $pay_payer_id = null;
+    public int|string|null $pay_payer_id = null;
 
     public string $pay_method = 'sinpe_movil';
 
@@ -39,17 +39,24 @@ class FinancePage extends Component
     public array $charge_allocations = [];
 
     // Becas (0-100% o monto fijo sin alterar monto bruto)
-    public ?int $schol_enrollment_id = null;
+    public int|string|null $schol_enrollment_id = null;
 
     public string $schol_name = 'Beca Socioeconómica CeCap';
 
     public string $schol_type = 'porcentaje';
 
-    public float $schol_value = 50;
+    public float|string $schol_value = 50;
 
-    public ?int $schol_payer_id = null;
+    public int|string|null $schol_payer_id = null;
 
     public string $schol_reason = '';
+
+    // Autorización / Rechazo inline de becas >= umbral por Dirección
+    public ?int $reviewingScholarshipId = null;
+
+    public string $review_action = 'approve'; // approve | reject
+
+    public string $review_notes = '';
 
     // Pagadores / Patrocinantes
     public string $payer_type = 'empresa';
@@ -77,10 +84,24 @@ class FinancePage extends Component
     public function updatedPayStudentId(): void
     {
         $this->charge_allocations = [];
-        if (! $this->pay_student_id) {
+        $this->resetValidation();
+
+        $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
+        if (! $studentId) {
+            $this->pay_payer_id = null;
+
             return;
         }
-        $charges = FeeCharge::where('student_id', $this->pay_student_id)
+
+        $student = Student::with('sponsorPayer')->find($studentId);
+        if ($student) {
+            $this->pay_payer_id = $student->sponsor_payer_id;
+            if ($student->hasImasSponsor()) {
+                $this->pay_method = 'imas';
+            }
+        }
+
+        $charges = FeeCharge::where('student_id', $studentId)
             ->whereIn('status', ['pendiente', 'parcial'])
             ->orderBy('due_date')
             ->get();
@@ -99,14 +120,31 @@ class FinancePage extends Component
             'pay_method' => ['required', 'string', 'max:40'],
         ]);
 
-        $student = Student::findOrFail($this->pay_student_id);
+        $studentId = (int) $this->pay_student_id;
+        $student = Student::findOrFail($studentId);
+
+        // Filtrar estrictamente a los cargos abiertos de la alumna actualmente seleccionada
+        // para evitar que queden IDs rezagados al cambiar de alumna en Caja.
+        $validChargeIds = FeeCharge::where('student_id', $studentId)
+            ->whereIn('status', ['pendiente', 'parcial'])
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $filteredAllocations = [];
+        foreach ($this->charge_allocations as $chargeId => $amount) {
+            if (in_array((int) $chargeId, $validChargeIds, true)) {
+                $filteredAllocations[(int) $chargeId] = $amount;
+            }
+        }
+        $this->charge_allocations = $filteredAllocations;
 
         try {
             $receipt = $financeService->recordPayment(
                 student: $student,
-                allocationsByChargeId: $this->charge_allocations,
+                allocationsByChargeId: $filteredAllocations,
                 paymentMethod: $this->pay_method,
-                payerId: $this->pay_payer_id ?: null,
+                payerId: filled($this->pay_payer_id) ? (int) $this->pay_payer_id : null,
                 referenceNumber: $this->pay_reference ?: null,
                 notes: $this->pay_notes ?: null
             );
@@ -134,15 +172,15 @@ class FinancePage extends Component
             'schol_value' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $enrollment = Enrollment::findOrFail($this->schol_enrollment_id);
+        $enrollment = Enrollment::findOrFail((int) $this->schol_enrollment_id);
 
         try {
-            $financeService->applyScholarship(
+            $scholarship = $financeService->applyScholarship(
                 enrollment: $enrollment,
                 name: trim($this->schol_name),
                 discountType: $this->schol_type,
                 discountValue: (float) $this->schol_value,
-                payerId: $this->schol_payer_id ?: null,
+                payerId: filled($this->schol_payer_id) ? (int) $this->schol_payer_id : null,
                 reason: $this->schol_reason ?: null
             );
         } catch (ValidationException $e) {
@@ -154,7 +192,58 @@ class FinancePage extends Component
         }
 
         $this->schol_reason = '';
-        $this->feedback = 'Beca aplicada correctamente sin alterar los montos brutos de los cargos.';
+        $threshold = rtrim(rtrim(number_format($financeService->scholarshipApprovalThreshold(), 2), '0'), '.');
+
+        if ($scholarship->status === 'pendiente_autorizacion') {
+            $this->feedback = sprintf(
+                'La beca iguala o supera el umbral institucional del %s%% y quedó PENDIENTE DE AUTORIZACIÓN DE DIRECCIÓN. Los cargos se descontarán cuando Dirección la apruebe.',
+                $threshold
+            );
+        } else {
+            $this->feedback = 'Beca aplicada correctamente sin alterar los montos brutos de los cargos.';
+        }
+    }
+
+    public function startReviewScholarship(int $scholarshipId, string $action = 'approve'): void
+    {
+        $this->reviewingScholarshipId = $scholarshipId;
+        $this->review_action = $action === 'reject' ? 'reject' : 'approve';
+        $this->review_notes = '';
+        $this->resetValidation();
+    }
+
+    public function cancelReviewScholarship(): void
+    {
+        $this->reviewingScholarshipId = null;
+        $this->review_notes = '';
+        $this->resetValidation();
+    }
+
+    public function submitReviewScholarship(FinanceService $financeService): void
+    {
+        if (! $this->reviewingScholarshipId) {
+            return;
+        }
+
+        $scholarship = Scholarship::findOrFail($this->reviewingScholarshipId);
+
+        try {
+            if ($this->review_action === 'approve') {
+                $financeService->approvePendingScholarship($scholarship, Auth::user(), $this->review_notes ?: null);
+                $this->feedback = 'Beca autorizada por Dirección y aplicada a los cargos sin alterar los montos brutos.';
+            } else {
+                $financeService->rejectPendingScholarship($scholarship, Auth::user(), $this->review_notes);
+                $this->feedback = 'Solicitud de beca rechazada por Dirección y registrada en bitácora.';
+            }
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->cancelReviewScholarship();
     }
 
     public function createPayer(): void
@@ -214,10 +303,11 @@ class FinancePage extends Component
         $this->feedback = sprintf('Reverso %s aplicado correctamente. El recibo original permanece en historial inmutable.', $reversal->receipt_number);
     }
 
-    public function render()
+    public function render(FinanceService $financeService)
     {
-        $studentCharges = $this->pay_student_id
-            ? FeeCharge::where('student_id', $this->pay_student_id)
+        $studentId = filled($this->pay_student_id) ? (int) $this->pay_student_id : null;
+        $studentCharges = $studentId
+            ? FeeCharge::where('student_id', $studentId)
                 ->whereIn('status', ['pendiente', 'parcial'])
                 ->orderBy('due_date')
                 ->get()
@@ -229,12 +319,21 @@ class FinancePage extends Component
             ->orderBy('due_date')
             ->get();
 
+        $scholarships = Scholarship::with(['enrollment.student', 'enrollment.edition.course', 'payer', 'requester', 'approver'])
+            ->orderByRaw("CASE WHEN status = 'pendiente_autorizacion' THEN 0 ELSE 1 END")
+            ->latest()
+            ->limit(60)
+            ->get();
+
         return view('livewire.finance-page', [
             'students' => Student::orderBy('first_name')->limit(100)->get(),
             'studentCharges' => $studentCharges,
             'enrollments' => Enrollment::with(['student', 'edition.course'])->whereIn('status', ['confirmada', 'en_curso'])->latest()->limit(80)->get(),
             'payers' => Payer::where('is_active', true)->orderBy('full_name')->get(),
-            'scholarships' => Scholarship::with(['enrollment.student', 'enrollment.edition.course', 'payer'])->latest()->limit(50)->get(),
+            'scholarships' => $scholarships,
+            'pendingScholarshipsCount' => $scholarships->where('status', 'pendiente_autorizacion')->count(),
+            'scholarshipThreshold' => $financeService->scholarshipApprovalThreshold(),
+            'canAuthorizeHighScholarship' => $financeService->userCanAuthorizeHighScholarship(Auth::user()),
             'receipts' => PaymentReceipt::with(['student', 'payer', 'cashier'])->latest('paid_at')->limit(60)->get(),
             'overdueCharges' => $overdueCharges,
             'paymentMethods' => Picklist::optionsFor('payment_method'),

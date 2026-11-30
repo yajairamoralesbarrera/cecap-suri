@@ -27,6 +27,7 @@ class InstitutionSetting extends Model
         'attention_hours',
         'gender_policy_message',
         'require_financial_solvency_for_graduation',
+        'scholarship_direction_approval_threshold',
         'enabled_modules',
         'receipt_prefix',
         'diploma_footer_text',
@@ -40,6 +41,7 @@ class InstitutionSetting extends Model
         return [
             'online_enrollment_provisional_days' => 'integer',
             'require_financial_solvency_for_graduation' => 'boolean',
+            'scholarship_direction_approval_threshold' => 'decimal:2',
             'enabled_modules' => 'array',
         ];
     }
@@ -68,6 +70,7 @@ class InstitutionSetting extends Model
                 'attention_hours' => 'Lunes a Viernes de 8:00 a.m. a 4:30 p.m. · Sábados de 8:00 a.m. a 12:00 m.d.',
                 'gender_policy_message' => 'Actualmente nuestros programas de formación técnica y capacitación están dirigidos exclusivamente a mujeres, por lo que esta solicitud no cumple con los parámetros de ingreso de la institución.',
                 'require_financial_solvency_for_graduation' => true,
+                'scholarship_direction_approval_threshold' => 80.00,
                 'enabled_modules' => json_encode(array_fill_keys(array_keys(config('cecap.modules', [])), true)),
                 'receipt_prefix' => 'REC',
             ];
@@ -78,6 +81,13 @@ class InstitutionSetting extends Model
         $instance->exists = isset($attributes['id']);
 
         return $instance;
+    }
+
+    public function scholarshipApprovalThreshold(): float
+    {
+        $value = $this->scholarship_direction_approval_threshold;
+
+        return is_numeric($value) ? round((float) $value, 2) : 80.00;
     }
 
     public static function clearCache(): void

@@ -129,6 +129,8 @@ class DirectionPage extends Component
 
     public bool $set_require_solvency = true;
 
+    public float|string $set_scholarship_approval_threshold = 80;
+
     public array $set_enabled_modules = [];
 
     public string $set_director_name = '';
@@ -155,6 +157,7 @@ class DirectionPage extends Component
         $this->set_attention_hours = (string) $s->attention_hours;
         $this->set_gender_policy_message = (string) $s->gender_policy_message;
         $this->set_require_solvency = (bool) $s->require_financial_solvency_for_graduation;
+        $this->set_scholarship_approval_threshold = (float) $s->scholarshipApprovalThreshold();
         $this->set_enabled_modules = $s->enabled_modules ?? array_fill_keys(array_keys(config('cecap.modules')), true);
         $this->set_director_name = (string) $s->director_name;
         $this->set_director_title = (string) $s->director_title;
@@ -583,16 +586,26 @@ class DirectionPage extends Component
             'set_attention_hours' => ['required', 'string', 'min:5'],
             'set_gender_policy_message' => ['required', 'string', 'min:10'],
             'set_receipt_prefix' => ['required', 'string', 'max:15'],
+            'set_scholarship_approval_threshold' => ['required', 'numeric', 'min:1', 'max:100'],
         ]);
 
         $setting = InstitutionSetting::query()->firstOrFail();
-        $old = $setting->only(['online_enrollment_provisional_days', 'online_enrollment_notice', 'attention_hours', 'gender_policy_message', 'enabled_modules']);
+        $old = $setting->only([
+            'online_enrollment_provisional_days',
+            'online_enrollment_notice',
+            'attention_hours',
+            'gender_policy_message',
+            'scholarship_direction_approval_threshold',
+            'enabled_modules',
+        ]);
 
         $modulesMap = [];
         foreach (array_keys(config('cecap.modules')) as $modKey) {
             $modulesMap[$modKey] = (bool) ($this->set_enabled_modules[$modKey] ?? false);
         }
         $modulesMap['direccion'] = true; // Nunca bloquear el panel de dirección
+
+        $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
 
         $setting->update([
             'institution_name' => trim($this->set_institution_name),
@@ -605,6 +618,7 @@ class DirectionPage extends Component
             'attention_hours' => trim($this->set_attention_hours),
             'gender_policy_message' => trim($this->set_gender_policy_message),
             'require_financial_solvency_for_graduation' => $this->set_require_solvency,
+            'scholarship_direction_approval_threshold' => $cleanThreshold,
             'enabled_modules' => $modulesMap,
             'director_name' => trim($this->set_director_name),
             'director_title' => trim($this->set_director_title),
@@ -616,6 +630,7 @@ class DirectionPage extends Component
 
         AuditService::log('settings.updated', 'direccion', $setting, $old, [
             'online_enrollment_provisional_days' => $this->set_provisional_days,
+            'scholarship_direction_approval_threshold' => $cleanThreshold,
             'enabled_modules' => $modulesMap,
         ]);
 
