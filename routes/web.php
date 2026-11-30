@@ -89,6 +89,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pdf/planilla/{enrollment}', [DocumentPdfController::class, 'enrollmentForm'])->name('pdf.planilla');
         Route::get('/pdf/recibo/{receipt}', [DocumentPdfController::class, 'paymentReceipt'])->name('pdf.recibo');
         Route::get('/pdf/habilidades-blandas/{student}', [DocumentPdfController::class, 'softSkillsCertificate'])->name('pdf.habilidades');
+        Route::get('/pdf/habilidades-blandas-curso/{edition}', [DocumentPdfController::class, 'courseSoftSkillsLetters'])->name('pdf.habilidades-curso');
         Route::get('/pdf/acta-grado/{graduation}', [DocumentPdfController::class, 'graduationAct'])->name('pdf.acta');
         Route::get('/pdf/diploma/{graduation}', [DocumentPdfController::class, 'diploma'])->name('pdf.diploma');
         Route::get('/pdf/diploma-excelencia/{graduation}', [DocumentPdfController::class, 'excellenceDiploma'])->name('pdf.diploma-excelencia');

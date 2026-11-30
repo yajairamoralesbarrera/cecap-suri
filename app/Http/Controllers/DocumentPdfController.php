@@ -115,6 +115,62 @@ class DocumentPdfController extends Controller
         ], 'Carta-Habilidades-Blandas-'.$student->student_code.'.pdf');
     }
 
+    public function courseSoftSkillsLetters(Request $request, \App\Models\CourseEdition $edition, GraduationService $service): Response|View
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->hasEffectivePermission('graduacion.view')
+            || $user->hasEffectivePermission('seguimiento.view')
+            || $user->hasEffectivePermission('consultas.view'),
+            403
+        );
+
+        $edition->loadMissing('course');
+        $enrollments = Enrollment::with(['student.softSkills.evaluator', 'student.softSkills.enrollment.edition.course'])
+            ->where('course_edition_id', $edition->id)
+            ->whereIn('status', ['confirmada', 'en_curso', 'finalizada', 'graduada'])
+            ->get()
+            ->unique('student_id')
+            ->sortBy(fn (Enrollment $e) => mb_strtolower((string) $e->student?->full_name))
+            ->values();
+
+        $settings = InstitutionSetting::current();
+        $letters = [];
+
+        foreach ($enrollments as $enr) {
+            if (! $enr->student) {
+                continue;
+            }
+            $eval = $service->evaluateSoftSkillsLetterEligibility($enr->student);
+            if (! $eval['eligible']) {
+                continue;
+            }
+            $letters[] = [
+                'student' => $enr->student,
+                'softSkillsEval' => $eval,
+            ];
+        }
+
+        abort_unless(
+            ! empty($letters),
+            422,
+            sprintf(
+                'Ninguna alumna de %s cumple aún el mínimo de asistencia (%.0f%%) para emitir la Carta de Habilidades Blandas.',
+                $edition->course?->name ?? $edition->name,
+                $settings->softSkillsMinAttendancePercent()
+            )
+        );
+
+        return $this->outputDocument($request, 'pdf.soft-skills-batch', [
+            'edition' => $edition,
+            'course' => $edition->course,
+            'letters' => $letters,
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'academicCoordinatorSignatory' => $settings->resolveAcademicCoordinatorSignatory(),
+            'settings' => $settings,
+        ], 'Cartas-Habilidades-Blandas-'.$edition->code.'.pdf');
+    }
+
     public function graduationAct(Request $request, GraduationRecord $graduation): Response|View
     {
         abort_unless($request->user()->hasEffectivePermission('graduacion.view'), 403);

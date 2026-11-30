@@ -468,6 +468,10 @@
                     $actDate = $actFirst?->graduation_date?->format('d/m/Y');
                 @endphp
                 <div wire:key="grad-act-group-{{ md5($actNumber) }}" class="rounded-xl border border-slate-200 overflow-hidden">
+                    @php
+                        $actEditionModel = $actFirst?->enrollment?->edition;
+                        $eligibleSoftSkillsCountInAct = $orderedActItems->filter(fn ($g) => (bool) ($softSkillsEligibilityByStudentId[$g->student_id]['eligible'] ?? false))->count();
+                    @endphp
                     <div class="bg-brand-50/80 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
@@ -485,6 +489,11 @@
                             <button type="button" data-pdf-modal-url="{{ route('pdf.diplomas-curso', $actFirst) }}" data-pdf-modal-title="Diplomas del Curso {{ $actNumber }}" class="cecap-btn-accent !min-h-9 !px-3.5 text-xs">
                                 Diplomas del Curso PDF ({{ $orderedActItems->count() }})
                             </button>
+                            @if($actEditionModel && $eligibleSoftSkillsCountInAct > 0)
+                                <button type="button" data-pdf-modal-url="{{ route('pdf.habilidades-curso', $actEditionModel) }}" data-pdf-modal-title="Cartas Habilidades Blandas — {{ $actCourse }}" class="inline-flex min-h-9 items-center justify-center rounded-xl border border-emerald-500 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-100 cursor-pointer">
+                                    Cartas Hab. Blandas PDF ({{ $eligibleSoftSkillsCountInAct }})
+                                </button>
+                            @endif
                             <button type="button" data-pdf-modal-url="{{ route('pdf.acta', $actFirst) }}" data-pdf-modal-title="Acta del Curso {{ $actNumber }}" class="cecap-btn-primary !min-h-9 !px-3.5 text-xs">
                                 Acta PDF del Curso ({{ $orderedActItems->count() }})
                             </button>
@@ -549,6 +558,11 @@
     @endif
 
     @if($tab === 'soft_skills')
+        @php
+            $ssEligibleByEdition = $softSkillsLetterRows
+                ->filter(fn ($r) => (bool) ($r['eval']['eligible'] ?? false) && ! empty($r['edition']))
+                ->groupBy(fn ($r) => $r['edition']->id);
+        @endphp
         <div class="cecap-card space-y-4 overflow-x-auto">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -565,6 +579,23 @@
                     </select>
                 </div>
             </div>
+
+            @if($ssEligibleByEdition->isNotEmpty())
+                <div class="rounded-xl border border-brand-200 bg-brand-50/70 p-3.5 space-y-2">
+                    <div class="text-xs font-bold text-brand-950">Descargar todas las Cartas de Habilidades Blandas por Curso (1 solo PDF listo para imprimir):</div>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($ssEligibleByEdition as $edId => $edRows)
+                            @php $edObj = $edRows->first()['edition']; @endphp
+                            <button type="button"
+                                    data-pdf-modal-url="{{ route('pdf.habilidades-curso', $edObj) }}"
+                                    data-pdf-modal-title="Cartas Habilidades Blandas — {{ $edObj->course?->name }} ({{ $edObj->name }})"
+                                    class="cecap-btn-primary !min-h-9 !px-3.5 text-xs">
+                                Cartas PDF: {{ $edObj->course?->name }} — {{ $edObj->name }} ({{ $edRows->count() }})
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex flex-wrap items-end justify-between gap-3">
                 <div class="text-xs text-emerald-950 space-y-1">

@@ -546,4 +546,16 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
         ->assertSee('Licda. Carolina Alvarado')
         ->assertSee('Coordinadora Académica')
         ->assertDontSee('Licda. Mariana Solís');
+
+    // Descarga en lote de todas las Cartas de Habilidades Blandas del Curso en 1 solo PDF
+    $this->get(route('pdf.habilidades-curso', $edition).'?vista=html')
+        ->assertOk()
+        ->assertSee('Elena Quesada')
+        ->assertSee('Comunicación Asertiva')
+        ->assertSee('MSc. Gabriela Jiménez')
+        ->assertSee('Licda. Carolina Alvarado');
+
+    $this->get(route('pdf.habilidades-curso', $edition))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
 });
