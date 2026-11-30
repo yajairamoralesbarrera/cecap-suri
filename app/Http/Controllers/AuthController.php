@@ -100,6 +100,7 @@ class AuthController extends Controller
             'identification_type' => ['required', 'string', 'max:40', \Illuminate\Validation\Rule::in($validIdTypes)],
             'identification_number' => ['required', 'string', 'max:40', new \App\Rules\ValidIdentificationNumber($request->input('identification_type')), 'unique:users,identification_number'],
             'email' => ['required', 'email', 'max:255', new \App\Rules\ValidEmailDomain(), 'unique:users,email'],
+            'recovery_email' => ['nullable', 'email', 'max:255', new \App\Rules\ValidEmailDomain()],
             'phone' => ['required', 'string', 'max:30'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
         ], [
@@ -107,12 +108,14 @@ class AuthController extends Controller
         ]);
 
         $email = strtolower(trim($data['email']));
+        $recoveryEmail = filled($data['recovery_email'] ?? null) ? strtolower(trim((string) $data['recovery_email'])) : null;
         $fullName = trim($data['first_name'].' '.$data['last_name'].' '.($data['second_last_name'] ?? ''));
 
-        $user = DB::transaction(function () use ($data, $email, $fullName): User {
+        $user = DB::transaction(function () use ($data, $email, $recoveryEmail, $fullName): User {
             $user = User::create([
                 'name' => $fullName,
                 'email' => $email,
+                'recovery_email' => $recoveryEmail,
                 'identification_type' => $data['identification_type'],
                 'identification_number' => trim($data['identification_number']),
                 'phone' => trim($data['phone']),
@@ -166,21 +169,48 @@ class AuthController extends Controller
 
     public function updatePassword(Request $request): RedirectResponse
     {
-        $request->validate([
+        $user = $request->user();
+        $requiresRecoveryEmail = (bool) $user->must_change_password && empty($user->recovery_email);
+
+        $data = $request->validate([
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', 'different:current_password', PasswordRule::min(8)],
+            'recovery_email' => array_filter([
+                $requiresRecoveryEmail ? 'required' : 'nullable',
+                'email',
+                'max:255',
+                new \App\Rules\ValidEmailDomain(),
+            ]),
+        ], [
+            'recovery_email.required' => 'Debe registrar un correo electrónico de recuperación al ingresar por primera vez.',
         ]);
 
-        $user = $request->user();
+        $cleanRecovery = filled($data['recovery_email'] ?? null)
+            ? strtolower(trim((string) $data['recovery_email']))
+            : $user->recovery_email;
+
+        if ($cleanRecovery && $cleanRecovery === strtolower((string) $user->email)) {
+            return back()->withErrors([
+                'recovery_email' => 'El correo de recuperación debe ser distinto a su correo de acceso.',
+            ])->withInput($request->only('recovery_email'));
+        }
+
         $user->update([
             'password' => Hash::make($request->string('password')->toString()),
+            'recovery_email' => $cleanRecovery,
             'must_change_password' => false,
             'password_changed_at' => now(),
         ]);
 
-        AuditService::log('security.password_changed', 'seguridad', $user);
+        if ($cleanRecovery && $user->staffMember) {
+            $user->staffMember->update(['recovery_email' => $cleanRecovery]);
+        }
 
-        return redirect()->route('panel')->with('status', 'Contraseña actualizada con éxito.');
+        AuditService::log('security.password_changed', 'seguridad', $user, null, [
+            'has_recovery_email' => ! empty($cleanRecovery),
+        ]);
+
+        return redirect()->route('panel')->with('status', 'Contraseña y correo de recuperación actualizados con éxito.');
     }
 
     public function showForgotPassword(): View
@@ -201,14 +231,25 @@ class AuthController extends Controller
         }
         RateLimiter::hit($key, 900);
 
-        $user = User::where('email', $email)->where('is_active', true)->first();
+        $user = User::where('is_active', true)
+            ->where(function ($q) use ($email): void {
+                $q->whereRaw('LOWER(email) = ?', [$email])
+                    ->orWhereRaw('LOWER(recovery_email) = ?', [$email]);
+            })
+            ->first();
+
         if ($user) {
             $token = Password::broker()->createToken($user);
-            AuditService::log('security.recovery_email_requested', 'seguridad', $user, null, ['method' => 'email_link'], null, $user->id, $user->name);
+            $destination = $user->recovery_email ?: $user->email;
+            AuditService::log('security.recovery_email_requested', 'seguridad', $user, null, [
+                'method' => 'email_link',
+                'destination' => $destination,
+            ], null, $user->id, $user->name);
             // En entorno local/log se registra el enlace y se muestra confirmación sin filtrar usuarios inexistentes
             logger()->info('CeCap enlace de recuperación de contraseña', [
-                'email' => $email,
-                'url' => route('password.reset', ['token' => $token, 'email' => $email]),
+                'account_email' => $user->email,
+                'destination_email' => $destination,
+                'url' => route('password.reset', ['token' => $token, 'email' => $user->email]),
             ]);
         }
 
@@ -217,7 +258,7 @@ class AuthController extends Controller
 
     /**
      * Recuperación dual opción 2: Validación de datos personales
-     * (correo + cédula/DIMEX + teléfono) con RateLimiter y auditoría.
+     * (correo institucional o de recuperación + cédula/DIMEX + teléfono) con RateLimiter y auditoría.
      */
     public function verifyIdentityRecovery(Request $request): RedirectResponse
     {
@@ -241,7 +282,12 @@ class AuthController extends Controller
 
         $normalize = static fn (?string $val): string => preg_replace('/[^0-9A-Za-z]/', '', strtoupper((string) $val));
 
-        $user = User::where('email', $email)->where('is_active', true)->first();
+        $user = User::where('is_active', true)
+            ->where(function ($q) use ($email): void {
+                $q->whereRaw('LOWER(email) = ?', [$email])
+                    ->orWhereRaw('LOWER(recovery_email) = ?', [$email]);
+            })
+            ->first();
         $idMatches = $user && $normalize($user->identification_number) !== '' && $normalize($user->identification_number) === $normalize($data['identification_number']);
         $phoneMatches = $user && $normalize($user->phone) !== '' && str_ends_with($normalize($user->phone), substr($normalize($data['phone']), -8));
 

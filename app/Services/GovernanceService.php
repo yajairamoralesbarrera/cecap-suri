@@ -11,6 +11,8 @@ use Spatie\Permission\Models\Role;
 
 class GovernanceService
 {
+    public const DEFAULT_TEMP_PASSWORD = 'CeCap1234*';
+
     public function requiresCollaboratorRecord(array $targetRoles): bool
     {
         foreach ($targetRoles as $role) {
@@ -20,6 +22,49 @@ class GovernanceService
         }
 
         return false;
+    }
+
+    /**
+     * Colaboradores, administrativos y profesores deben usar el dominio institucional (@proyectosuri.org).
+     * Exentos: super_admin y alumna.
+     */
+    public function requiresInstitutionalEmail(array $targetRoles): bool
+    {
+        if (in_array('super_admin', $targetRoles, true)) {
+            return false;
+        }
+
+        foreach ($targetRoles as $role) {
+            if ($role !== 'alumna') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Dirección, Coordinadora Académica, Asistente Administrativo (Secretaría/Caja o asignado en configuración) y Super Admin
+     * pueden borrar la clave de un usuario y restablecerla automáticamente a CeCap1234*.
+     */
+    public function canResetUserPasswords(User $actor): bool
+    {
+        if ($actor->hasEffectivePermission('security.passwords.reset')
+            || $actor->hasEffectivePermission('direccion.users.manage')) {
+            return true;
+        }
+
+        if ($actor->hasAnyRole(['super_admin', 'direccion', 'coordinacion_academica', 'secretaria', 'administracion_caja'])) {
+            return true;
+        }
+
+        $settings = \App\Models\InstitutionSetting::current();
+
+        return in_array((int) $actor->id, array_filter([
+            (int) ($settings->director_user_id ?? 0),
+            (int) ($settings->academic_coordinator_user_id ?? 0),
+            (int) ($settings->administrative_assistant_user_id ?? 0),
+        ]), true);
     }
 
     public function assertCollaboratorRegistered(
@@ -129,6 +174,9 @@ class GovernanceService
         $newUser = User::create([
             'name' => $newUserData['name'],
             'email' => strtolower(trim($newUserData['email'])),
+            'recovery_email' => ! empty($newUserData['recovery_email'])
+                ? strtolower(trim((string) $newUserData['recovery_email']))
+                : ($collaborator?->recovery_email ?: null),
             'identification_type' => $collaborator?->identification_type ?? ($newUserData['identification_type'] ?? 'cedula_nacional'),
             'identification_number' => $newUserData['identification_number'] ?? null,
             'phone' => $newUserData['phone'] ?? null,
@@ -178,17 +226,24 @@ class GovernanceService
 
     public function issueTemporaryPassword(User $actor, User $target, ?string $customPassword = null): string
     {
-        if ($target->hasRole('super_admin') && ! $actor->hasRole('super_admin')) {
+        if (! $this->canResetUserPasswords($actor)) {
             throw ValidationException::withMessages([
-                'password' => 'Solo un Super Administrador puede emitir clave temporal a otro Super Administrador.',
+                'password' => 'Solo Dirección, Coordinación Académica, Asistente Administrativo o Super Administrador pueden borrar y restablecer claves de usuarios.',
             ]);
         }
 
-        $tempPassword = $customPassword ?: ('CeCap'.Str::random(5).'!'.random_int(10, 99));
+        if ($target->hasRole('super_admin') && ! $actor->hasRole('super_admin')) {
+            throw ValidationException::withMessages([
+                'password' => 'Solo un Super Administrador puede restablecer la clave de otro Super Administrador.',
+            ]);
+        }
+
+        $tempPassword = $customPassword ?: self::DEFAULT_TEMP_PASSWORD;
 
         $target->update([
             'password' => Hash::make($tempPassword),
             'must_change_password' => true,
+            'remember_token' => null,
             'updated_by' => $actor->id,
         ]);
 
@@ -196,7 +251,11 @@ class GovernanceService
             event: 'security.temporary_password_issued',
             module: 'direccion',
             auditable: $target,
-            newValues: ['must_change_password' => true]
+            newValues: [
+                'must_change_password' => true,
+                'reset_by_roles' => $actor->getRoleNames()->all(),
+            ],
+            reason: 'Borrado de clave y asignación automática de clave temporal'
         );
 
         return $tempPassword;

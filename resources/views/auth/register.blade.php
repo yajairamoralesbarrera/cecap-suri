@@ -49,9 +49,13 @@
                 <label for="phone" class="block text-sm font-semibold text-slate-700 mb-1">Teléfono *</label>
                 <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" required class="cecap-input" placeholder="8888-8888">
             </div>
-            <div class="sm:col-span-2">
+            <div>
                 <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Correo electrónico (Obligatorio) *</label>
                 <input id="email" name="email" type="email" value="{{ old('email') }}" required class="cecap-input" placeholder="nombre@correo.cr">
+            </div>
+            <div>
+                <label for="recovery_email" class="block text-sm font-semibold text-slate-700 mb-1">Correo de recuperación (alterno)</label>
+                <input id="recovery_email" name="recovery_email" type="email" value="{{ old('recovery_email') }}" class="cecap-input" placeholder="alterno@gmail.com">
             </div>
             <div>
                 <label for="password" class="block text-sm font-semibold text-slate-700 mb-1">Contraseña (mín. 8 caracteres) *</label>

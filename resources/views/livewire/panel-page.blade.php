@@ -331,4 +331,39 @@
             @endif
         </div>
     @endif
+
+    @if(!empty($canResetPasswords) && $resettableUsers->isNotEmpty())
+        <div class="cecap-card border-amber-200 bg-amber-50/30 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-brand-950">Soporte de Acceso: Borrar Clave y Asignar Clave Temporal (CeCap1234*)</h3>
+                    <p class="text-xs text-slate-600">
+                        Disponible para <strong>Dirección</strong>, <strong>Coordinación Académica</strong> y <strong>Asistente Administrativo</strong>. Al restablecer, la clave anterior se borra y queda en <code>CeCap1234*</code> con cambio obligatorio al ingresar.
+                    </p>
+                </div>
+            </div>
+
+            @if($reset_feedback)
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+                    {{ $reset_feedback }}
+                </div>
+            @endif
+
+            <form wire:submit="resetUserPassword" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                <div class="flex-1">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Seleccionar Usuario</label>
+                    <select wire:model="reset_user_id" class="cecap-input bg-white" required>
+                        <option value="">-- Seleccione el usuario al que desea borrar la clave --</option>
+                        @foreach($resettableUsers as $ru)
+                            <option value="{{ $ru->id }}">{{ $ru->name }} — {{ $ru->email }} ({{ $ru->role_labels }})</option>
+                        @endforeach
+                    </select>
+                    @error('reset_user_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                </div>
+                <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-amber-600 px-5 text-xs sm:text-sm font-bold text-white hover:bg-amber-700 cursor-pointer">
+                    Borrar Clave y Asignar CeCap1234*
+                </button>
+            </form>
+        </div>
+    @endif
 </div>

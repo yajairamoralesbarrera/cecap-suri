@@ -41,6 +41,8 @@ class StaffPage extends Component
 
     public string $email = '';
 
+    public string $recovery_email = '';
+
     public string $phone = '';
 
     public string $birth_date = '';
@@ -101,6 +103,8 @@ class StaffPage extends Component
     public string $edit_birth_date = '';
 
     public string $edit_email = '';
+
+    public string $edit_recovery_email = '';
 
     public string $edit_phone = '';
 
@@ -213,7 +217,8 @@ class StaffPage extends Component
             'identification_type' => ['required', 'string', 'max:40', \Illuminate\Validation\Rule::in($validIdTypes)],
             'identification_number' => ['required', 'string', 'max:40', new \App\Rules\ValidIdentificationNumber($this->identification_type), 'unique:staff_members,identification_number'],
             'birth_date' => ['required', 'date', 'before:today'],
-            'email' => ['required', 'email', 'max:255', new \App\Rules\ValidEmailDomain()], // OBLIGATORIO
+            'email' => ['required', 'email', 'max:255', new \App\Rules\InstitutionalEmailDomain()],
+            'recovery_email' => ['nullable', 'email', 'max:255', new \App\Rules\ValidEmailDomain()],
             'phone' => ['required', 'string', 'max:30'],
             'academic_degree' => ['nullable', 'string', 'max:140'],
             'specialty' => ['nullable', 'string', 'max:140'],
@@ -237,12 +242,20 @@ class StaffPage extends Component
             'identification_type.in' => 'Seleccione un tipo de identificación válido.',
             'birth_date.required' => 'La fecha de nacimiento es obligatoria en el expediente de Colaboradores.',
             'birth_date.before' => 'La fecha de nacimiento debe ser anterior a hoy.',
-            'email.required' => 'El correo electrónico es obligatorio en el módulo de Colaboradores.',
+            'email.required' => 'El correo institucional (@proyectosuri.org) es obligatorio en Colaboradores.',
             'identification_file.required' => 'Debe adjuntar el documento de identificación (Cédula / DIMEX / Pasaporte).',
             'credentials_file.required' => 'Los Atestados Profesionales (títulos/certificaciones) son OBLIGATORIOS para Profesoras (docente o mixto).',
             'credentials_files.max' => 'Puede adjuntar hasta 10 archivos de atestados por carga.',
             'credentials_files.*.mimes' => 'Cada atestado debe ser PDF, JPG, PNG o WebP.',
         ]);
+
+        $cleanEmail = strtolower(trim($this->email));
+        $cleanRecovery = filled($this->recovery_email) ? strtolower(trim($this->recovery_email)) : null;
+        if ($cleanRecovery && $cleanRecovery === $cleanEmail) {
+            $this->addError('recovery_email', 'El correo de recuperación debe ser distinto al correo institucional.');
+
+            return;
+        }
 
         $rawSpecialties = [
             trim($this->specialty_1 !== '' ? $this->specialty_1 : $this->specialty),
@@ -274,7 +287,8 @@ class StaffPage extends Component
             'identification_type' => $this->identification_type,
             'identification_number' => trim($this->identification_number),
             'birth_date' => $this->birth_date,
-            'email' => strtolower(trim($this->email)),
+            'email' => $cleanEmail,
+            'recovery_email' => $cleanRecovery,
             'phone' => trim($this->phone),
             'academic_degree' => trim($this->academic_degree) !== '' ? trim($this->academic_degree) : null,
             'specialty' => ! empty($specialties) ? implode(' · ', $specialties) : null,
@@ -311,8 +325,8 @@ class StaffPage extends Component
             $attachmentService->store($member, $this->signed_contract_file, 'contrato_pdf', 'Contrato existente / firmado adjunto al ingreso');
         }
 
-        AuditService::log('staff.member_created', 'personal', $member, null, $member->only(['staff_code', 'staff_role_type', 'email', 'hiring_regime', 'birth_date', 'academic_degree', 'specialties']));
-        $this->reset(['first_name', 'last_name', 'second_last_name', 'identification_number', 'birth_date', 'email', 'phone', 'specialty', 'specialty_1', 'specialty_2', 'specialty_3', 'academic_degree', 'identification_file', 'credentials_file', 'credentials_files', 'signed_contract_file']);
+        AuditService::log('staff.member_created', 'personal', $member, null, $member->only(['staff_code', 'staff_role_type', 'email', 'recovery_email', 'hiring_regime', 'birth_date', 'academic_degree', 'specialties']));
+        $this->reset(['first_name', 'last_name', 'second_last_name', 'identification_number', 'birth_date', 'email', 'recovery_email', 'phone', 'specialty', 'specialty_1', 'specialty_2', 'specialty_3', 'academic_degree', 'identification_file', 'credentials_file', 'credentials_files', 'signed_contract_file']);
         $this->identification_type = 'cedula_nacional';
         $this->feedback = 'Colaboradora registrada correctamente con su expediente y documentos privados.';
     }
@@ -413,6 +427,7 @@ class StaffPage extends Component
         $this->edit_second_last_name = (string) ($member->second_last_name ?? '');
         $this->edit_birth_date = $member->birth_date?->toDateString() ?? '';
         $this->edit_email = (string) $member->email;
+        $this->edit_recovery_email = (string) ($member->recovery_email ?? '');
         $this->edit_phone = (string) ($member->phone ?? '');
         $this->edit_academic_degree = (string) ($member->academic_degree ?? '');
 
@@ -466,7 +481,8 @@ class StaffPage extends Component
                 \Illuminate\Validation\Rule::unique('staff_members', 'identification_number')->ignore($member->id),
             ],
             'edit_birth_date' => ['required', 'date', 'before:today'],
-            'edit_email' => ['required', 'email', 'max:255', new \App\Rules\ValidEmailDomain()],
+            'edit_email' => ['required', 'email', 'max:255', new \App\Rules\InstitutionalEmailDomain()],
+            'edit_recovery_email' => ['nullable', 'email', 'max:255', new \App\Rules\ValidEmailDomain()],
             'edit_phone' => ['required', 'string', 'max:30'],
             'edit_academic_degree' => ['nullable', 'string', 'max:140'],
             'edit_specialty_1' => ['nullable', 'string', 'max:140'],
@@ -483,10 +499,18 @@ class StaffPage extends Component
             'edit_identification_type.in' => 'Seleccione un tipo de identificación válido.',
             'edit_birth_date.required' => 'La fecha de nacimiento es obligatoria en el expediente de Colaboradores.',
             'edit_birth_date.before' => 'La fecha de nacimiento debe ser anterior a hoy.',
-            'edit_email.required' => 'El correo electrónico es obligatorio en el módulo de Colaboradores.',
+            'edit_email.required' => 'El correo institucional (@proyectosuri.org) es obligatorio en Colaboradores.',
             'edit_credentials_files.max' => 'Puede adjuntar hasta 10 archivos de atestados por carga.',
             'edit_credentials_files.*.mimes' => 'Cada atestado debe ser PDF, JPG, PNG o WebP.',
         ]);
+
+        $cleanEditEmail = strtolower(trim($this->edit_email));
+        $cleanEditRecovery = filled($this->edit_recovery_email) ? strtolower(trim($this->edit_recovery_email)) : null;
+        if ($cleanEditRecovery && $cleanEditRecovery === $cleanEditEmail) {
+            $this->addError('edit_recovery_email', 'El correo de recuperación debe ser distinto al correo institucional.');
+
+            return;
+        }
 
         if (
             in_array($this->edit_staff_role_type, ['teacher', 'both'], true)
@@ -526,6 +550,7 @@ class StaffPage extends Component
             'identification_number',
             'birth_date',
             'email',
+            'recovery_email',
             'phone',
             'academic_degree',
             'specialties',
@@ -542,13 +567,22 @@ class StaffPage extends Component
             'identification_type' => $this->edit_identification_type,
             'identification_number' => trim($this->edit_identification_number),
             'birth_date' => $this->edit_birth_date,
-            'email' => strtolower(trim($this->edit_email)),
+            'email' => $cleanEditEmail,
+            'recovery_email' => $cleanEditRecovery,
             'phone' => trim($this->edit_phone),
             'academic_degree' => trim($this->edit_academic_degree) !== '' ? trim($this->edit_academic_degree) : null,
             'specialty' => ! empty($specialties) ? implode(' · ', $specialties) : null,
             'specialties' => ! empty($specialties) ? $specialties : null,
             'notes' => trim($this->edit_notes) !== '' ? trim($this->edit_notes) : null,
         ]);
+
+        if ($member->user) {
+            $member->user->update([
+                'email' => $cleanEditEmail,
+                'recovery_email' => $cleanEditRecovery ?? $member->user->recovery_email,
+                'updated_by' => Auth::id(),
+            ]);
+        }
 
         if ($this->edit_identification_file) {
             $attachmentService->store($member, $this->edit_identification_file, 'cedula_dimex', 'Documento de identificación actualizado');

@@ -17,6 +17,7 @@ class InstitutionSetting extends Model
         'country',
         'phone',
         'email',
+        'staff_email_domain',
         'address',
         'website',
         'theme_color',
@@ -85,6 +86,7 @@ class InstitutionSetting extends Model
                 'country' => 'Costa Rica',
                 'phone' => '+506 2200-0000',
                 'email' => 'info@cecap.or.cr',
+                'staff_email_domain' => 'proyectosuri.org',
                 'theme_color' => '#107050',
                 'accent_color' => '#68A040',
                 'logo_path' => '/images/logo-suri.png',
@@ -117,6 +119,13 @@ class InstitutionSetting extends Model
         $instance->exists = isset($attributes['id']);
 
         return $instance;
+    }
+
+    public function staffEmailDomain(): string
+    {
+        $clean = strtolower(ltrim(trim((string) ($this->staff_email_domain ?: 'proyectosuri.org')), '@'));
+
+        return $clean !== '' ? $clean : 'proyectosuri.org';
     }
 
     public function softSkillsMinAttendancePercent(): float

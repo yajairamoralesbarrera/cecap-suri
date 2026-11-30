@@ -22,6 +22,7 @@ class StaffMember extends Model
         'identification_type',
         'identification_number',
         'email',
+        'recovery_email',
         'phone',
         'gender',
         'birth_date',

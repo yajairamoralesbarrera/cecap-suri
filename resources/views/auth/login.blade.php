@@ -23,7 +23,7 @@
             @csrf
             <div>
                 <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Correo electrónico</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="username" class="cecap-input" placeholder="usuario@cecap.or.cr">
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="username" class="cecap-input" placeholder="usuario@proyectosuri.org">
             </div>
 
             <div>

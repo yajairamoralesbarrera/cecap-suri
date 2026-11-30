@@ -21,6 +21,41 @@ class PanelPage extends Component
 {
     public ?string $activeMetric = null;
 
+    // Restablecimiento rápido de clave a CeCap1234* (Dirección, Coordinadora Académica, Asistente Administrativo)
+    public int|string|null $reset_user_id = '';
+
+    public ?string $reset_feedback = null;
+
+    public function resetUserPassword(\App\Services\GovernanceService $governance): void
+    {
+        $actor = Auth::user();
+        abort_unless($governance->canResetUserPasswords($actor), 403);
+        $this->resetValidation();
+        $this->reset_feedback = null;
+
+        $targetId = filled($this->reset_user_id) ? (int) $this->reset_user_id : null;
+        if (! $targetId) {
+            $this->addError('reset_user_id', 'Seleccione el usuario al cual desea borrar la clave.');
+
+            return;
+        }
+
+        $target = \App\Models\User::findOrFail($targetId);
+
+        try {
+            $temp = $governance->issueTemporaryPassword($actor, $target);
+            $this->reset_user_id = '';
+            $this->reset_feedback = sprintf(
+                'Clave de %s (%s) borrada y restablecida automáticamente a: %s. Deberá cambiarla en su próximo ingreso.',
+                $target->name,
+                $target->email,
+                $temp
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('reset_user_id', collect($e->errors())->flatten()->first() ?? 'No autorizado.');
+        }
+    }
+
     public function selectMetric(string $metric): void
     {
         $allowed = [
@@ -216,6 +251,17 @@ class PanelPage extends Component
             ? CourseEdition::where('teacher_id', $user->id)->with(['course', 'schedules'])->latest()->get()
             : collect();
 
+        $governance = app(\App\Services\GovernanceService::class);
+        $canResetPasswords = ! $isAlumnaOnly && $governance->canResetUserPasswords($user);
+        $resettableUsers = $canResetPasswords
+            ? \App\Models\User::query()
+                ->with('roles')
+                ->where('is_active', true)
+                ->when(! $user->hasRole('super_admin'), fn ($q) => $q->whereDoesntHave('roles', fn ($rq) => $rq->where('name', 'super_admin')))
+                ->orderBy('name')
+                ->get()
+            : collect();
+
         return view('livewire.panel-page', [
             'user' => $user,
             'isAlumnaOnly' => $isAlumnaOnly,
@@ -223,6 +269,8 @@ class PanelPage extends Component
             'stats' => $stats,
             'metricDetail' => $isAlumnaOnly ? null : $this->buildMetricDetail($user),
             'teacherEditions' => $teacherEditions,
+            'canResetPasswords' => $canResetPasswords,
+            'resettableUsers' => $resettableUsers,
         ]);
     }
 }

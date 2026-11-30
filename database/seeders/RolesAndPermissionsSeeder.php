@@ -73,6 +73,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'direccion.picklists.manage',
         'direccion.audit.view',
         'direccion.exports.csv',
+        'security.passwords.reset',
     ];
 
     public function run(): void
@@ -91,7 +92,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $direccion = Role::findOrCreate('direccion', 'web');
         $direccion->syncPermissions(array_values(array_diff(self::PERMISSIONS, ['system.code.manage'])));
 
-        // 3. Secretaría
+        // 3. Secretaría (Asistente Administrativo)
         $secretaria = Role::findOrCreate('secretaria', 'web');
         $secretaria->syncPermissions([
             'panel.view',
@@ -109,9 +110,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'documentos.view',
             'documentos.manage',
             'consultas.view',
+            'security.passwords.reset',
         ]);
 
-        // 4. Administración / Caja
+        // 4. Administración / Caja (Asistente Administrativo)
         $caja = Role::findOrCreate('administracion_caja', 'web');
         $caja->syncPermissions([
             'panel.view',
@@ -127,6 +129,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'personal.payroll.manage',
             'documentos.view',
             'consultas.view',
+            'security.passwords.reset',
         ]);
 
         // 5. Coordinación Académica
@@ -150,6 +153,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'actividades.manage',
             'documentos.view',
             'consultas.view',
+            'security.passwords.reset',
         ]);
 
         // 6. Coordinador de Área / Categoría (restringido por user_academic_categories)

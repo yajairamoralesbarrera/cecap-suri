@@ -69,8 +69,14 @@
                             @error('birth_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold text-slate-700 mb-1">Correo Electrónico (Obligatorio) *</label>
-                            <input wire:model="email" type="email" required class="cecap-input">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Correo Institucional (@proyectosuri.org) *</label>
+                            <input wire:model="email" type="email" required class="cecap-input" placeholder="nombre.apellido@proyectosuri.org">
+                            @error('email') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Correo de Recuperación (Personal)</label>
+                            <input wire:model="recovery_email" type="email" class="cecap-input" placeholder="personal@gmail.com">
+                            @error('recovery_email') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
                         </div>
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Teléfono *</label>
@@ -329,9 +335,14 @@
                                                     <input wire:model="edit_second_last_name" type="text" class="cecap-input bg-white">
                                                 </div>
                                                 <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico *</label>
-                                                    <input wire:model="edit_email" type="email" required class="cecap-input bg-white">
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Institucional (@proyectosuri.org) *</label>
+                                                    <input wire:model="edit_email" type="email" required class="cecap-input bg-white" placeholder="nombre@proyectosuri.org">
                                                     @error('edit_email') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Correo de Recuperación</label>
+                                                    <input wire:model="edit_recovery_email" type="email" class="cecap-input bg-white" placeholder="personal@gmail.com">
+                                                    @error('edit_recovery_email') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono *</label>

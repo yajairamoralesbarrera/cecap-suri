@@ -43,11 +43,13 @@ class DirectionPage extends Component
 
     public string $new_user_email = '';
 
+    public string $new_user_recovery_email = '';
+
     public string $new_user_id_num = '';
 
     public string $new_user_phone = '';
 
-    public string $new_user_password = '';
+    public string $new_user_password = 'CeCap1234*';
 
     public array $new_user_roles = ['secretaria'];
 
@@ -59,6 +61,8 @@ class DirectionPage extends Component
     public string $edit_name = '';
 
     public string $edit_email = '';
+
+    public string $edit_recovery_email = '';
 
     public string $edit_id_num = '';
 
@@ -224,6 +228,7 @@ class DirectionPage extends Component
 
         $this->new_user_name = $staff->full_name;
         $this->new_user_email = (string) $staff->email;
+        $this->new_user_recovery_email = (string) ($staff->recovery_email ?? '');
         $this->new_user_id_num = (string) $staff->identification_number;
         $this->new_user_phone = (string) ($staff->phone ?? '');
     }
@@ -249,9 +254,17 @@ class DirectionPage extends Component
     {
         abort_unless(Auth::user()->hasEffectivePermission('direccion.users.manage'), 403);
 
+        $emailRules = ['required', 'email', 'max:255', 'unique:users,email'];
+        if ($governance->requiresInstitutionalEmail($this->new_user_roles)) {
+            $emailRules[] = new \App\Rules\InstitutionalEmailDomain();
+        } else {
+            $emailRules[] = new ValidEmailDomain();
+        }
+
         $this->validate([
             'new_user_name' => ['required', 'string', 'max:140'],
-            'new_user_email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'new_user_email' => $emailRules,
+            'new_user_recovery_email' => ['nullable', 'email', 'max:255', new ValidEmailDomain()],
             'new_user_id_num' => ['required', 'string', 'max:40', 'unique:users,identification_number'],
             'new_user_phone' => ['required', 'string', 'max:30'],
             'new_user_password' => ['required', 'string', 'min:8'],
@@ -275,9 +288,21 @@ class DirectionPage extends Component
             return;
         }
 
+        $cleanEmail = strtolower(trim($this->new_user_email));
+        $cleanRecovery = filled($this->new_user_recovery_email)
+            ? strtolower(trim($this->new_user_recovery_email))
+            : ($collaborator?->recovery_email ?: null);
+
+        if ($cleanRecovery && $cleanRecovery === $cleanEmail) {
+            $this->addError('new_user_recovery_email', 'El correo de recuperación debe ser distinto al correo de acceso.');
+
+            return;
+        }
+
         $user = User::create([
             'name' => trim($this->new_user_name),
-            'email' => strtolower(trim($this->new_user_email)),
+            'email' => $cleanEmail,
+            'recovery_email' => $cleanRecovery,
             'identification_type' => $collaborator?->identification_type ?? 'cedula_nacional',
             'identification_number' => trim($this->new_user_id_num),
             'phone' => trim($this->new_user_phone),
@@ -290,8 +315,17 @@ class DirectionPage extends Component
             'updated_by' => Auth::id(),
         ]);
 
-        if ($collaborator && ! $collaborator->user_id) {
-            $collaborator->update(['user_id' => $user->id]);
+        if ($collaborator) {
+            $staffUpdates = [];
+            if (! $collaborator->user_id) {
+                $staffUpdates['user_id'] = $user->id;
+            }
+            if ($cleanRecovery && ! $collaborator->recovery_email) {
+                $staffUpdates['recovery_email'] = $cleanRecovery;
+            }
+            if (! empty($staffUpdates)) {
+                $collaborator->update($staffUpdates);
+            }
         }
 
         $user->syncRoles($this->new_user_roles);
@@ -304,9 +338,10 @@ class DirectionPage extends Component
             $user->academicCategories()->sync($sync);
         }
 
-        AuditService::log('governance.user_created', 'direccion', $user, null, ['email' => $user->email, 'roles' => $this->new_user_roles, 'must_change_password' => true]);
-        $this->reset(['new_user_staff_id', 'new_user_name', 'new_user_email', 'new_user_id_num', 'new_user_phone', 'new_user_password', 'new_user_categories']);
-        $this->feedback = 'Usuario creado con cambio obligatorio de contraseña en su primer ingreso.';
+        AuditService::log('governance.user_created', 'direccion', $user, null, ['email' => $user->email, 'recovery_email' => $user->recovery_email, 'roles' => $this->new_user_roles, 'must_change_password' => true]);
+        $this->reset(['new_user_staff_id', 'new_user_name', 'new_user_email', 'new_user_recovery_email', 'new_user_id_num', 'new_user_phone', 'new_user_categories']);
+        $this->new_user_password = GovernanceService::DEFAULT_TEMP_PASSWORD;
+        $this->feedback = 'Usuario creado con cambio obligatorio de contraseña y registro de correo de recuperación en su primer ingreso.';
     }
 
     public function createQuickCategory(): void
@@ -343,6 +378,7 @@ class DirectionPage extends Component
         $this->editingUserId = $u->id;
         $this->edit_name = (string) $u->name;
         $this->edit_email = (string) $u->email;
+        $this->edit_recovery_email = (string) ($u->recovery_email ?? '');
         $this->edit_id_num = (string) ($u->identification_number ?? '');
         $this->edit_phone = (string) ($u->phone ?? '');
         $this->edit_linked_staff_id = StaffMember::where('user_id', $u->id)->value('id');
@@ -362,6 +398,7 @@ class DirectionPage extends Component
     {
         $this->editingUserId = null;
         $this->edit_linked_staff_id = null;
+        $this->edit_recovery_email = '';
         $this->edit_reason = '';
         $this->resetValidation();
     }
@@ -382,15 +419,24 @@ class DirectionPage extends Component
         }
 
         $cleanEmail = strtolower(trim($this->edit_email));
+        $cleanRecovery = filled($this->edit_recovery_email) ? strtolower(trim($this->edit_recovery_email)) : null;
         $cleanIdNum = trim($this->edit_id_num);
         $cleanPhone = trim($this->edit_phone);
         $this->edit_email = $cleanEmail;
         $this->edit_id_num = $cleanIdNum;
         $this->edit_phone = $cleanPhone;
 
+        $editEmailRules = ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target->id)];
+        if ($governance->requiresInstitutionalEmail($this->edit_roles)) {
+            $editEmailRules[] = new \App\Rules\InstitutionalEmailDomain();
+        } else {
+            $editEmailRules[] = new ValidEmailDomain();
+        }
+
         $this->validate([
             'edit_name' => ['required', 'string', 'max:140'],
-            'edit_email' => ['required', 'email', 'max:255', new ValidEmailDomain(), Rule::unique('users', 'email')->ignore($target->id)],
+            'edit_email' => $editEmailRules,
+            'edit_recovery_email' => ['nullable', 'email', 'max:255', new ValidEmailDomain()],
             'edit_id_num' => ['nullable', 'string', 'max:40', Rule::unique('users', 'identification_number')->ignore($target->id)],
             'edit_phone' => ['nullable', 'string', 'max:30'],
             'edit_roles' => ['required', 'array', 'min:1'],
@@ -403,6 +449,12 @@ class DirectionPage extends Component
             'edit_roles.required' => 'Debe asignar al menos un rol al usuario.',
             'edit_roles.min' => 'Debe asignar al menos un rol al usuario.',
         ]);
+
+        if ($cleanRecovery && $cleanRecovery === $cleanEmail) {
+            $this->addError('edit_recovery_email', 'El correo de recuperación debe ser distinto al correo de acceso.');
+
+            return;
+        }
 
         try {
             $governance->assertCanAssignRoles(Auth::user(), $this->edit_roles, $target);
@@ -422,6 +474,7 @@ class DirectionPage extends Component
         $oldValues = [
             'name' => $target->name,
             'email' => $target->email,
+            'recovery_email' => $target->recovery_email,
             'identification_number' => $target->identification_number,
             'phone' => $target->phone,
             'roles' => $target->getRoleNames()->all(),
@@ -432,6 +485,7 @@ class DirectionPage extends Component
         $target->update([
             'name' => trim($this->edit_name),
             'email' => $cleanEmail,
+            'recovery_email' => $cleanRecovery,
             'identification_number' => $cleanIdNum !== '' ? $cleanIdNum : $target->identification_number,
             'phone' => $cleanPhone !== '' ? $cleanPhone : $target->phone,
             'uses_custom_permissions' => $this->edit_uses_custom,
@@ -446,6 +500,7 @@ class DirectionPage extends Component
             }
             if ($this->edit_sync_collaborator) {
                 $staffUpdates['email'] = $cleanEmail;
+                $staffUpdates['recovery_email'] = $cleanRecovery;
                 if ($cleanPhone !== '') {
                     $staffUpdates['phone'] = $cleanPhone;
                 }
@@ -481,6 +536,7 @@ class DirectionPage extends Component
             newValues: [
                 'name' => $target->name,
                 'email' => $target->email,
+                'recovery_email' => $target->recovery_email,
                 'identification_number' => $target->identification_number,
                 'phone' => $target->phone,
                 'roles' => $this->edit_roles,
@@ -507,7 +563,7 @@ class DirectionPage extends Component
 
     public function issueTempPassword(int $userId, GovernanceService $governance): void
     {
-        abort_unless(Auth::user()->hasEffectivePermission('direccion.users.manage'), 403);
+        abort_unless($governance->canResetUserPasswords(Auth::user()), 403);
         $target = User::findOrFail($userId);
         try {
             $temp = $governance->issueTemporaryPassword(Auth::user(), $target);
@@ -516,7 +572,7 @@ class DirectionPage extends Component
 
             return;
         }
-        $this->issuedTempPassword = sprintf('Clave temporal para %s (%s): %s (deberá cambiarla al ingresar)', $target->name, $target->email, $temp);
+        $this->issuedTempPassword = sprintf('Clave de %s (%s) borrada y restablecida temporalmente a: %s (deberá cambiarla al ingresar)', $target->name, $target->email, $temp);
     }
 
     public function toggleUserActive(int $userId): void

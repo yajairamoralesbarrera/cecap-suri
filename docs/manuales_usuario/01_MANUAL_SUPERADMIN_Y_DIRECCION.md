@@ -12,12 +12,13 @@
 - Muestra **8 tarjetas KPI en tiempo real**: *Alumnas Registradas*, *Admisiones Pendientes*, *Matrículas Activas*, *Recaudación del Mes (CRC)*, *Cohortes Abiertas/Curso*, *Cargos en Morosidad*, *Graduadas Emitidas* y *Colaboradores Activos*.
 - **Tarjetas clicables:** haga clic en cualquier tarjeta para desplegar inmediatamente debajo el listado real de registros que componen ese indicador y acceder con un clic al módulo correspondiente.
 
-## 2. Gobernanza, Usuarios y 8 Roles (`/direccion` → Tab 2)
-- **Creación de usuarios:** seleccione el colaborador registrado (o digite datos nuevos), asigne uno o más roles (`super_admin`, `direccion`, `secretaria`, `administracion_caja`, `coordinacion_academica`, `coordinador_categoria`, `profesora`, `alumna`) y, si es `coordinador_categoria`, marque las categorías académicas permitidas.
-- **Cambio obligatorio de contraseña:** todo usuario nuevo o con clave temporal emitida deberá cambiar su contraseña al ingresar (`/cambiar-contrasena`).
-- **Editar datos y accesos inline:** pulse **`Editar / Accesos`** debajo del usuario para modificar nombre, correo, cédula, teléfono (con sincronización opcional al expediente de colaborador), roles o permisos personalizados por persona.
+## 2. Gobernanza, Usuarios, Clave Temporal (`CeCap1234*`) y 8 Roles (`/direccion` → Tab 2 y `/panel`)
+- **Dominio institucional obligatorio (`@proyectosuri.org`):** todo colaborador, administrativo o profesora debe registrarse con correo institucional **`@proyectosuri.org`** (las alumnas y el Super Administrador quedan exentos).
+- **Correo de recuperación en el primer ingreso:** al registrar un colaborador/usuario —y de forma obligatoria al ingresar por primera vez en `/cambiar-contrasena`— debe registrarse un **correo electrónico de recuperación** personal distinto al institucional, el cual funciona en ambos métodos de `/recuperar-contrasena`.
+- **Borrado de clave y clave temporal automática (`CeCap1234*`):** **Dirección**, **Coordinadora Académica** y **Asistente Administrativo** (Secretaría / Administración) pueden borrar la clave de cualquier usuario desde **`/panel`** (*Soporte de Acceso*) o desde **`/direccion` → Usuarios** (`Restablecer clave (CeCap1234*)`). El sistema borra la clave anterior, asigna automáticamente **`CeCap1234*`** y obliga al usuario a cambiarla en su siguiente ingreso.
+- **Editar datos y accesos inline:** pulse **`Editar / Accesos`** debajo del usuario para modificar nombre, correo `@proyectosuri.org`, correo de recuperación, cédula, teléfono (con sincronización opcional al expediente de colaborador), roles o permisos personalizados por persona.
 - **Clonación segura de permisos:** permite copiar roles/permisos a un usuario nuevo exigiendo datos personales únicos.
-- **Restricción crítica:** únicamente `super_admin` posee `system.code.manage` y puede asignar/revocar el rol `super_admin`.
+- **Restricción crítica:** únicamente `super_admin` posee `system.code.manage` y puede asignar/revocar o restablecer otro `super_admin`.
 
 ## 3. Autorizaciones Exclusivas de Dirección
 1. **Becas de alto porcentaje (`/finanzas` → `Becas`):**

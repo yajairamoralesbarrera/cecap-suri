@@ -48,15 +48,27 @@ it('forces newly created users with must_change_password=true to /cambiar-contra
         ->get('/panel')
         ->assertRedirect('/cambiar-contrasena');
 
+    // Al ingresar por primera vez, exigir correo de recuperación si aún no tiene uno
     $this->actingAs($newUser)
         ->post('/cambiar-contrasena', [
             'current_password' => 'TempClave2026!',
             'password' => 'NuevaSegura2026!',
             'password_confirmation' => 'NuevaSegura2026!',
         ])
+        ->assertSessionHasErrors('recovery_email');
+
+    $this->actingAs($newUser)
+        ->post('/cambiar-contrasena', [
+            'recovery_email' => 'sec.nueva.personal@gmail.com',
+            'current_password' => 'TempClave2026!',
+            'password' => 'NuevaSegura2026!',
+            'password_confirmation' => 'NuevaSegura2026!',
+        ])
         ->assertRedirect('/panel');
 
-    expect($newUser->fresh()->must_change_password)->toBeFalse();
+    $freshUser = $newUser->fresh();
+    expect($freshUser->must_change_password)->toBeFalse();
+    expect($freshUser->recovery_email)->toBe('sec.nueva.personal@gmail.com');
 });
 
 it('supports dual password recovery by personal data with rate limiting and audit trail', function () {
@@ -240,7 +252,8 @@ it('allows editing user email, phone, name, and roles in DirectionPage and syncs
         ->call('editUserAccess', $user->id)
         ->assertSet('edit_email', 'yajaira.morales@correo.cecap')
         ->assertSet('edit_linked_staff_id', $staff->id)
-        ->set('edit_email', 'yajaira.morales@cecap.or.cr')
+        ->set('edit_email', 'yajaira.morales@proyectosuri.org')
+        ->set('edit_recovery_email', 'yajaira.personal@gmail.com')
         ->set('edit_phone', '8777-1122')
         ->set('edit_roles', ['profesora', 'coordinador_categoria'])
         ->set('edit_reason', 'Corrección de correo institucional')
@@ -250,10 +263,84 @@ it('allows editing user email, phone, name, and roles in DirectionPage and syncs
     $user->refresh();
     $staff->refresh();
 
-    expect($user->email)->toBe('yajaira.morales@cecap.or.cr');
+    expect($user->email)->toBe('yajaira.morales@proyectosuri.org');
+    expect($user->recovery_email)->toBe('yajaira.personal@gmail.com');
     expect($user->phone)->toBe('8777-1122');
     expect($user->hasRole('coordinador_categoria'))->toBeTrue();
-    expect($staff->email)->toBe('yajaira.morales@cecap.or.cr');
+    expect($staff->email)->toBe('yajaira.morales@proyectosuri.org');
+    expect($staff->recovery_email)->toBe('yajaira.personal@gmail.com');
     expect($staff->phone)->toBe('8777-1122');
+});
+
+it('allows Dirección, Coordinadora Académica, and Asistente Administrativo to reset passwords to CeCap1234* and enforces @proyectosuri.org for staff', function () {
+    $superAdmin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+
+    $direccion = User::create([
+        'name' => 'Directora SURÍ',
+        'email' => 'directora@proyectosuri.org',
+        'password' => Hash::make('Original123!'),
+        'must_change_password' => false,
+        'is_active' => true,
+    ]);
+    $direccion->assignRole('direccion');
+
+    $coord = User::create([
+        'name' => 'Coordinadora Académica',
+        'email' => 'coordinacion@proyectosuri.org',
+        'password' => Hash::make('Original123!'),
+        'must_change_password' => false,
+        'is_active' => true,
+    ]);
+    $coord->assignRole('coordinacion_academica');
+
+    $asistente = User::create([
+        'name' => 'Asistente Administrativo',
+        'email' => 'asistente@proyectosuri.org',
+        'password' => Hash::make('Original123!'),
+        'must_change_password' => false,
+        'is_active' => true,
+    ]);
+    $asistente->assignRole('secretaria');
+
+    $profa = User::create([
+        'name' => 'Profesora Destino',
+        'email' => 'profa.destino@proyectosuri.org',
+        'recovery_email' => 'profa.personal@gmail.com',
+        'password' => Hash::make('ClaveAnterior99!'),
+        'must_change_password' => false,
+        'is_active' => true,
+    ]);
+    $profa->assignRole('profesora');
+
+    // Los 3 perfiles autorizados pueden borrar la clave y asignar automáticamente CeCap1234* desde /panel
+    foreach ([$direccion, $coord, $asistente] as $actor) {
+        $profa->update(['password' => Hash::make('OtraClave88!'), 'must_change_password' => false]);
+
+        Livewire::actingAs($actor)
+            ->test(\App\Livewire\PanelPage::class)
+            ->set('reset_user_id', $profa->id)
+            ->call('resetUserPassword')
+            ->assertHasNoErrors()
+            ->assertSee('CeCap1234*');
+
+        $profa->refresh();
+        expect(Hash::check('CeCap1234*', $profa->password))->toBeTrue();
+        expect($profa->must_change_password)->toBeTrue();
+    }
+
+    // Profesora NO puede borrar claves de otros usuarios
+    Livewire::actingAs($profa)
+        ->test(\App\Livewire\PanelPage::class)
+        ->set('reset_user_id', $asistente->id)
+        ->call('resetUserPassword')
+        ->assertForbidden();
+
+    // Rechazar dominio distinto a @proyectosuri.org al editar usuario interno
+    Livewire::actingAs($superAdmin)
+        ->test(DirectionPage::class)
+        ->call('editUserAccess', $profa->id)
+        ->set('edit_email', 'profa@gmail.com')
+        ->call('saveUserAccess')
+        ->assertHasErrors('edit_email');
 });
 

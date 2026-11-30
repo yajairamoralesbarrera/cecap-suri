@@ -27,6 +27,24 @@
 
         <form method="POST" action="{{ route('password.change.update') }}" class="space-y-4">
             @csrf
+            @php
+                $mustProvideRecovery = auth()->user()->must_change_password && empty(auth()->user()->recovery_email);
+            @endphp
+            <div>
+                <label for="recovery_email" class="block text-sm font-semibold text-slate-700 mb-1">
+                    Correo electrónico de recuperación {{ $mustProvideRecovery ? '*' : '(personal / respaldo)' }}
+                </label>
+                <input id="recovery_email"
+                       name="recovery_email"
+                       type="email"
+                       value="{{ old('recovery_email', auth()->user()->recovery_email) }}"
+                       @required($mustProvideRecovery)
+                       class="cecap-input"
+                       placeholder="nombre.personal@gmail.com">
+                <p class="mt-1 text-xs text-slate-500">
+                    Este correo alterno le permitirá recuperar su acceso si olvida su contraseña (distinto a {{ auth()->user()->email }}).
+                </p>
+            </div>
             <div>
                 <label for="current_password" class="block text-sm font-semibold text-slate-700 mb-1">Contraseña actual o temporal</label>
                 <div class="relative">

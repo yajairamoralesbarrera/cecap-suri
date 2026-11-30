@@ -74,11 +74,12 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input wire:model="new_user_name" type="text" required class="cecap-input" placeholder="Nombre completo *">
-                        <input wire:model="new_user_email" type="email" required class="cecap-input" placeholder="Correo institucional *">
+                        <input wire:model="new_user_email" type="email" required class="cecap-input" placeholder="Correo (@proyectosuri.org) *">
+                        <input wire:model="new_user_recovery_email" type="email" class="cecap-input sm:col-span-2" placeholder="Correo de recuperación personal (ej. nombre@gmail.com)">
                         <input wire:model="new_user_id_num" type="text" required class="cecap-input" placeholder="Cédula / DIMEX *">
                         <input wire:model="new_user_phone" type="tel" required class="cecap-input" placeholder="Teléfono *">
                         <div class="relative sm:col-span-2">
-                            <input id="new_user_password" wire:model="new_user_password" type="password" required class="cecap-input pr-12" placeholder="Contraseña temporal inicial (mín. 8) *">
+                            <input id="new_user_password" wire:model="new_user_password" type="password" required class="cecap-input pr-12" placeholder="Contraseña temporal inicial (CeCap1234*) *">
                             @include('partials.password-toggle', ['target' => 'new_user_password'])
                         </div>
                     </div>
@@ -134,7 +135,7 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input wire:model="clone_name" type="text" required class="cecap-input" placeholder="Nombre persona nueva *">
-                        <input wire:model="clone_email" type="email" required class="cecap-input" placeholder="Correo nuevo único *">
+                        <input wire:model="clone_email" type="email" required class="cecap-input" placeholder="Correo nuevo (@proyectosuri.org) *">
                         <input wire:model="clone_id_num" type="text" required class="cecap-input" placeholder="Cédula/DIMEX nueva *">
                         <input wire:model="clone_phone" type="tel" required class="cecap-input" placeholder="Teléfono nuevo *">
                         <div class="relative sm:col-span-2">
@@ -156,7 +157,13 @@
                 <tbody class="divide-y divide-slate-100">
                     @foreach($users as $u)
                         <tr wire:key="user-row-{{ $u->id }}" class="{{ $editingUserId === $u->id ? 'bg-slate-50/80' : '' }}">
-                            <td class="py-2.5 pr-3 font-semibold">{{ $u->name }}<div class="text-xs text-slate-500">{{ $u->email }} · {{ $u->identification_number }}</div></td>
+                            <td class="py-2.5 pr-3 font-semibold">
+                                {{ $u->name }}
+                                <div class="text-xs text-slate-500">{{ $u->email }} · {{ $u->identification_number }}</div>
+                                @if($u->recovery_email)
+                                    <div class="text-[11px] font-normal text-emerald-700">Recuperación: {{ $u->recovery_email }}</div>
+                                @endif
+                            </td>
                             <td class="py-2.5 pr-3 text-xs">
                                 <div class="font-semibold">{{ $u->role_labels }}</div>
                                 <div class="text-slate-500">{{ $u->uses_custom_permissions ? 'Permisos personalizados' : 'Permisos base del cargo' }}</div>
@@ -177,7 +184,7 @@
                                 <div class="flex flex-wrap gap-1.5">
                                     <button type="button" wire:click="editUserAccess({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Editar / Accesos</button>
                                     <button type="button" wire:click="applyBasePermissions({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Aplicar permisos base</button>
-                                    <button type="button" wire:click="issueTempPassword({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Clave temporal</button>
+                                    <button type="button" wire:click="issueTempPassword({{ $u->id }})" class="inline-flex min-h-9 items-center rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer">Restablecer clave (CeCap1234*)</button>
                                     <button type="button" wire:click="toggleUserActive({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">{{ $u->is_active ? 'Inactivar' : 'Reactivar' }}</button>
                                 </div>
                             </td>
@@ -189,21 +196,25 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <h3 class="text-sm sm:text-base font-bold text-brand-950">Editar Usuario, Roles y Permisos — {{ $u->name }}</h3>
-                                                <p class="text-xs text-slate-600">Actualiza datos de acceso (nombre, correo, cédula, teléfono), roles, categorías y permisos (cambio auditado).</p>
+                                                <p class="text-xs text-slate-600">Actualiza datos de acceso (nombre, correo @proyectosuri.org, correo de recuperación, cédula, teléfono), roles, categorías y permisos (cambio auditado).</p>
                                             </div>
                                             <button type="button" wire:click="cancelEditUserAccess" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
                                         </div>
 
                                         <div class="rounded-xl border border-brand-200 bg-white p-3.5 space-y-3">
                                             <div class="text-xs font-bold uppercase tracking-wide text-brand-900">Datos del Usuario</div>
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo *</label>
                                                     <input wire:model="edit_name" type="text" required class="cecap-input">
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Correo de acceso *</label>
-                                                    <input wire:model="edit_email" type="email" required class="cecap-input" placeholder="nombre@dominio.com">
+                                                    <input wire:model="edit_email" type="email" required class="cecap-input" placeholder="nombre@proyectosuri.org">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Correo de recuperación</label>
+                                                    <input wire:model="edit_recovery_email" type="email" class="cecap-input" placeholder="personal@gmail.com">
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Cédula / DIMEX</label>
@@ -217,7 +228,7 @@
                                             @if($edit_linked_staff_id)
                                                 <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-900 cursor-pointer">
                                                     <input type="checkbox" wire:model="edit_sync_collaborator" class="h-4 w-4 rounded text-emerald-700">
-                                                    <span>Sincronizar también el correo y teléfono en su expediente de Colaboradores</span>
+                                                    <span>Sincronizar también el correo institucional, correo de recuperación y teléfono en su expediente de Colaboradores</span>
                                                 </label>
                                             @endif
                                         </div>

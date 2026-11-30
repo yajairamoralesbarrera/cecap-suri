@@ -122,26 +122,27 @@ it('enforces Costa Rica staff legal separation (Planilla vs Servicios Profesiona
     $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
     $this->actingAs($admin);
 
-    // Profesora SIN atestados profesionales ni documento de identificación debe fallar
+    // Profesora SIN atestados profesionales, sin documento de identificación y con dominio ajeno debe fallar
     Livewire::test(StaffPage::class)
         ->set('staff_role_type', 'teacher')
         ->set('first_name', 'Karla')
         ->set('last_name', 'Ureña')
         ->set('identification_number', '1-9000-1111')
         ->set('birth_date', '1988-06-15')
-        ->set('email', 'karla.urena@cecap.or.cr')
+        ->set('email', 'karla.urena@gmail.com')
         ->set('phone', '8899-0011')
         ->call('createStaff')
-        ->assertHasErrors(['credentials_file', 'identification_file']);
+        ->assertHasErrors(['email', 'credentials_file', 'identification_file']);
 
-    // Profesora CON fecha de nacimiento, documento de identificación, atestados y contrato firmado pasa
+    // Profesora CON correo @proyectosuri.org, correo de recuperación, fecha de nacimiento, documento de identificación, atestados y contrato firmado pasa
     Livewire::test(StaffPage::class)
         ->set('staff_role_type', 'teacher')
         ->set('first_name', 'Karla')
         ->set('last_name', 'Ureña')
         ->set('identification_number', '1-9000-1111')
         ->set('birth_date', '1988-06-15')
-        ->set('email', 'karla.urena@cecap.or.cr')
+        ->set('email', 'karla.urena@proyectosuri.org')
+        ->set('recovery_email', 'karla.urena.personal@gmail.com')
         ->set('phone', '8899-0011')
         ->set('academic_degree', 'Licenciatura en Educación Técnica')
         ->set('specialty_1', 'Gastronomía')
@@ -157,6 +158,8 @@ it('enforces Costa Rica staff legal separation (Planilla vs Servicios Profesiona
         ->assertHasNoErrors();
 
     $member = StaffMember::where('identification_number', '1-9000-1111')->firstOrFail();
+    expect($member->email)->toBe('karla.urena@proyectosuri.org');
+    expect($member->recovery_email)->toBe('karla.urena.personal@gmail.com');
     expect($member->birth_date?->toDateString())->toBe('1988-06-15');
     expect($member->staff_role_type_label)->toBe('Profesora');
     expect($member->hiring_regime_label)->toBe('Planilla Laboral CR');
@@ -189,7 +192,7 @@ it('enforces Costa Rica staff legal separation (Planilla vs Servicios Profesiona
         'identification_type' => 'cedula_nacional',
         'identification_number' => '1-9000-2222',
         'birth_date' => '1991-04-10',
-        'email' => 'elena.salas@cecap.or.cr',
+        'email' => 'elena.salas@proyectosuri.org',
         'phone' => '8877-6655',
         'hiring_regime' => 'servicios_profesionales',
         'status' => 'activo',

@@ -32,8 +32,8 @@
             <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
                 @csrf
                 <div>
-                    <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Correo electrónico registrado</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}" required class="cecap-input" placeholder="nombre@cecap.or.cr">
+                    <label for="email" class="block text-sm font-semibold text-slate-700 mb-1">Correo institucional o de recuperación</label>
+                    <input id="email" name="email" type="email" value="{{ old('email') }}" required class="cecap-input" placeholder="nombre@proyectosuri.org o correo alterno">
                 </div>
                 <button type="submit" class="cecap-btn-primary w-full">Enviar Enlace de Recuperación</button>
             </form>
