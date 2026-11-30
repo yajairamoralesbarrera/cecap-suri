@@ -46,5 +46,22 @@ Permite actualizar **Finanzas y Caja** directamente con los reportes del sistema
 - **Reverso auditado:** los recibos nunca se eliminan físicamente. Use **`Reversar`** inline indicando el motivo formal → el recibo queda en historial como `REVERSADO` y se restituye el saldo al cargo original.
 - **Morosidad parametrizable:** las mensualidades vencen el día configurado (defecto **día 15**) y aplican un recargo parametrizable (defecto **10%**) **una sola vez sobre mes vencido**, nunca de forma acumulativa ni sobre la matrícula.
 
+## 6. Control Mensual IMAS y Cartas Mensuales de Asistencia (`/imas`)
+Módulo dedicado para controlar mensualmente, por alumna patrocinada por el **IMAS**, todos los depósitos que el IMAS acredita en la cuenta bancaria de CeCap SURÍ y emitir la carta mensual de asistencia:
+1. **Matriz Mensual por Alumna (`Matriz Mensual por Alumna`):**
+   - Seleccione **Mes**, **Año**, y opcionalmente filtre por **Curso** o busque por nombre/cédula.
+   - Muestra en columnas los **9 rubros oficiales**: **Matrícula**, **Mensualidades**, **Seminarios**, **Talleres**, **Equipos**, **Materiales**, **Seguro de Accidentes**, **Graduación** y **Otros**, junto con los totales abonados, montos pendientes por recibir y el `%` de asistencia del mes.
+   - Si una alumna aún no tiene patrocinador IMAS asignado, puede vincularla directamente desde el selector superior **`+ Vincular alumna al control IMAS...`**.
+   - Pulse **`Descargar Excel Mensual (.xlsx)`** para obtener el reporte consolidado de 3 hojas (`Matriz Mensual IMAS`, `Detalle de Abonos` y `Resumen por Rubro`).
+2. **Registrar Abonos IMAS (`+ Registrar Abono IMAS (9 Rubros)`):**
+   - Seleccione la alumna, curso asociado, fecha de depósito, referencia bancaria / oficio IMAS y estado (`Abonado en cuenta SURÍ`, `Aprobado / Pendiente de abono` o `Abono parcial`).
+   - Ingrese montos en uno o varios de los **9 rubros** a la vez (si usa **Otros**, el detalle del concepto es obligatorio).
+   - **Integración opcional con Finanzas y Caja:** si marca la casilla **`Aplicar Matrícula y Mensualidades en Finanzas y Caja`**, SIGECAP emite automáticamente el recibo de Caja rebajando los cargos pendientes de la alumna. Déjela desmarcada si ese depósito ya se importó desde Xero.
+3. **Historial y Anulación Auditada (`Historial de Abonos`):**
+   - Permite filtrar por rubro y estado. Bajo la política de cero borrado físico, un error solo se corrige mediante **`Anular`** con motivo obligatorio.
+4. **Cartas Mensuales de Asistencia IMAS (`Cartas Mensuales de Asistencia IMAS`):**
+   - Calcula automáticamente el nivel real de asistencia de cada alumna IMAS para el mes seleccionado (sesiones totales, presentes, tardías, justificadas, ausentes, `%` del mes y sesiones de Habilidades Blandas).
+   - Permite agregar observaciones institucionales (`Obs.`), marcar la entrega mensual (`Marcar entregada`), generar la **`Carta PDF`** individual (con consecutivo `IMAS-YYYY-MM-NNNN` y firmas de Directora + Coordinadora Académica), o descargar **`Descargar Lote Completo del Mes (PDF)`** con **1 hoja tamaño Carta por alumna** lista para imprimir y entregar.
+
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

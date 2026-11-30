@@ -13,6 +13,7 @@ use App\Livewire\DirectionPage;
 use App\Livewire\DocumentsPage;
 use App\Livewire\FinancePage;
 use App\Livewire\GraduationPage;
+use App\Livewire\ImasPage;
 use App\Livewire\PanelPage;
 use App\Livewire\PublicEnrollmentPage;
 use App\Livewire\QueriesPage;
@@ -63,6 +64,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admisiones', AdmissionsPage::class)->middleware(['module.enabled:admisiones', 'cecap.perm:admisiones.view'])->name('admisiones');
         Route::get('/seguimiento', TrackingPage::class)->middleware(['module.enabled:seguimiento', 'cecap.perm:seguimiento.view'])->name('seguimiento');
         Route::get('/finanzas', FinancePage::class)->middleware(['module.enabled:finanzas', 'cecap.perm:finanzas.view'])->name('finanzas');
+        Route::get('/imas', ImasPage::class)->middleware(['module.enabled:imas', 'cecap.perm:imas.view'])->name('imas');
         Route::get('/graduacion', GraduationPage::class)->middleware(['module.enabled:graduacion', 'cecap.perm:graduacion.view'])->name('graduacion');
         Route::get('/personal', StaffPage::class)->middleware(['module.enabled:personal', 'cecap.perm:personal.view'])->name('personal');
         Route::get('/actividades', ActivitiesPage::class)->middleware(['module.enabled:actividades', 'cecap.perm:actividades.view'])->name('actividades');
@@ -81,6 +83,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/finanzas/pagadores/excel', [ExportController::class, 'exportPayersExcel'])
             ->middleware(['module.enabled:finanzas', 'cecap.perm:finanzas.view'])
             ->name('finanzas.payers.excel');
+        Route::get('/imas/exportar/excel', [ExportController::class, 'exportImasExcel'])
+            ->middleware(['module.enabled:imas', 'cecap.perm:imas.view'])
+            ->name('imas.export.excel');
 
         // Adjuntos privados protegidos
         Route::get('/adjuntos/{uuid}', [AttachmentController::class, 'download'])->name('attachments.download');
@@ -90,6 +95,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pdf/recibo/{receipt}', [DocumentPdfController::class, 'paymentReceipt'])->name('pdf.recibo');
         Route::get('/pdf/habilidades-blandas/{student}', [DocumentPdfController::class, 'softSkillsCertificate'])->name('pdf.habilidades');
         Route::get('/pdf/habilidades-blandas-curso/{edition}', [DocumentPdfController::class, 'courseSoftSkillsLetters'])->name('pdf.habilidades-curso');
+        Route::get('/pdf/imas/carta-asistencia/{student}', [DocumentPdfController::class, 'imasMonthlyAttendanceLetter'])->name('pdf.imas.carta-asistencia');
+        Route::get('/pdf/imas/cartas-mes', [DocumentPdfController::class, 'imasMonthlyAttendanceLettersBatch'])->name('pdf.imas.cartas-mes');
         Route::get('/pdf/acta-grado/{graduation}', [DocumentPdfController::class, 'graduationAct'])->name('pdf.acta');
         Route::get('/pdf/diploma/{graduation}', [DocumentPdfController::class, 'diploma'])->name('pdf.diploma');
         Route::get('/pdf/diploma-excelencia/{graduation}', [DocumentPdfController::class, 'excellenceDiploma'])->name('pdf.diploma-excelencia');

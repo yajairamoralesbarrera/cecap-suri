@@ -36,6 +36,7 @@
 | `EnrollmentService` | Preinscripción pública/presencial, validación de género y nivel educativo, lista de espera, confirmación con plan de cobros, rechazos auditados y reapertura |
 | `FinanceService` | Planes de cobro (día de vencimiento parametrizable), recargo único de morosidad (`late_fee_percent`), becas con umbral de Dirección (`scholarship_direction_approval_threshold`), distribución por prelación (`1.º Matrícula → 2.º Mensualidad más antigua`), recibos `REC-YYYY-NNNNN` y reversos |
 | `XeroImportService` | Lectura de reportes nativos de **Xero** (`Account Transactions` y `Paid Invoices` en `.xlsx`/`.csv`), conciliación por matrícula/cédula/nombre, detección de patrocinantes/método y protección anti-duplicados por `payment_receipts.external_reference` |
+| `ImasService` | Control mensual de abonos **IMAS** a cuenta SURÍ por alumna en **9 rubros** (`imas_disbursements`), integración opcional a Caja, matriz mensual, cálculo de asistencia mensual y emisión/trazabilidad de Cartas Mensuales de Asistencia (`imas_monthly_letters`) |
 | `GraduationService` | Elegibilidad académica y financiera, flujo en 2 pasos (`borrador` → `emitido`), regla estricta de **1 Acta por cohorte** y **1 Asiento único por alumna**, cálculo automático de **Excelencia Académica** (`is_academic_excellence`) y elegibilidad para **Carta de Habilidades Blandas** (`soft_skills_min_attendance_percent`) |
 | `StaffPayrollService` | Cálculos legales Costa Rica: Planilla Laboral (CCSS 10.67%, BP 1%, Renta, Aguinaldo y Vacaciones) vs Servicios Profesionales (clave Hacienda 50 dígitos + IVA) |
 | `AttachmentService` | Almacenamiento privado en `storage/app/private/attachments`, huella SHA-256, versionado y archivado lógico |
@@ -57,12 +58,13 @@ Implementado en `InstitutionSetting`:
 | **Diploma de Excelencia Académica** | Directora | Coordinadora del Curso / Área | Carta Horizontal colores SURÍ (1 hoja / alumna) |
 | **Diplomas del Curso (Lote PDF)** | Directora | Coordinadora del Curso / Área | Carta Horizontal (**1 hoja exacta por diploma**) |
 | **Carta de Habilidades Blandas** (individual y lote por curso) | Directora | Coordinadora Académica | Carta Vertical (**1 hoja por alumna**) |
+| **Carta Mensual de Asistencia IMAS** (individual y lote del mes) | Directora | Coordinadora Académica | Carta Vertical (**1 hoja por alumna**) |
 
 ---
 
 ## 5. Pruebas Automatizadas
 Suite **Pest 4** ejecutada exclusivamente sobre la BD aislada `cecap_testing` (`phpunit.xml`):
-- 13 suites en `tests/Feature/` cubriendo gobernanza, seguridad, sin borrado físico, académico/GiST, admisiones/patrocinantes, asistencia, evaluaciones/rectificaciones, habilidades blandas, finanzas/becas/morosidad/prelación, **importación Xero**, graduación/excelencia/lotes PDF, personal CR y panel interactivo.
+- 14 suites en `tests/Feature/` cubriendo gobernanza, seguridad, sin borrado físico, académico/GiST, admisiones/patrocinantes, asistencia, evaluaciones/rectificaciones, habilidades blandas, finanzas/becas/morosidad/prelación, **importación Xero**, **Control IMAS y Cartas Mensuales**, graduación/excelencia/lotes PDF, personal CR y panel interactivo.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

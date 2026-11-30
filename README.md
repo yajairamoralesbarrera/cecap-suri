@@ -17,7 +17,7 @@ Sistema integral de gestión académica, admisiones, seguimiento estudiantil, fi
 - **Base de Datos:** PostgreSQL 16 (`pgcrypto`, `btree_gist`, `ON DELETE RESTRICT`, triggers `BEFORE DELETE` y append-only)
 - **Documentos PDF, Excel y QR:** DomPDF (`barryvdh/laravel-dompdf`), `bacon/bacon-qr-code`, lector/escritor nativo `.xlsx` (`ZipArchive` + `SimpleXML`), visor PDF modal seguro (`Blob` / `?vista=html`)
 - **Frontend y PWA:** Tailwind CSS v4 (`@tailwindcss/vite`), Vite 8, `/manifest.webmanifest` dinámico, `/sw.js` con bypass para PDFs y exclusión transaccional
-- **Pruebas Automatizadas:** Pest 4 (13 suites en BD aislada `cecap_testing`) + Playwright E2E
+- **Pruebas Automatizadas:** Pest 4 (14 suites en BD aislada `cecap_testing`) + Playwright E2E
 
 ## Principios de Integridad y Seguridad
 - **Sin Borrado Físico:** FKs `ON DELETE RESTRICT`, trait `PreventsPhysicalDeletion` y triggers PostgreSQL `BEFORE DELETE` en tablas operativas y `BEFORE UPDATE OR DELETE` en tablas inmutables (`audit_logs`, `financial_ledger_entries`, `student_lifecycle_events`).
@@ -35,6 +35,7 @@ Sistema integral de gestión académica, admisiones, seguimiento estudiantil, fi
 | `/admisiones` | Cola de admisiones, matrícula presencial paso a paso, **Patrocinante (IMAS)** y `%` de beca, sobrecupo/lista de espera/rechazos auditados, adjuntos privados SHA-256 y edición controlada |
 | `/seguimiento` | Asistencia móvil por materia/módulo versionada, evaluaciones y calificaciones por lote con **Rectificación inline**, y **Asistencia Semanal y Evaluaciones de Habilidades Blandas** (con exportación Excel) |
 | `/finanzas` | Planes de cobro, becas con **umbral parametrizable de autorización de Dirección** (defecto 80%), **Pagadores/Patrocinantes** con reporte Excel de 3 hojas, **Morosidad parametrizable** (día 15 y 10% una sola vez), Caja con **prelación estricta** (`1.º Matrícula → 2.º Mensualidad más antigua`), reversos auditados e **Importador nativo de Xero (`.xlsx` / `.csv`)** con vista previa y control anti-duplicados |
+| `/imas` | **Control Mensual IMAS:** seguimiento mensual por alumna patrocinada de los abonos IMAS a cuenta SURÍ en **9 rubros** (Matrícula, Mensualidades, Seminarios, Talleres, Equipos, Materiales, Seguro de Accidentes, Graduación y Otros con detalle), aplicación opcional a Finanzas y Caja, anulación auditada (cero borrado físico), exportación Excel (`.xlsx`) de 3 hojas y **Cartas Mensuales de Asistencia IMAS** en PDF individual o en lote (1 hoja tamaño Carta por alumna) |
 | `/graduacion` | Flujo en 2 pasos (**Aprobar por alumna en borrador → Envío Definitivo**), **1 Acta oficial por curso/cohorte** con **1 Asiento único por alumna**, consecutivos históricos manuales, **Diploma de Excelencia Académica** automático al mejor promedio (colores SURÍ), **Plantillas gráficas por curso**, **Diplomas del Curso PDF** (1 hoja por alumna), y **Carta de Habilidades Blandas** (individual y en lote por curso, 1 hoja por alumna, con `%` mínimo parametrizable y firmas de Directora + Coordinadora Académica) |
 | `/personal` | Atestados profesionales obligatorios para Profesoras, separación legal CR Planilla Laboral (CCSS/BP/Renta/Aguinaldo/Vacaciones) vs Servicios Profesionales (clave Hacienda 50 dígitos + IVA), contratos y comprobantes PDF |
 | `/actividades` | Talleres institucionales, inscripción de alumnas/externas y control de asistencia |

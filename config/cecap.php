@@ -60,6 +60,7 @@ return [
         'admisiones' => 'Admisiones y Matrícula',
         'seguimiento' => 'Seguimiento Académico',
         'finanzas' => 'Finanzas y Caja',
+        'imas' => 'Control IMAS',
         'graduacion' => 'Graduación y Diplomas',
         'personal' => 'Colaboradores',
         'actividades' => 'Talleres y Actividades',

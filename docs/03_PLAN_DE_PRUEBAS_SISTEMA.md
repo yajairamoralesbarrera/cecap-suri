@@ -23,6 +23,7 @@ Ejecutar con `./vendor/bin/pest`:
 | `SoftSkillsWeeklyAttendanceAndWorkshopsTest` | Control semanal transversal de Habilidades Blandas y talleres institucionales |
 | `FinanceCashierAndScholarshipApprovalTest` | Cambio limpio de alumna en Caja, umbral parametrizable de beca (Dirección), Excel 3 hojas de Pagadores, morosidad única (día 15 / 10%) y prelación estricta Matrícula → Mensualidad más antigua |
 | `XeroPaymentImportTest` | Lectura de reportes Xero `.csv` (`Account Transactions`) y `.xlsx` (`Paid Invoices`), conciliación automática/manual, prelación estricta y bloqueo anti-duplicados |
+| `ImasControlModuleTest` | Control RBAC en `/imas`, registro multi-rubro mensual (9 rubros incluyendo Otros con detalle obligatorio), matriz por alumna, integración opcional con Finanzas y Caja, anulación auditada sin borrado físico, Cartas Mensuales de Asistencia IMAS (individual + lote PDF 1 hoja/alumna) y exportación Excel `.xlsx` |
 | `GraduationRosterAndConsecutivesTest` | Consecutivos históricos, flujo 2 pasos (borrador → envío definitivo), 1 Acta por curso, Diploma de Excelencia SURÍ, plantillas por curso, **Diplomas del Curso PDF** (lote), **Carta de Habilidades Blandas** (mínimo parametrizable, firmas Directora + Coordinadora Académica y lote por curso) |
 | `PanelMetricDrilldownTest` | 8 tarjetas KPI clicables en `/panel` con detalle en vivo por módulo y control de permisos |
 | `TrackingFinanceGraduationAndStaffCrTest` | Integración transversal Finanzas/Becas/Recibos/Reversos, Personal CR (Planilla vs Servicios Profesionales 50 dígitos), PWA manifest/SW y CSV UTF-8 BOM |
@@ -33,7 +34,7 @@ Ejecutar con `./vendor/bin/pest`:
 - 100% de suites Pest en verde (`0` fallos).
 - `npm run build` sin errores y activos compilados en `public/build`.
 - Todas las migraciones aplicadas sin pérdida de datos (`php artisan migrate:status`).
-- Validación de impresión en 1 hoja exacta por alumna en **Diplomas del Curso PDF** (carta horizontal) y **Cartas de Habilidades Blandas PDF** (carta vertical).
+- Validación de impresión en 1 hoja exacta por alumna en **Diplomas del Curso PDF** (carta horizontal), **Cartas de Habilidades Blandas PDF** (carta vertical) y **Cartas Mensuales de Asistencia IMAS PDF** (carta vertical).
 - Verificación pública QR (`/verificar/{token}`) accesible vía HTTPS en producción.
 
 ---

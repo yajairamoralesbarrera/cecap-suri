@@ -41,6 +41,10 @@ class RolesAndPermissionsSeeder extends Seeder
         'finanzas.payments.collect',
         'finanzas.payments.reverse',
 
+        // Control IMAS
+        'imas.view',
+        'imas.manage',
+
         // Graduación y Diplomas
         'graduacion.view',
         'graduacion.manage',
@@ -97,6 +101,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'admisiones.exceptions.authorize',
             'seguimiento.view',
             'finanzas.view',
+            'imas.view',
+            'imas.manage',
             'graduacion.view',
             'actividades.view',
             'actividades.manage',
@@ -115,6 +121,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'finanzas.scholarships.manage',
             'finanzas.payments.collect',
             'finanzas.payments.reverse',
+            'imas.view',
+            'imas.manage',
             'personal.view',
             'personal.payroll.manage',
             'documentos.view',
@@ -134,6 +142,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'seguimiento.grades.manage',
             'seguimiento.grades.rectify',
             'seguimiento.soft_skills.manage',
+            'imas.view',
             'graduacion.view',
             'graduacion.manage',
             'personal.view',

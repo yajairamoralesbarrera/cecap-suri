@@ -617,4 +617,150 @@ class ExportController extends Controller
             ]);
         });
     }
+
+    public function exportImasExcel(Request $request, \App\Services\ImasService $imasService): Response
+    {
+        abort_unless($request->user()->hasEffectivePermission('imas.view'), 403);
+
+        $year = max(2020, min(2100, (int) $request->query('year', now()->year)));
+        $month = max(1, min(12, (int) $request->query('month', now()->month)));
+        $courseId = $request->filled('course_id') ? (int) $request->query('course_id') : null;
+        $search = $request->filled('search') ? (string) $request->query('search') : null;
+
+        $matrix = $imasService->monthlyMatrix($year, $month, $courseId, $search);
+        $categories = \App\Models\ImasDisbursement::CATEGORIES;
+        $periodLabel = \App\Services\ImasService::periodLabel($year, $month);
+
+        $matrixRows = [];
+        foreach ($matrix['rows'] as $row) {
+            /** @var Student $st */
+            $st = $row['student'];
+            $att = $row['attendance'];
+            $line = [
+                $st->student_code,
+                $st->full_name,
+                $st->identification_number,
+                $row['course_name'],
+                $row['edition_name'],
+            ];
+            foreach (array_keys($categories) as $catKey) {
+                $line[] = (float) ($row['by_category'][$catKey] ?? 0.0);
+            }
+            $line[] = $row['other_descriptions'] ?: '—';
+            $line[] = (float) $row['approved_total'];
+            $line[] = (float) $row['deposited_total'];
+            $line[] = (float) $row['pending_total'];
+            $line[] = $att['total_sessions'] > 0 ? (float) $att['attendance_percent'] : 0.0;
+            $line[] = $att['level_label'];
+            $line[] = $row['letter']?->letter_number ?? 'Pendiente';
+            $line[] = $row['letter']?->delivered_at?->format('d/m/Y') ?? 'No entregada';
+
+            $matrixRows[] = $line;
+        }
+
+        // Fila totalizadora
+        $totalLine = ['TOTALES', $periodLabel, '', '', ''];
+        foreach (array_keys($categories) as $catKey) {
+            $totalLine[] = (float) ($matrix['categoryTotals'][$catKey] ?? 0.0);
+        }
+        $totalLine[] = '';
+        $totalLine[] = (float) $matrix['kpis']['approved_total'];
+        $totalLine[] = (float) $matrix['kpis']['deposited_total'];
+        $totalLine[] = (float) $matrix['kpis']['pending_total'];
+        $totalLine[] = '';
+        $totalLine[] = '';
+        $totalLine[] = sprintf('%d/%d', $matrix['kpis']['letters_issued'], $matrix['kpis']['students_count']);
+        $totalLine[] = sprintf('%d entregadas', $matrix['kpis']['letters_delivered']);
+        $matrixRows[] = $totalLine;
+
+        $detailRows = [];
+        foreach ($matrix['disbursements'] as $d) {
+            $detailRows[] = [
+                $d->deposit_date?->format('d/m/Y') ?? 'Pendiente',
+                sprintf('%04d-%02d', $d->period_year, $d->period_month),
+                $d->student?->student_code ?? '',
+                $d->student?->full_name ?? '',
+                $d->student?->identification_number ?? '',
+                $d->enrollment?->edition?->course?->name ?? '—',
+                $d->category_label,
+                $d->concept ?? '',
+                (float) $d->approved_amount,
+                (float) $d->deposited_amount,
+                (float) $d->pending_difference,
+                $d->bank_reference ?? '',
+                $d->imas_file_number ?? '',
+                $d->status_label,
+                $d->linkedReceipt?->receipt_number ?? '',
+                $d->recorder?->name ?? 'Sistema',
+                $d->notes ?? '',
+            ];
+        }
+
+        $rubroRows = [];
+        $activeDisb = $matrix['disbursements']->where('status', '!=', 'anulado');
+        foreach ($categories as $catKey => $catLabel) {
+            $catGroup = $activeDisb->where('category', $catKey);
+            $rubroRows[] = [
+                $catLabel,
+                $catGroup->count(),
+                round((float) $catGroup->sum('approved_amount'), 2),
+                round((float) $catGroup->sum('deposited_amount'), 2),
+                round(max(0.0, (float) $catGroup->sum('approved_amount') - (float) $catGroup->sum('deposited_amount')), 2),
+            ];
+        }
+
+        $binary = SimpleXlsxWriter::build([
+            [
+                'title' => 'Matriz Mensual IMAS',
+                'headers' => array_merge(
+                    ['Código', 'Alumna', 'Identificación', 'Curso', 'Cohorte'],
+                    array_values($categories),
+                    ['Detalle Otros', 'Total Aprobado (₡)', 'Total Abonado (₡)', 'Pendiente (₡)', '% Asistencia Mes', 'Nivel Asistencia', 'N.° Carta IMAS', 'Entrega Carta']
+                ),
+                'rows' => $matrixRows,
+            ],
+            [
+                'title' => 'Detalle de Abonos',
+                'headers' => [
+                    'Fecha Depósito',
+                    'Período',
+                    'Código Alumna',
+                    'Alumna',
+                    'Identificación',
+                    'Curso',
+                    'Rubro IMAS',
+                    'Concepto / Detalle',
+                    'Aprobado (₡)',
+                    'Abonado (₡)',
+                    'Diferencia (₡)',
+                    'Ref. Bancaria / Oficio',
+                    'Expediente IMAS',
+                    'Estado',
+                    'Recibo Caja Vinculado',
+                    'Registrado por',
+                    'Observaciones',
+                ],
+                'rows' => $detailRows,
+            ],
+            [
+                'title' => 'Resumen por Rubro',
+                'headers' => ['Rubro IMAS', 'Movimientos', 'Aprobado (₡)', 'Abonado (₡)', 'Pendiente (₡)'],
+                'rows' => $rubroRows,
+            ],
+        ]);
+
+        AuditService::log('imas.excel_exported', 'imas', null, null, [
+            'period' => sprintf('%04d-%02d', $year, $month),
+            'students' => $matrix['kpis']['students_count'],
+            'movements' => count($detailRows),
+        ]);
+
+        $filename = sprintf('sigecap_control_imas_%04d_%02d.xlsx', $year, $month);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
 }

@@ -179,6 +179,16 @@ class Student extends Model
         ];
     }
 
+    public function imasDisbursements(): HasMany
+    {
+        return $this->hasMany(ImasDisbursement::class)->latest('period_year')->latest('period_month')->latest('id');
+    }
+
+    public function imasMonthlyLetters(): HasMany
+    {
+        return $this->hasMany(ImasMonthlyLetter::class)->latest('period_year')->latest('period_month');
+    }
+
     public function hasImasSponsor(): bool
     {
         $sponsor = $this->relationLoaded('sponsorPayer')
@@ -213,6 +223,10 @@ class Student extends Model
             ->exists();
 
         if ($hasImasCharge) {
+            return true;
+        }
+
+        if ($this->imasDisbursements()->where('status', '!=', 'anulado')->exists()) {
             return true;
         }
 
