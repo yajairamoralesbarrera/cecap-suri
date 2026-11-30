@@ -30,6 +30,11 @@ class InstitutionSetting extends Model
         'scholarship_direction_approval_threshold',
         'late_fee_percent',
         'monthly_due_day',
+        'graduation_current_tomo',
+        'graduation_current_folio',
+        'graduation_next_asiento',
+        'graduation_act_prefix',
+        'graduation_next_act_number',
         'enabled_modules',
         'receipt_prefix',
         'diploma_footer_text',
@@ -46,6 +51,8 @@ class InstitutionSetting extends Model
             'scholarship_direction_approval_threshold' => 'decimal:2',
             'late_fee_percent' => 'decimal:2',
             'monthly_due_day' => 'integer',
+            'graduation_next_asiento' => 'integer',
+            'graduation_next_act_number' => 'integer',
             'enabled_modules' => 'array',
         ];
     }
@@ -77,6 +84,11 @@ class InstitutionSetting extends Model
                 'scholarship_direction_approval_threshold' => 80.00,
                 'late_fee_percent' => 10.00,
                 'monthly_due_day' => 15,
+                'graduation_current_tomo' => 'I',
+                'graduation_current_folio' => '01',
+                'graduation_next_asiento' => 1,
+                'graduation_act_prefix' => 'ACTA',
+                'graduation_next_act_number' => 1,
                 'enabled_modules' => json_encode(array_fill_keys(array_keys(config('cecap.modules', [])), true)),
                 'receipt_prefix' => 'REC',
             ];
@@ -108,6 +120,28 @@ class InstitutionSetting extends Model
         $value = (int) ($this->monthly_due_day ?? 15);
 
         return max(1, min(28, $value ?: 15));
+    }
+
+    /**
+     * @return array{tomo: string, folio: string, asiento: string, next_asiento_int: int, act_prefix: string, next_act_int: int, act_number: string}
+     */
+    public function graduationBookConsecutives(): array
+    {
+        $tomo = trim((string) ($this->graduation_current_tomo ?: 'I')) ?: 'I';
+        $folio = trim((string) ($this->graduation_current_folio ?: '01')) ?: '01';
+        $nextAsiento = max(1, (int) ($this->graduation_next_asiento ?: 1));
+        $prefix = strtoupper(trim((string) ($this->graduation_act_prefix ?: 'ACTA'))) ?: 'ACTA';
+        $nextAct = max(1, (int) ($this->graduation_next_act_number ?: 1));
+
+        return [
+            'tomo' => $tomo,
+            'folio' => $folio,
+            'asiento' => str_pad((string) $nextAsiento, 3, '0', STR_PAD_LEFT),
+            'next_asiento_int' => $nextAsiento,
+            'act_prefix' => $prefix,
+            'next_act_int' => $nextAct,
+            'act_number' => sprintf('%s-%s-%04d', $prefix, now()->format('Y'), $nextAct),
+        ];
     }
 
     public static function clearCache(): void

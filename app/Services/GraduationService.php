@@ -59,7 +59,8 @@ class GraduationService
         ?int $templateId = null,
         bool $solvencyException = false,
         ?string $solvencyExceptionReason = null,
-        ?User $actor = null
+        ?User $actor = null,
+        ?string $actNumber = null
     ): GraduationRecord {
         $actor ??= Auth::user();
         $eval = $this->evaluateEligibility($enrollment);
@@ -99,24 +100,37 @@ class GraduationService
             }
         }
 
+        $cleanTomo = trim($tomo);
+        $cleanFolio = trim($folio);
+        $cleanAsiento = trim($asiento);
+
         $duplicate = GraduationRecord::query()
-            ->where('tomo', trim($tomo))
-            ->where('folio', trim($folio))
-            ->where('asiento', trim($asiento))
+            ->where('tomo', $cleanTomo)
+            ->where('folio', $cleanFolio)
+            ->where('asiento', $cleanAsiento)
             ->exists();
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'asiento' => sprintf('Ya existe un acta registrada en Tomo %s, Folio %s, Asiento %s.', $tomo, $folio, $asiento),
+                'asiento' => sprintf('Ya existe un acta registrada en Tomo %s, Folio %s, Asiento %s.', $cleanTomo, $cleanFolio, $cleanAsiento),
+            ]);
+        }
+
+        $finalActNumber = filled($actNumber) ? trim((string) $actNumber) : GraduationRecord::nextActNumber();
+
+        if (GraduationRecord::query()->where('act_number', $finalActNumber)->exists()) {
+            throw ValidationException::withMessages([
+                'act_number' => sprintf('Ya existe una graduación registrada con el N.° de Acta "%s". Indique un número distinto.', $finalActNumber),
             ]);
         }
 
         return DB::transaction(function () use (
             $enrollment,
             $eval,
-            $tomo,
-            $folio,
-            $asiento,
+            $cleanTomo,
+            $cleanFolio,
+            $cleanAsiento,
+            $finalActNumber,
             $graduationDate,
             $templateId,
             $solvencyException,
@@ -137,10 +151,10 @@ class GraduationService
                 'solvency_exception_authorized' => $solvencyException && ! $eval['is_solvent'],
                 'solvency_exception_reason' => $solvencyException ? $solvencyExceptionReason : null,
                 'solvency_exception_by' => $solvencyException ? $actor?->id : null,
-                'tomo' => trim($tomo),
-                'folio' => trim($folio),
-                'asiento' => trim($asiento),
-                'act_number' => GraduationRecord::nextActNumber(),
+                'tomo' => $cleanTomo,
+                'folio' => $cleanFolio,
+                'asiento' => $cleanAsiento,
+                'act_number' => $finalActNumber,
                 'graduation_date' => $graduationDate,
                 'status' => 'emitido',
                 'issued_by' => $actor?->id ?? 1,
@@ -149,6 +163,29 @@ class GraduationService
             $oldStatus = $enrollment->status;
             $enrollment->update(['status' => 'graduada']);
             $enrollment->student->update(['status' => 'graduada']);
+
+            // Avanzar automáticamente los consecutivos del libro de graduaciones si el asiento/acta actual los alcanzó o superó
+            $setting = InstitutionSetting::query()->first();
+            if ($setting) {
+                $updates = [
+                    'graduation_current_tomo' => $cleanTomo,
+                    'graduation_current_folio' => $cleanFolio,
+                ];
+                if (preg_match('/(\d+)$/', $cleanAsiento, $mAs)) {
+                    $asInt = (int) $mAs[1];
+                    if ($asInt >= (int) ($setting->graduation_next_asiento ?? 1)) {
+                        $updates['graduation_next_asiento'] = $asInt + 1;
+                    }
+                }
+                if (preg_match('/(\d+)$/', $finalActNumber, $mAct)) {
+                    $actInt = (int) $mAct[1];
+                    if ($actInt >= (int) ($setting->graduation_next_act_number ?? 1)) {
+                        $updates['graduation_next_act_number'] = $actInt + 1;
+                    }
+                }
+                $setting->update($updates);
+                InstitutionSetting::clearCache();
+            }
 
             StudentLifecycleEvent::create([
                 'student_id' => $enrollment->student_id,

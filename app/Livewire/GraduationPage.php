@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Models\CourseEdition;
 use App\Models\DiplomaTemplate;
 use App\Models\Enrollment;
 use App\Models\GraduationRecord;
+use App\Models\InstitutionSetting;
 use App\Services\AuditService;
 use App\Services\GraduationService;
 use Illuminate\Support\Facades\Auth;
@@ -21,10 +23,15 @@ class GraduationPage extends Component
 
     public ?string $feedback = null;
 
-    // Emisión de acta y diploma
-    public ?int $enrollment_id = null;
+    // Filtro por curso / cohorte para listar todas las alumnas y aprobar por excepción
+    public int|string|null $selected_edition_id = '';
 
-    public ?int $template_id = null;
+    // Emisión inline de acta y diploma
+    public int|string|null $enrollment_id = null;
+
+    public int|string|null $template_id = null;
+
+    public string $act_number = '';
 
     public string $tomo = 'I';
 
@@ -37,6 +44,19 @@ class GraduationPage extends Component
     public bool $solvency_exception = false;
 
     public string $solvency_exception_reason = '';
+
+    // Configuración / actualización de consecutivos históricos del libro
+    public bool $showConsecutivesPanel = false;
+
+    public string $cfg_tomo = 'I';
+
+    public string $cfg_folio = '01';
+
+    public int|string $cfg_next_asiento = 1;
+
+    public string $cfg_act_prefix = 'ACTA';
+
+    public int|string $cfg_next_act_number = 1;
 
     // Plantilla gráfica de diploma
     public string $tpl_name = '';
@@ -61,6 +81,22 @@ class GraduationPage extends Component
     {
         $this->graduation_date = now()->toDateString();
         $this->template_id = DiplomaTemplate::where('is_default', true)->value('id');
+        $this->loadConsecutivesFromSettings();
+    }
+
+    protected function loadConsecutivesFromSettings(): void
+    {
+        $cfg = InstitutionSetting::current()->graduationBookConsecutives();
+        $this->cfg_tomo = $cfg['tomo'];
+        $this->cfg_folio = $cfg['folio'];
+        $this->cfg_next_asiento = $cfg['next_asiento_int'];
+        $this->cfg_act_prefix = $cfg['act_prefix'];
+        $this->cfg_next_act_number = $cfg['next_act_int'];
+
+        $this->tomo = $cfg['tomo'];
+        $this->folio = $cfg['folio'];
+        $this->asiento = $cfg['asiento'];
+        $this->act_number = GraduationRecord::nextActNumber();
     }
 
     public function setTab(string $tab): void
@@ -70,19 +106,122 @@ class GraduationPage extends Component
         $this->resetValidation();
     }
 
+    public function updatedSelectedEditionId(): void
+    {
+        $this->enrollment_id = null;
+        $this->solvency_exception = false;
+        $this->solvency_exception_reason = '';
+        $this->resetValidation();
+    }
+
+    public function toggleConsecutivesPanel(): void
+    {
+        $this->showConsecutivesPanel = ! $this->showConsecutivesPanel;
+        if ($this->showConsecutivesPanel) {
+            $this->loadConsecutivesFromSettings();
+        }
+        $this->resetValidation();
+    }
+
+    public function saveBookConsecutives(): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('graduacion.manage'), 403);
+
+        $this->validate([
+            'cfg_tomo' => ['required', 'string', 'max:30'],
+            'cfg_folio' => ['required', 'string', 'max:30'],
+            'cfg_next_asiento' => ['required', 'integer', 'min:1', 'max:999999'],
+            'cfg_act_prefix' => ['required', 'string', 'max:30'],
+            'cfg_next_act_number' => ['required', 'integer', 'min:1', 'max:999999'],
+        ], [
+            'cfg_tomo.required' => 'Indique el Tomo actual del libro.',
+            'cfg_folio.required' => 'Indique el Folio actual del libro.',
+            'cfg_next_asiento.required' => 'Indique el siguiente número de Asiento.',
+            'cfg_act_prefix.required' => 'Indique el prefijo de Acta (ej. ACTA).',
+            'cfg_next_act_number.required' => 'Indique el siguiente número consecutivo de Acta.',
+        ]);
+
+        $setting = InstitutionSetting::query()->firstOrFail();
+        $old = $setting->only([
+            'graduation_current_tomo',
+            'graduation_current_folio',
+            'graduation_next_asiento',
+            'graduation_act_prefix',
+            'graduation_next_act_number',
+        ]);
+
+        $newValues = [
+            'graduation_current_tomo' => trim($this->cfg_tomo),
+            'graduation_current_folio' => trim($this->cfg_folio),
+            'graduation_next_asiento' => (int) $this->cfg_next_asiento,
+            'graduation_act_prefix' => strtoupper(trim($this->cfg_act_prefix)),
+            'graduation_next_act_number' => (int) $this->cfg_next_act_number,
+            'updated_by' => Auth::id(),
+        ];
+
+        $setting->update($newValues);
+        InstitutionSetting::clearCache();
+
+        AuditService::log(
+            event: 'graduation.consecutives_updated',
+            module: 'graduacion',
+            auditable: $setting,
+            oldValues: $old,
+            newValues: $newValues,
+            reason: 'Actualización de consecutivos históricos del Libro de Graduaciones'
+        );
+
+        $this->loadConsecutivesFromSettings();
+        $this->showConsecutivesPanel = false;
+        $this->feedback = sprintf(
+            'Consecutivos actualizados: Tomo %s · Folio %s · Próximo Asiento %s · Próxima Acta %s.',
+            $this->tomo,
+            $this->folio,
+            $this->asiento,
+            $this->act_number
+        );
+    }
+
+    public function startIssueForEnrollment(int $enrollmentId, bool $withSolvencyException = false): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('graduacion.manage'), 403);
+
+        $this->enrollment_id = $enrollmentId;
+        $this->loadConsecutivesFromSettings();
+        $this->graduation_date = $this->graduation_date ?: now()->toDateString();
+        $this->solvency_exception = $withSolvencyException && Auth::user()->hasAnyRole(['direccion', 'super_admin']);
+        $this->solvency_exception_reason = '';
+        $this->resetValidation();
+        $this->feedback = null;
+    }
+
+    public function cancelIssue(): void
+    {
+        $this->enrollment_id = null;
+        $this->solvency_exception = false;
+        $this->solvency_exception_reason = '';
+        $this->resetValidation();
+    }
+
     public function issue(GraduationService $graduationService): void
     {
         abort_unless(Auth::user()->hasEffectivePermission('graduacion.manage'), 403);
 
         $this->validate([
             'enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'act_number' => ['required', 'string', 'max:60'],
             'tomo' => ['required', 'string', 'max:30'],
             'folio' => ['required', 'string', 'max:30'],
             'asiento' => ['required', 'string', 'max:30'],
             'graduation_date' => ['required', 'date'],
+        ], [
+            'act_number.required' => 'Indique el número de Acta (puede usar el sugerido o digitarlo manualmente).',
+            'tomo.required' => 'Indique el número de Tomo.',
+            'folio.required' => 'Indique el número de Folio.',
+            'asiento.required' => 'Indique el número de Asiento.',
         ]);
 
-        $enrollment = Enrollment::with(['student', 'edition.course'])->findOrFail($this->enrollment_id);
+        $enrollment = Enrollment::with(['student', 'edition.course'])->findOrFail((int) $this->enrollment_id);
 
         try {
             $record = $graduationService->issueGraduation(
@@ -91,10 +230,11 @@ class GraduationPage extends Component
                 folio: $this->folio,
                 asiento: $this->asiento,
                 graduationDate: $this->graduation_date,
-                templateId: $this->template_id,
+                templateId: filled($this->template_id) ? (int) $this->template_id : null,
                 solvencyException: $this->solvency_exception,
                 solvencyExceptionReason: $this->solvency_exception_reason ?: null,
-                actor: Auth::user()
+                actor: Auth::user(),
+                actNumber: $this->act_number
             );
         } catch (ValidationException $e) {
             foreach ($e->errors() as $k => $msgs) {
@@ -105,8 +245,14 @@ class GraduationPage extends Component
         }
 
         $this->reset(['enrollment_id', 'solvency_exception', 'solvency_exception_reason']);
-        $this->asiento = str_pad((string) (GraduationRecord::count() + 1), 3, '0', STR_PAD_LEFT);
-        $this->feedback = sprintf('Graduación emitida: %s (Tomo %s, Folio %s, Asiento %s) con QR verificable.', $record->act_number, $record->tomo, $record->folio, $record->asiento);
+        $this->loadConsecutivesFromSettings();
+        $this->feedback = sprintf(
+            'Graduación emitida: %s (Tomo %s, Folio %s, Asiento %s) con QR verificable.',
+            $record->act_number,
+            $record->tomo,
+            $record->folio,
+            $record->asiento
+        );
     }
 
     public function createTemplate(): void
@@ -140,25 +286,37 @@ class GraduationPage extends Component
 
     public function render(GraduationService $graduationService)
     {
-        $candidates = Enrollment::with(['student', 'edition.course'])
-            ->whereIn('status', ['confirmada', 'en_curso', 'finalizada'])
-            ->whereDoesntHave('graduationRecord')
-            ->latest()
-            ->limit(60)
+        $editions = CourseEdition::with('course')
+            ->whereHas('enrollments', fn ($q) => $q->whereIn('status', ['confirmada', 'en_curso', 'finalizada', 'graduada']))
+            ->orderByDesc('id')
             ->get();
 
-        $selectedEval = null;
-        if ($this->enrollment_id) {
-            $selectedEnr = $candidates->firstWhere('id', $this->enrollment_id);
-            if ($selectedEnr) {
-                $selectedEval = $graduationService->evaluateEligibility($selectedEnr);
-            }
-        }
+        $selectedEditionId = filled($this->selected_edition_id) ? (int) $this->selected_edition_id : null;
+
+        $candidates = Enrollment::with(['student', 'edition.course', 'feeCharges', 'gradeRecords', 'attendanceRecords'])
+            ->whereIn('status', ['confirmada', 'en_curso', 'finalizada'])
+            ->whereDoesntHave('graduationRecord')
+            ->when($selectedEditionId !== null, fn ($q) => $q->where('course_edition_id', $selectedEditionId))
+            ->orderBy('course_edition_id')
+            ->orderBy('id')
+            ->limit(120)
+            ->get();
+
+        $candidateRows = $candidates->map(fn (Enrollment $enr) => [
+            'enrollment' => $enr,
+            'eval' => $graduationService->evaluateEligibility($enr),
+        ]);
 
         return view('livewire.graduation-page', [
-            'candidates' => $candidates,
-            'selectedEval' => $selectedEval,
-            'graduations' => GraduationRecord::with(['student', 'enrollment.edition.course', 'template'])->latest('graduation_date')->limit(60)->get(),
+            'editions' => $editions,
+            'candidateRows' => $candidateRows,
+            'bookConsecutives' => InstitutionSetting::current()->graduationBookConsecutives(),
+            'nextActPreview' => GraduationRecord::nextActNumber(),
+            'graduations' => GraduationRecord::with(['student', 'enrollment.edition.course', 'template', 'solvencyExceptionAuthorizer'])
+                ->latest('graduation_date')
+                ->latest('id')
+                ->limit(60)
+                ->get(),
             'templates' => DiplomaTemplate::where('is_active', true)->orderByDesc('is_default')->get(),
             'canAuthorizeSolvencyException' => Auth::user()->hasAnyRole(['direccion', 'super_admin']),
         ]);

@@ -78,9 +78,17 @@ class GraduationRecord extends Model
 
     public static function nextActNumber(): string
     {
+        $cfg = InstitutionSetting::current()->graduationBookConsecutives();
+        $prefix = $cfg['act_prefix'];
         $year = now()->format('Y');
-        $count = static::query()->whereYear('created_at', $year)->count() + 1;
+        $seq = max($cfg['next_act_int'], static::query()->whereYear('created_at', $year)->count() + 1);
 
-        return sprintf('ACTA-%s-%04d', $year, $count);
+        $candidate = sprintf('%s-%s-%04d', $prefix, $year, $seq);
+        while (static::query()->where('act_number', $candidate)->exists()) {
+            $seq++;
+            $candidate = sprintf('%s-%s-%04d', $prefix, $year, $seq);
+        }
+
+        return $candidate;
     }
 }
