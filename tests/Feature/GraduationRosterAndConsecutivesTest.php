@@ -520,7 +520,7 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
 
     expect(InstitutionSetting::current()->softSkillsMinAttendancePercent())->toBe(75.0);
 
-    // Ahora sí puede emitir la Carta con las 3 habilidades cursadas + Coordinadora Académica y Profesora de Habilidades Blandas (NO la coordinadora de área/curso)
+    // Ahora sí puede emitir la Carta con las 3 habilidades cursadas + Directora y Coordinadora Académica (NO la coordinadora de área/curso)
     $this->get(route('pdf.habilidades', ['student' => $student, 'course_id' => $course->id, 'vista' => 'html']))
         ->assertOk()
         ->assertSee('Carta Oficial de Habilidades Blandas Cursadas')
@@ -530,9 +530,9 @@ it('enforces parametrizable soft skills minimum attendance for the Soft Skills L
         ->assertSee('Liderazgo y Trabajo en Equipo')
         ->assertDontSee('Finanzas Personales')
         ->assertSee('75.0%')
+        ->assertSee('MSc. Gabriela Jiménez')
+        ->assertSee('Directora General CeCap')
         ->assertSee('Licda. Carolina Alvarado')
         ->assertSee('Coordinadora Académica')
-        ->assertSee('Prof. Laura Méndez')
-        ->assertSee('Profesora de Habilidades Blandas')
         ->assertDontSee('Licda. Mariana Solís');
 });

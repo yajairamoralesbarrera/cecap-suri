@@ -109,8 +109,8 @@ class DocumentPdfController extends Controller
             'student' => $student,
             'course' => $course,
             'softSkillsEval' => $eval,
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
             'academicCoordinatorSignatory' => $settings->resolveAcademicCoordinatorSignatory(),
-            'softSkillsTeacherSignatory' => $settings->resolveSoftSkillsTeacherSignatory($student),
             'settings' => $settings,
         ], 'Carta-Habilidades-Blandas-'.$student->student_code.'.pdf');
     }

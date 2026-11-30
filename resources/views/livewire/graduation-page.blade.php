@@ -548,7 +548,7 @@
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 class="text-base font-bold text-brand-950">Carta Oficial de Habilidades Blandas Cursadas</h2>
-                    <p class="text-xs text-slate-500">Emite una carta formal con todas las habilidades blandas cursadas para las alumnas que cumplan el % mínimo de asistencia parametrizable, firmada por la <strong>Coordinadora Académica</strong> y la <strong>Profesora de Habilidades Blandas</strong>.</p>
+                    <p class="text-xs text-slate-500">Emite una carta formal con todas las habilidades blandas cursadas para las alumnas que cumplan el % mínimo de asistencia parametrizable, firmada por la <strong>Directora</strong> y la <strong>Coordinadora Académica</strong>.</p>
                 </div>
                 <div class="w-full sm:w-80">
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Filtrar por Curso / Cohorte</label>
@@ -569,8 +569,8 @@
                     </div>
                     <div class="text-[11px] text-emerald-900">
                         <strong>Firmantes de la Carta:</strong>
-                        <strong>{{ $academicCoordinatorSignatory['name'] }}</strong> ({{ $academicCoordinatorSignatory['title'] }}) ·
-                        <strong>{{ $softSkillsTeacherSignatory['name'] }}</strong> ({{ $softSkillsTeacherSignatory['title'] }})
+                        <strong>{{ $directorSignatory['name'] }}</strong> ({{ $directorSignatory['title'] }}) ·
+                        <strong>{{ $academicCoordinatorSignatory['name'] }}</strong> ({{ $academicCoordinatorSignatory['title'] }})
                         — configurable por usuario/rol o manual en <a href="{{ route('direccion') }}" class="underline font-semibold">Dirección → Tab 5</a>.
                     </div>
                 </div>
@@ -640,8 +640,8 @@
                                 @endif
                             </td>
                             <td class="py-2.5 pr-3 text-xs text-slate-700">
-                                <div class="font-semibold">{{ $academicCoordinatorSignatory['name'] }}</div>
-                                <div class="text-[11px] text-slate-500">{{ $softSkillsTeacherSignatory['name'] }}</div>
+                                <div class="font-semibold">{{ $directorSignatory['name'] }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $academicCoordinatorSignatory['name'] }} ({{ $academicCoordinatorSignatory['title'] }})</div>
                             </td>
                             <td class="py-2.5">
                                 @if($ssEval['eligible'])
