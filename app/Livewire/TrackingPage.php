@@ -94,7 +94,9 @@ class TrackingPage extends Component
 
     public ?int $rectifyingGradeId = null;
 
-    public float $rectify_score = 0;
+    public string $rectify_source = 'roster'; // roster | recent
+
+    public float|string $rectify_score = 0;
 
     public string $rectify_reason_code = 'error_digitacion';
 
@@ -607,17 +609,25 @@ class TrackingPage extends Component
         $this->feedback = sprintf('Matrícula %s (%s) marcada como Sin Aprobar (Reprobada). La alumna podrá inscribirse nuevamente con autorización.', $enr->enrollment_code, $enr->student?->full_name);
     }
 
-    public function startRectifyGrade(int $gradeId): void
+    public function startRectifyGrade(int $gradeId, string $source = 'roster'): void
     {
         $grade = GradeRecord::findOrFail($gradeId);
         $this->rectifyingGradeId = $grade->id;
-        $this->rectify_score = (float) $grade->score;
+        $this->rectify_source = in_array($source, ['roster', 'recent'], true) ? $source : 'roster';
+        $this->rectify_score = (string) ((float) $grade->score);
+        if ($this->rectify_reason_code === '') {
+            $reasons = Picklist::optionsFor('grade_rectification_reason');
+            $this->rectify_reason_code = array_key_first($reasons) ?? 'error_digitacion';
+        }
         $this->rectify_notes = '';
+        $this->resetValidation();
     }
 
     public function cancelRectifyGrade(): void
     {
         $this->rectifyingGradeId = null;
+        $this->rectify_notes = '';
+        $this->resetValidation();
     }
 
     public function submitGradeRectification(): void
@@ -630,12 +640,21 @@ class TrackingPage extends Component
         $this->validate([
             'rectify_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'rectify_reason_code' => ['required', 'string', 'max:80'],
-            'rectify_notes' => ['required', 'string', 'min:5'],
+            'rectify_notes' => ['required', 'string', 'min:3'],
+        ], [
+            'rectify_score.required' => 'Indique la nueva nota (0 a 100).',
+            'rectify_score.numeric' => 'La nueva nota debe ser un número entre 0 y 100.',
+            'rectify_score.min' => 'La nueva nota no puede ser menor a 0.',
+            'rectify_score.max' => 'La nueva nota no puede superar 100.',
+            'rectify_reason_code.required' => 'Seleccione el motivo estandarizado de la rectificación.',
+            'rectify_notes.required' => 'Debe escribir la justificación detallada de la rectificación para auditoría.',
+            'rectify_notes.min' => 'La justificación detallada debe tener al menos 3 caracteres.',
         ]);
 
         $oldGrade = GradeRecord::findOrFail($this->rectifyingGradeId);
+        $newScore = round((float) $this->rectify_score, 2);
 
-        DB::transaction(function () use ($oldGrade): void {
+        DB::transaction(function () use ($oldGrade, $newScore): void {
             $oldGrade->update(['is_current' => false]);
 
             $newGrade = GradeRecord::create([
@@ -644,12 +663,12 @@ class TrackingPage extends Component
                 'course_subject_id' => $oldGrade->course_subject_id,
                 'edition_evaluation_id' => $oldGrade->edition_evaluation_id,
                 'evaluation_name' => $oldGrade->evaluation_name,
-                'score' => $this->rectify_score,
+                'score' => $newScore,
                 'weight_percent' => $oldGrade->weight_percent,
                 'version' => $oldGrade->version + 1,
                 'is_current' => true,
                 'rectification_reason_code' => $this->rectify_reason_code,
-                'rectification_notes' => $this->rectify_notes,
+                'rectification_notes' => trim($this->rectify_notes),
                 'previous_grade_id' => $oldGrade->id,
                 'recorded_by' => Auth::id(),
             ]);
@@ -660,11 +679,12 @@ class TrackingPage extends Component
                 auditable: $newGrade,
                 oldValues: ['score' => (float) $oldGrade->score, 'version' => $oldGrade->version],
                 newValues: ['score' => (float) $newGrade->score, 'version' => $newGrade->version, 'reason_code' => $this->rectify_reason_code],
-                reason: $this->rectify_notes
+                reason: trim($this->rectify_notes)
             );
         });
 
         $this->rectifyingGradeId = null;
+        $this->rectify_notes = '';
         $this->loadEvaluationRoster();
         $this->feedback = 'Calificación rectificada bajo nueva versión auditada (historial íntegro preservado).';
     }

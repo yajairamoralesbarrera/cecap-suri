@@ -654,7 +654,7 @@
                             </div>
 
                             @if($editionEnrollments->isNotEmpty())
-                                <form wire:submit="saveEvaluationGrades" class="space-y-4">
+                                <div class="space-y-4">
                                     <div class="overflow-x-auto">
                                         <table class="w-full text-sm text-left">
                                             <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -668,7 +668,7 @@
                                             <tbody class="divide-y divide-slate-100">
                                                 @foreach($editionEnrollments as $enr)
                                                     @php $savedGrade = $evaluationGradesByEnrollment->get($enr->id); @endphp
-                                                    <tr wire:key="roster-grade-{{ $selectedEvaluation->id }}-{{ $enr->id }}" class="{{ ($savedGrade && $rectifyingGradeId === $savedGrade->id) ? 'bg-amber-50/50' : '' }}">
+                                                    <tr wire:key="roster-grade-{{ $selectedEvaluation->id }}-{{ $enr->id }}" class="{{ ($savedGrade && $rectifyingGradeId === $savedGrade->id && $rectify_source === 'roster') ? 'bg-amber-50/50' : '' }}">
                                                         <td class="py-2.5 pr-3 font-semibold text-slate-900">
                                                             {{ $enr->student?->full_name }}
                                                             <div class="text-xs font-normal text-slate-500">{{ $enr->enrollment_code }} · {{ $enr->student?->identification_number }}</div>
@@ -689,7 +689,7 @@
                                                                 <div class="flex flex-wrap items-center gap-2">
                                                                     <span class="text-base font-bold text-brand-950">{{ number_format((float) $savedGrade->score, 2) }}</span>
                                                                     @if(auth()->user()->hasEffectivePermission('seguimiento.grades.rectify'))
-                                                                        <button type="button" wire:click="startRectifyGrade({{ $savedGrade->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Rectificar</button>
+                                                                        <button type="button" wire:click="startRectifyGrade({{ $savedGrade->id }}, 'roster')" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Rectificar</button>
                                                                     @endif
                                                                 </div>
                                                             @else
@@ -710,7 +710,7 @@
                                                             @endif
                                                         </td>
                                                     </tr>
-                                                    @if($savedGrade && $rectifyingGradeId === $savedGrade->id)
+                                                    @if($savedGrade && $rectifyingGradeId === $savedGrade->id && $rectify_source === 'roster')
                                                         <tr wire:key="roster-rectify-{{ $savedGrade->id }}">
                                                             <td colspan="4" class="py-3 px-1">
                                                                 <div class="rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-4 space-y-3">
@@ -718,6 +718,15 @@
                                                                         <h3 class="text-sm font-bold text-amber-950">Rectificación Auditada — {{ $enr->student?->full_name }} ({{ $selectedEvaluation->name }})</h3>
                                                                         <button type="button" wire:click="cancelRectifyGrade" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
                                                                     </div>
+                                                                    @if($errors->any())
+                                                                        <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-800">
+                                                                            <ul class="list-disc pl-4 space-y-0.5">
+                                                                                @foreach($errors->all() as $err)
+                                                                                    <li>{{ $err }}</li>
+                                                                                @endforeach
+                                                                            </ul>
+                                                                        </div>
+                                                                    @endif
                                                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                                                                         <div>
                                                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Nueva Nota (0 - 100) *</label>
@@ -733,7 +742,7 @@
                                                                         </div>
                                                                         <div>
                                                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Justificación Detallada *</label>
-                                                                            <input wire:model="rectify_notes" type="text" class="cecap-input bg-white" placeholder="Detalle auditado de la rectificación">
+                                                                            <input wire:model="rectify_notes" type="text" class="cecap-input bg-white" placeholder="Ej. Revisión de examen aprobada">
                                                                         </div>
                                                                     </div>
                                                                     <div class="flex flex-wrap gap-2">
@@ -752,10 +761,10 @@
                                     @if($evaluationGradesByEnrollment->count() < $editionEnrollments->count())
                                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                                             <span class="text-xs text-slate-500">Puede dejar en blanco las alumnas que aún no han realizado la evaluación y completarlas después.</span>
-                                            <button type="submit" class="cecap-btn-primary">Guardar Notas de "{{ $selectedEvaluation->name }}"</button>
+                                            <button type="button" wire:click="saveEvaluationGrades" class="cecap-btn-primary">Guardar Notas de "{{ $selectedEvaluation->name }}"</button>
                                         </div>
                                     @endif
-                                </form>
+                                </div>
                             @else
                                 <p class="text-sm text-slate-500 py-4 text-center">No hay alumnas confirmadas o en curso en esta cohorte.</p>
                             @endif
@@ -808,7 +817,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($recentGrades as $g)
-                            <tr wire:key="grade-row-{{ $g->id }}" class="{{ $rectifyingGradeId === $g->id ? 'bg-amber-50/40' : '' }}">
+                            <tr wire:key="grade-row-{{ $g->id }}" class="{{ ($rectifyingGradeId === $g->id && $rectify_source === 'recent') ? 'bg-amber-50/40' : '' }}">
                                 <td class="py-2.5 pr-3 font-semibold">{{ $g->student?->full_name }}<div class="text-xs text-slate-500">{{ $g->enrollment?->edition?->name }}</div></td>
                                 <td class="py-2.5 pr-3">{{ $g->evaluation_name }} @if($g->subject)<span class="text-xs text-slate-500">({{ $g->subject->name }})</span>@endif</td>
                                 <td class="py-2.5 pr-3 text-xs font-semibold text-slate-600">{{ number_format((float) $g->weight_percent, 0) }}%</td>
@@ -816,26 +825,35 @@
                                 <td class="py-2.5 pr-3 text-xs">v{{ $g->version }} @if($g->rectification_reason_code)<span class="text-amber-700">({{ $g->rectification_reason_code }})</span>@endif</td>
                                 <td class="py-2.5">
                                     @if(auth()->user()->hasEffectivePermission('seguimiento.grades.rectify'))
-                                        <button type="button" wire:click="startRectifyGrade({{ $g->id }})" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Rectificar</button>
+                                        <button type="button" wire:click="startRectifyGrade({{ $g->id }}, 'recent')" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Rectificar</button>
                                     @endif
                                 </td>
                             </tr>
-                            @if($rectifyingGradeId === $g->id && (! $selectedEvaluation || (int) $g->edition_evaluation_id !== (int) $selectedEvaluation->id))
+                            @if($rectifyingGradeId === $g->id && $rectify_source === 'recent')
                                 <tr wire:key="grade-rectify-{{ $g->id }}">
                                     <td colspan="6" class="py-3 px-1">
                                         <div class="rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-4 space-y-4">
                                             <div class="flex items-center justify-between gap-2">
-                                                <h3 class="text-sm font-bold text-amber-950">Rectificación Auditada de Calificación (Nueva Versión)</h3>
+                                                <h3 class="text-sm font-bold text-amber-950">Rectificación Auditada — {{ $g->student?->full_name }} ({{ $g->evaluation_name }})</h3>
                                                 <button type="button" wire:click="cancelRectifyGrade" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
                                             </div>
+                                            @if($errors->any())
+                                                <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-800">
+                                                    <ul class="list-disc pl-4 space-y-0.5">
+                                                        @foreach($errors->all() as $err)
+                                                            <li>{{ $err }}</li>
+                                                        @endforeach
+                                                    </ul>
+                                                </div>
+                                            @endif
                                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                 <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nueva Nota *</label>
-                                                    <input wire:model="rectify_score" type="number" step="0.01" min="0" max="100" class="cecap-input">
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nueva Nota (0 - 100) *</label>
+                                                    <input wire:model="rectify_score" type="number" step="0.01" min="0" max="100" class="cecap-input bg-white">
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo Estandarizado *</label>
-                                                    <select wire:model="rectify_reason_code" class="cecap-input">
+                                                    <select wire:model="rectify_reason_code" class="cecap-input bg-white">
                                                         @foreach($rectificationReasons as $code => $label)
                                                             <option value="{{ $code }}">{{ $label }}</option>
                                                         @endforeach
@@ -843,7 +861,7 @@
                                                 </div>
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Justificación Detallada *</label>
-                                                    <input wire:model="rectify_notes" type="text" class="cecap-input" placeholder="Detalle auditado de la rectificación">
+                                                    <input wire:model="rectify_notes" type="text" class="cecap-input bg-white" placeholder="Ej. Revisión de examen aprobada">
                                                 </div>
                                             </div>
                                             <div class="flex flex-wrap gap-2">
