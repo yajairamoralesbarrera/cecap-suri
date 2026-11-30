@@ -202,3 +202,58 @@ it('auto-provisions alumna role on /registro self-registration', function () {
     expect($user->hasEffectivePermission('portal.alumna.view'))->toBeTrue();
     expect(Student::where('user_id', $user->id)->exists())->toBeTrue();
 });
+
+it('allows editing user email, phone, name, and roles in DirectionPage and syncs linked collaborator', function () {
+    $superAdmin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+
+    $staff = StaffMember::create([
+        'staff_code' => StaffMember::nextCode(),
+        'staff_role_type' => 'profesora',
+        'first_name' => 'Yajaira',
+        'last_name' => 'Morales',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '8-0172-0968',
+        'email' => 'yajaira.morales@correo.cecap',
+        'phone' => '8888-9999',
+        'birth_date' => '1988-05-15',
+        'status' => 'activo',
+        'created_by' => $superAdmin->id,
+    ]);
+
+    $user = User::create([
+        'name' => 'YAJAIRA MORALES BARRERA',
+        'email' => 'yajaira.morales@correo.cecap',
+        'identification_type' => 'cedula_nacional',
+        'identification_number' => '8-0172-0968',
+        'phone' => '8888-9999',
+        'gender' => 'femenino',
+        'password' => bcrypt('TempPass2026!'),
+        'must_change_password' => false,
+        'is_active' => true,
+        'created_by' => $superAdmin->id,
+    ]);
+    $user->syncRoles(['profesora']);
+    $staff->update(['user_id' => $user->id]);
+
+    Livewire::actingAs($superAdmin)
+        ->test(DirectionPage::class)
+        ->call('editUserAccess', $user->id)
+        ->assertSet('edit_email', 'yajaira.morales@correo.cecap')
+        ->assertSet('edit_linked_staff_id', $staff->id)
+        ->set('edit_email', 'yajaira.morales@cecap.or.cr')
+        ->set('edit_phone', '8777-1122')
+        ->set('edit_roles', ['profesora', 'coordinador_categoria'])
+        ->set('edit_reason', 'Corrección de correo institucional')
+        ->call('saveUserAccess')
+        ->assertHasNoErrors();
+
+    $user->refresh();
+    $staff->refresh();
+
+    expect($user->email)->toBe('yajaira.morales@cecap.or.cr');
+    expect($user->phone)->toBe('8777-1122');
+    expect($user->hasRole('coordinador_categoria'))->toBeTrue();
+    expect($staff->email)->toBe('yajaira.morales@cecap.or.cr');
+    expect($staff->phone)->toBe('8777-1122');
+});
+

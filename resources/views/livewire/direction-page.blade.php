@@ -175,7 +175,7 @@
                             </td>
                             <td class="py-2.5">
                                 <div class="flex flex-wrap gap-1.5">
-                                    <button type="button" wire:click="editUserAccess({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Accesos</button>
+                                    <button type="button" wire:click="editUserAccess({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Editar / Accesos</button>
                                     <button type="button" wire:click="applyBasePermissions({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Aplicar permisos base</button>
                                     <button type="button" wire:click="issueTempPassword({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Clave temporal</button>
                                     <button type="button" wire:click="toggleUserActive({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">{{ $u->is_active ? 'Inactivar' : 'Reactivar' }}</button>
@@ -187,15 +187,50 @@
                                 <td colspan="4" class="py-3 px-1">
                                     <div class="rounded-2xl border-2 border-brand-700 bg-brand-50/60 p-4 space-y-4">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <h3 class="text-sm sm:text-base font-bold text-brand-950">Editar Roles, Categorías y Permisos — {{ $u->name }}</h3>
+                                            <div>
+                                                <h3 class="text-sm sm:text-base font-bold text-brand-950">Editar Usuario, Roles y Permisos — {{ $u->name }}</h3>
+                                                <p class="text-xs text-slate-600">Actualiza datos de acceso (nombre, correo, cédula, teléfono), roles, categorías y permisos (cambio auditado).</p>
+                                            </div>
                                             <button type="button" wire:click="cancelEditUserAccess" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
                                         </div>
-                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                                            @foreach($rolesCatalog as $rk => $rm)
-                                                @if($rk !== 'super_admin' || $isSuperAdmin)
-                                                    <label class="inline-flex items-center gap-2"><input type="checkbox" wire:model.live="edit_roles" value="{{ $rk }}" class="h-4 w-4 rounded"> {{ $rm['label'] }}</label>
-                                                @endif
-                                            @endforeach
+
+                                        <div class="rounded-xl border border-brand-200 bg-white p-3.5 space-y-3">
+                                            <div class="text-xs font-bold uppercase tracking-wide text-brand-900">Datos del Usuario</div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo *</label>
+                                                    <input wire:model="edit_name" type="text" required class="cecap-input">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Correo de acceso *</label>
+                                                    <input wire:model="edit_email" type="email" required class="cecap-input" placeholder="nombre@dominio.com">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Cédula / DIMEX</label>
+                                                    <input wire:model="edit_id_num" type="text" class="cecap-input">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
+                                                    <input wire:model="edit_phone" type="tel" class="cecap-input">
+                                                </div>
+                                            </div>
+                                            @if($edit_linked_staff_id)
+                                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-900 cursor-pointer">
+                                                    <input type="checkbox" wire:model="edit_sync_collaborator" class="h-4 w-4 rounded text-emerald-700">
+                                                    <span>Sincronizar también el correo y teléfono en su expediente de Colaboradores</span>
+                                                </label>
+                                            @endif
+                                        </div>
+
+                                        <div class="space-y-1.5">
+                                            <div class="text-xs font-bold uppercase tracking-wide text-slate-700">Roles Asignados *</div>
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                                @foreach($rolesCatalog as $rk => $rm)
+                                                    @if($rk !== 'super_admin' || $isSuperAdmin)
+                                                        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" wire:model.live="edit_roles" value="{{ $rk }}" class="h-4 w-4 rounded"> {{ $rm['label'] }}</label>
+                                                    @endif
+                                                @endforeach
+                                            </div>
                                         </div>
                                         <label class="inline-flex items-center gap-2 text-sm font-semibold text-brand-950 cursor-pointer">
                                             <input type="checkbox" wire:model.live="edit_uses_custom" class="h-4 w-4 rounded">
@@ -227,8 +262,12 @@
                                                 </div>
                                             @endif
                                         </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo del cambio (opcional para bitácora)</label>
+                                            <input wire:model="edit_reason" type="text" class="cecap-input" placeholder="Ej. Corrección de correo institucional / cambio de rol">
+                                        </div>
                                         <div class="flex flex-wrap gap-2">
-                                            <button type="button" wire:click="saveUserAccess" class="cecap-btn-primary text-xs sm:text-sm">Guardar Accesos</button>
+                                            <button type="button" wire:click="saveUserAccess" class="cecap-btn-primary text-xs sm:text-sm">Guardar Usuario y Accesos</button>
                                             <button type="button" wire:click="cancelEditUserAccess" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
                                         </div>
                                     </div>

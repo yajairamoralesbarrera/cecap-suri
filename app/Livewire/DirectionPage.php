@@ -14,10 +14,12 @@ use App\Models\Picklist;
 use App\Models\StaffMember;
 use App\Models\Student;
 use App\Models\User;
+use App\Rules\ValidEmailDomain;
 use App\Services\AuditService;
 use App\Services\GovernanceService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -51,8 +53,22 @@ class DirectionPage extends Component
 
     public array $new_user_categories = [];
 
-    // Edición de accesos por persona
+    // Edición de datos y accesos por persona
     public ?int $editingUserId = null;
+
+    public string $edit_name = '';
+
+    public string $edit_email = '';
+
+    public string $edit_id_num = '';
+
+    public string $edit_phone = '';
+
+    public bool $edit_sync_collaborator = true;
+
+    public ?int $edit_linked_staff_id = null;
+
+    public string $edit_reason = '';
 
     public array $edit_roles = [];
 
@@ -283,17 +299,29 @@ class DirectionPage extends Component
     {
         $u = User::findOrFail($userId);
         $this->editingUserId = $u->id;
+        $this->edit_name = (string) $u->name;
+        $this->edit_email = (string) $u->email;
+        $this->edit_id_num = (string) ($u->identification_number ?? '');
+        $this->edit_phone = (string) ($u->phone ?? '');
+        $this->edit_linked_staff_id = StaffMember::where('user_id', $u->id)->value('id');
+        $this->edit_sync_collaborator = true;
+        $this->edit_reason = '';
         $this->edit_roles = $u->getRoleNames()->all();
         $this->edit_uses_custom = (bool) $u->uses_custom_permissions;
         $this->edit_direct_permissions = $u->uses_custom_permissions
             ? $u->getDirectPermissions()->pluck('name')->all()
             : $u->getAllPermissions()->pluck('name')->all();
         $this->edit_categories = $u->activeAcademicCategoryIds();
+        $this->resetValidation();
+        $this->feedback = null;
     }
 
     public function cancelEditUserAccess(): void
     {
         $this->editingUserId = null;
+        $this->edit_linked_staff_id = null;
+        $this->edit_reason = '';
+        $this->resetValidation();
     }
 
     public function saveUserAccess(GovernanceService $governance): void
@@ -305,12 +333,41 @@ class DirectionPage extends Component
 
         $target = User::findOrFail($this->editingUserId);
 
+        if ($target->hasRole('super_admin') && ! Auth::user()->hasRole('super_admin')) {
+            $this->addError('edit_roles', 'Solo un Super Administrador puede editar la cuenta de otro Super Administrador.');
+
+            return;
+        }
+
+        $cleanEmail = strtolower(trim($this->edit_email));
+        $cleanIdNum = trim($this->edit_id_num);
+        $cleanPhone = trim($this->edit_phone);
+        $this->edit_email = $cleanEmail;
+        $this->edit_id_num = $cleanIdNum;
+        $this->edit_phone = $cleanPhone;
+
+        $this->validate([
+            'edit_name' => ['required', 'string', 'max:140'],
+            'edit_email' => ['required', 'email', 'max:255', new ValidEmailDomain(), Rule::unique('users', 'email')->ignore($target->id)],
+            'edit_id_num' => ['nullable', 'string', 'max:40', Rule::unique('users', 'identification_number')->ignore($target->id)],
+            'edit_phone' => ['nullable', 'string', 'max:30'],
+            'edit_roles' => ['required', 'array', 'min:1'],
+            'edit_reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'edit_name.required' => 'El nombre completo del usuario es obligatorio.',
+            'edit_email.required' => 'El correo electrónico de acceso es obligatorio.',
+            'edit_email.unique' => 'Ese correo electrónico ya pertenece a otro usuario registrado.',
+            'edit_id_num.unique' => 'Esa identificación ya pertenece a otro usuario registrado.',
+            'edit_roles.required' => 'Debe asignar al menos un rol al usuario.',
+            'edit_roles.min' => 'Debe asignar al menos un rol al usuario.',
+        ]);
+
         try {
             $governance->assertCanAssignRoles(Auth::user(), $this->edit_roles, $target);
             $collaborator = $governance->assertCollaboratorRegistered(
                 targetRoles: $this->edit_roles,
-                identificationNumber: $target->identification_number,
-                email: $target->email,
+                identificationNumber: $cleanIdNum !== '' ? $cleanIdNum : $target->identification_number,
+                email: $cleanEmail,
                 userId: $target->id,
                 errorKey: 'edit_roles'
             );
@@ -320,15 +377,43 @@ class DirectionPage extends Component
             return;
         }
 
-        if ($collaborator && ! $collaborator->user_id) {
-            $collaborator->update(['user_id' => $target->id]);
-        }
+        $oldValues = [
+            'name' => $target->name,
+            'email' => $target->email,
+            'identification_number' => $target->identification_number,
+            'phone' => $target->phone,
+            'roles' => $target->getRoleNames()->all(),
+            'uses_custom_permissions' => (bool) $target->uses_custom_permissions,
+            'categories' => $target->activeAcademicCategoryIds(),
+        ];
 
-        $target->syncRoles($this->edit_roles);
         $target->update([
+            'name' => trim($this->edit_name),
+            'email' => $cleanEmail,
+            'identification_number' => $cleanIdNum !== '' ? $cleanIdNum : $target->identification_number,
+            'phone' => $cleanPhone !== '' ? $cleanPhone : $target->phone,
             'uses_custom_permissions' => $this->edit_uses_custom,
             'updated_by' => Auth::id(),
         ]);
+
+        $linkedStaff = $collaborator ?? StaffMember::where('user_id', $target->id)->first();
+        if ($linkedStaff) {
+            $staffUpdates = [];
+            if (! $linkedStaff->user_id) {
+                $staffUpdates['user_id'] = $target->id;
+            }
+            if ($this->edit_sync_collaborator) {
+                $staffUpdates['email'] = $cleanEmail;
+                if ($cleanPhone !== '') {
+                    $staffUpdates['phone'] = $cleanPhone;
+                }
+            }
+            if (! empty($staffUpdates)) {
+                $linkedStaff->update($staffUpdates);
+            }
+        }
+
+        $target->syncRoles($this->edit_roles);
 
         if ($this->edit_uses_custom) {
             $perms = $this->edit_direct_permissions;
@@ -346,14 +431,28 @@ class DirectionPage extends Component
         }
         $target->academicCategories()->sync($sync);
 
-        AuditService::log('governance.user_access_updated', 'direccion', $target, null, [
-            'roles' => $this->edit_roles,
-            'uses_custom_permissions' => $this->edit_uses_custom,
-            'categories' => $this->edit_categories,
-        ]);
+        AuditService::log(
+            event: 'governance.user_access_updated',
+            module: 'direccion',
+            auditable: $target,
+            oldValues: $oldValues,
+            newValues: [
+                'name' => $target->name,
+                'email' => $target->email,
+                'identification_number' => $target->identification_number,
+                'phone' => $target->phone,
+                'roles' => $this->edit_roles,
+                'uses_custom_permissions' => $this->edit_uses_custom,
+                'categories' => $this->edit_categories,
+                'synced_collaborator' => (bool) ($linkedStaff && $this->edit_sync_collaborator),
+            ],
+            reason: trim($this->edit_reason) !== '' ? trim($this->edit_reason) : 'Actualización de datos y accesos de usuario'
+        );
 
-        $this->editingUserId = null;
-        $this->feedback = 'Accesos, roles y permisos por persona actualizados correctamente.';
+        $this->cancelEditUserAccess();
+        $this->feedback = ($linkedStaff && $this->edit_sync_collaborator)
+            ? 'Datos del usuario, roles, permisos y expediente de Colaboradores actualizados correctamente.'
+            : 'Datos del usuario, roles y permisos actualizados correctamente.';
     }
 
     public function applyBasePermissions(int $userId, GovernanceService $governance): void
