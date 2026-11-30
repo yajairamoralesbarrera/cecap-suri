@@ -1,50 +1,67 @@
 <p align="center">
+  <img src="../../public/images/logo-sigecap.png" alt="SIGECAP" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
 </p>
 
-# Manual de Usuario 01 — Super Administrador y Dirección
-### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ)
+# Manual de Rol 01 — Super Administrador y Dirección
+### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ v3.0)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---
 
-## 1. Panel Principal Interactivo (`/panel`)
-- Muestra **8 tarjetas KPI en tiempo real**: *Alumnas Registradas*, *Admisiones Pendientes*, *Matrículas Activas*, *Recaudación del Mes (CRC)*, *Cohortes Abiertas/Curso*, *Cargos en Morosidad*, *Graduadas Emitidas* y *Colaboradores Activos*.
-- **Tarjetas clicables:** haga clic en cualquier tarjeta para desplegar inmediatamente debajo el listado real de registros que componen ese indicador y acceder con un clic al módulo correspondiente.
+## 1. Alcance de los Roles
+- **Super Administrador (`super_admin`):** control absoluto del sistema (39/39 permisos). Es el **único** perfil con permiso `system.code.manage`, el único exento de expediente en Colaboradores y de dominio `@proyectosuri.org`, y el único autorizado para crear, editar o restablecer la clave de otro `super_admin`.
+- **Dirección / Administrador (`direccion`):** administración operativa integral de todos los módulos, autorizaciones exclusivas (becas de alto porcentaje y excepciones de solvencia), usuarios, configuración institucional, firmantes y reportes ejecutivos.
 
-## 2. Gobernanza, Usuarios, Clave Temporal (`CeCap1234*`) y 8 Roles (`/direccion` → Tab 2 y `/panel`)
-- **Dominio institucional obligatorio (`@proyectosuri.org`):** todo colaborador, administrativo o profesora debe registrarse con correo institucional **`@proyectosuri.org`** (las alumnas y el Super Administrador quedan exentos).
-- **Correo de recuperación en el primer ingreso:** al registrar un colaborador/usuario —y de forma obligatoria al ingresar por primera vez en `/cambiar-contrasena`— debe registrarse un **correo electrónico de recuperación** personal distinto al institucional, el cual funciona en ambos métodos de `/recuperar-contrasena`.
-- **Borrado de clave y clave temporal automática (`CeCap1234*`):** **Dirección**, **Coordinadora Académica** y **Asistente Administrativo** (Secretaría / Administración) pueden borrar la clave de cualquier usuario desde **`/panel`** (*Soporte de Acceso*) o desde **`/direccion` → Usuarios** (`Restablecer clave (CeCap1234*)`). El sistema borra la clave anterior, asigna automáticamente **`CeCap1234*`** y obliga al usuario a cambiarla en su siguiente ingreso.
-- **Editar datos y accesos inline:** pulse **`Editar / Accesos`** debajo del usuario para modificar nombre, correo `@proyectosuri.org`, correo de recuperación, cédula, teléfono (con sincronización opcional al expediente de colaborador), roles o permisos personalizados por persona.
-- **Clonación segura de permisos:** permite copiar roles/permisos a un usuario nuevo exigiendo datos personales únicos.
-- **Restricción crítica:** únicamente `super_admin` posee `system.code.manage` y puede asignar/revocar o restablecer otro `super_admin`.
+---
 
-## 3. Autorizaciones Exclusivas de Dirección
+## 2. Panel Principal Interactivo (`/panel`)
+1. **8 Tarjetas KPI en vivo (clicables):** *Alumnas Registradas*, *Admisiones Pendientes*, *Matrículas Activas*, *Recaudación del Mes (₡)*, *Cohortes Abiertas/Curso*, *Cargos en Morosidad*, *Graduadas Emitidas* y *Colaboradores Activos*.
+   - Haga clic en cualquier tarjeta para desplegar el detalle real de registros y acceder directamente al módulo.
+2. **Soporte de Acceso (`Borrar Clave y Asignar CeCap1234*`):**
+   - Seleccione cualquier usuario activo (no `super_admin`) y pulse **`Borrar Clave y Asignar CeCap1234*`**.
+   - El sistema borra la clave anterior, asigna automáticamente **`CeCap1234*`** y obliga al usuario a cambiarla en su próximo ingreso (`/cambiar-contrasena`).
+
+---
+
+## 3. Gobernanza, Usuarios y Política de Correos (`/direccion` → Tab 2)
+- **Dominio obligatorio `@proyectosuri.org`:** todo colaborador, administrativo o profesora debe tener correo institucional **`@proyectosuri.org`**.
+- **Correo de recuperación (`recovery_email`):** capturable desde Colaboradores o Usuarios y **obligatorio en el primer ingreso** del usuario (`/cambiar-contrasena`) para habilitar la recuperación dual.
+- **Crear Usuario:** seleccione la persona desde Colaboradores (autollena nombre, correo `@proyectosuri.org`, correo de recuperación, cédula y teléfono), asigne uno o varios roles y cree el acceso con clave inicial `CeCap1234*` (`must_change_password = true`).
+- **Editar / Accesos inline:** actualice nombre, correo institucional, correo de recuperación, teléfono (con sincronización opcional hacia Colaboradores), roles, categorías académicas y permisos personalizados por persona.
+- **Clonación Segura de Permisos:** copie el perfil de permisos de un usuario modelo a una persona nueva registrada en Colaboradores.
+- **Restablecer clave (`CeCap1234*`):** botón directo en cada fila de usuario.
+
+---
+
+## 4. Autorizaciones Exclusivas de Dirección
 1. **Becas de alto porcentaje (`/finanzas` → `Becas`):**
-   - Toda beca igual o superior al umbral parametrizable (defecto **80%**) entra en estado **`Pendiente de Autorización de Dirección`**.
-   - Dirección revisa inline y pulsa **`Autorizar`** (aplica el descuento sin alterar el monto bruto) o **`Rechazar`** (con motivo auditado).
+   - Toda beca `≥ umbral configurado` (defecto **80%**) queda en **`Pendiente de Autorización de Dirección`**.
+   - Dirección revisa inline y pulsa **`Autorizar`** (aplica descuento preservando el monto bruto) o **`Rechazar`** (con motivo auditado).
 2. **Excepción de solvencia en Graduación (`/graduacion`):**
-   - Si una alumna cumple nota mínima y asistencia pero mantiene saldo pendiente, únicamente **Dirección / Super Admin** puede pulsar **`Aprobar por Excepción`**, indicando el motivo formal de auditoría (ej. arreglo de pago).
+   - Si una alumna cumple nota y asistencia pero presenta saldo pendiente, solo Dirección / Super Admin puede pulsar **`Aprobar por Excepción`** con motivo formal de auditoría.
 
-## 4. Configuración Institucional y Firmantes (`/direccion` → Tab 5)
-Configure y guarde desde un solo lugar:
-- **Datos generales:** Nombre de la institución, nombre corto PWA, teléfono, correo, dirección, horario de atención, plazo provisional de preinscripción (7 días) y mensaje del parámetro de género en `/inscripcion`.
-- **Parámetros Financieros:**
-  - **% Mínimo de Beca para Autorización de Dirección** (defecto `80%`).
-  - **% de Recargo por Morosidad (una sola vez sobre mes vencido)** (defecto `10%`).
-  - **Día de Vencimiento de Mensualidad** (1 al 28, defecto día `15`).
-- **Graduación, Habilidades Blandas y Firmantes Oficiales:**
-  - **% Mínimo de Asistencia para Carta de Habilidades Blandas** (defecto `80%`).
-  - **Directora** (selección por usuario con rol `direccion` o nombre/cargo manual).
-  - **Coordinadora Académica** (selección por usuario con rol `coordinacion_academica` o nombre/cargo manual).
-  - *Nota:* La **Carta de Habilidades Blandas** la firman siempre **Directora + Coordinadora Académica**; las **Actas y Diplomas** los firman **Directora + Coordinadora del Curso / Área**.
-- **Módulos Globales:** active o desactive módulos institucionales (el módulo de Dirección nunca puede desactivarse).
+---
 
-## 5. Auditoría, Picklists CR y Exportaciones (`/direccion` → Tabs 1, 3 y 4)
-- **Tab 1 (KPIs y CSV):** descargue reportes en **CSV UTF-8 BOM** (abre directamente en Excel conservando tildes y el símbolo `₡`).
-- **Tab 3 (Auditoría):** historial inmutable (*append-only*) de toda operación crítica filtrable por módulo.
-- **Tab 4 (Picklists CR):** administre catálogos sin código (niveles educativos, tipos de identificación, métodos de pago, motivos de rechazo, decisiones de cupo lleno, etc.).
+## 5. Configuración Institucional y Firmantes (`/direccion` → Tab 5)
+Configure y guarde:
+- **Datos generales:** nombre institucional, nombre corto PWA, teléfono, correo, dirección, horario de atención, plazo provisional de preinscripción (7 días) y mensaje de parámetro de género.
+- **Parámetros financieros:** umbral de autorización de beca (`80%`), recargo único por morosidad (`10%`) y día de vencimiento (`15`).
+- **Habilidades Blandas:** `%` mínimo de asistencia para Carta Oficial (defecto `80%`).
+- **Firmantes Oficiales (por usuario/rol o nombre manual):**
+  - **Directora General**
+  - **Coordinadora Académica**
+  - **Asistente Administrativo**
+  - *Reglas de firma:* Actas y Diplomas = **Directora + Coordinadora del Curso/Área**; Carta de Habilidades Blandas = **Directora + Coordinadora Académica**; Carta Mensual IMAS = **1 firma seleccionable** entre **Directora**, **Coordinadora Académica** o **Asistente Administrativo**.
+- **Módulos Globales:** habilite o deshabilite módulos del sistema (el módulo Dirección nunca se bloquea).
+
+---
+
+## 6. Supervisión Transversal (`/imas`, `/direccion` Tabs 1, 3 y 4)
+- **Control IMAS (`/imas`):** supervise la matriz mensual por alumna en los 9 rubros, exporte el Excel consolidado o por alumna y emita/descargue Cartas Mensuales de Asistencia IMAS.
+- **KPIs y CSV UTF-8 BOM (`/direccion` → Tab 1):** exporte Alumnas, Matrículas, Recibos, Pagos de Personal y Auditoría.
+- **Auditoría Inmutable (`/direccion` → Tab 3):** consulte el historial *append-only* filtrable por módulo.
+- **Picklists CR (`/direccion` → Tab 4):** administre listas desplegables sin código.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

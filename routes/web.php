@@ -4,6 +4,7 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentPdfController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ManualDownloadController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\VerificationController;
 use App\Livewire\AcademicPage;
@@ -86,6 +87,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/imas/exportar/excel', [ExportController::class, 'exportImasExcel'])
             ->middleware(['module.enabled:imas', 'cecap.perm:imas.view'])
             ->name('imas.export.excel');
+
+        // Manuales Oficiales SIGECAP v3.0 (PDF, Word Editable .docx y Paquete ZIP)
+        Route::get('/documentos/manuales/paquete/zip', [ManualDownloadController::class, 'downloadZip'])
+            ->middleware(['module.enabled:documentos', 'cecap.perm:documentos.view'])
+            ->name('documentos.manuales.zip');
+        Route::get('/documentos/manuales/{slug}/pdf', [ManualDownloadController::class, 'downloadPdf'])
+            ->middleware(['module.enabled:documentos', 'cecap.perm:documentos.view'])
+            ->name('documentos.manuales.pdf');
+        Route::get('/documentos/manuales/{slug}/docx', [ManualDownloadController::class, 'downloadDocx'])
+            ->middleware(['module.enabled:documentos', 'cecap.perm:documentos.view'])
+            ->name('documentos.manuales.docx');
 
         // Adjuntos privados protegidos
         Route::get('/adjuntos/{uuid}', [AttachmentController::class, 'download'])->name('attachments.download');

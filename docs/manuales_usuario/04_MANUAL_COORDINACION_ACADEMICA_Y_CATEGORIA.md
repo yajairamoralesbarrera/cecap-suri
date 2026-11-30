@@ -1,48 +1,55 @@
 <p align="center">
+  <img src="../../public/images/logo-sigecap.png" alt="SIGECAP" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
 </p>
 
-# Manual de Usuario 04 — Coordinación Académica y de Categoría
-### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ)
+# Manual de Rol 04 — Coordinación Académica y Coordinador de Área / Categoría
+### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ v3.0)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---
 
-## 1. Gestión Académica (`/academico`)
-- **Alcance por rol:** `coordinacion_academica` gestiona todas las categorías; `coordinador_categoria` gestiona únicamente las categorías asignadas en su perfil.
-- **Cursos Cortos, Programas (por módulos) y Cursos Técnicos (por materias):**
-  - Al crear o editar un curso puede definir su **Coordinadora del Curso** (seleccionando un usuario por rol o digitando nombre y cargo manual), quien aparecerá como segunda firmante en las **Actas y Diplomas** de ese curso.
-  - **Editar inline:** el código del curso es inmutable; cambiar la capacidad máxima por defecto sincroniza automáticamente sus cohortes abiertas/planificadas.
-  - **Duplicar curso:** genera un código incremental automático y precarga todas las materias/módulos para ajustarlos en segundos.
-  - **Eliminar vs Cerrar Curso:** solo cursos con `0` matrículas permiten eliminación lógica; si tienen alumnas inscritas, use **`Cerrar Curso`** (inline) con motivo institucional y mensaje automático por correo a las alumnas.
-- **Cohortes (Ediciones) y Horarios Anti-Choque:**
-  - Al elegir un curso, se autollenan capacidad, matrícula, mensualidad y cuotas.
-  - En **Horarios**, PostgreSQL (`EXCLUDE USING gist`) impide asignar la misma aula o la misma profesora en bloques horarios superpuestos.
+## 1. Diferencia de Alcance y Acceso
+- **Coordinación Académica (`coordinacion_academica`):** visión global de todas las categorías académicas, oferta formativa, seguimiento, graduación, talleres, consulta de Control IMAS, firma de Cartas de Habilidades Blandas / Cartas IMAS y permiso para **restablecer claves a `CeCap1234*`** desde `/panel`.
+- **Coordinador de Área / Categoría (`coordinador_categoria`):** opera estrictamente sobre las categorías académicas asignadas a su cuenta en `user_academic_categories`.
+- Ambos perfiles ingresan con su correo institucional **`@proyectosuri.org`** y registran su **correo de recuperación** personal en su primer ingreso (`/cambiar-contrasena`).
 
-## 2. Seguimiento Académico y Habilidades Blandas (`/seguimiento`)
-- **Asistencia por materia/módulo:** registro rápido móvil con historial versionado (`v1`, `v2` con motivo) y exportación a Excel.
-- **Evaluaciones y Calificaciones:** defina evaluaciones con tope máximo de `100%`, registre calificaciones en lote y utilice el botón **`Rectificar`** inline (con motivo estandarizado) cuando deba corregir una nota ya guardada.
-- **Habilidades Blandas Semanales:** abra semanas de sesión (indicando tema/habilidad), marque asistencia transversal de todas las alumnas activas y descargue el reporte Excel.
+---
 
-## 3. Graduación, Actas Consolidadas, Diplomas y Cartas (`/graduacion`)
-### A. Actualización de Consecutivos Históricos
-- Use el botón superior **`Actualizar Consecutivos (Tomo / Folio / Asiento / Acta)`** para fijar el punto de continuación de sus libros físicos existentes antes de SIGECAP.
+## 2. Gestión Académica (`/academico`)
+1. **Categorías:** organice áreas formativas (ej. Gastronomía, Administración, Estética) y verifique coordinadores asignados.
+2. **Cursos, Programas y Técnicos:**
+   - Cree cursos indicando tipo (`Curso Corto`, `Programa`, `Curso Técnico`), nota mínima de aprobación, `%` mínimo de asistencia, escolaridad mínima, documentos obligatorios y materias/módulos.
+   - **Coordinadora del Curso:** asigne la coordinadora firmante de Actas y Diplomas por curso (si se deja vacía, el sistema resuelve automáticamente la Coordinadora de Área o la Coordinadora Académica).
+   - **Edición inline, Duplicación incremental y Cierre institucional:** edite datos manteniendo el código inmutable, duplique cursos con código consecutivo automático o cierre un curso/cohorte enviando notificación institucional por correo.
+3. **Cohortes / Ediciones y Horarios Anti-Choque:**
+   - Defina fechas, turno, modalidad, aula, profesora, cupo máximo, matrícula, mensualidad y número de cuotas.
+   - Al cargar horarios, PostgreSQL `EXCLUDE USING gist` bloquea automáticamente cualquier choque de aula o profesora en el mismo día y franja horaria.
 
-### B. Flujo Oficial en 2 Pasos (1 Acta por Curso / 1 Asiento por Alumna)
-1. **Paso 1 — Aprobar por alumna (Borrador):** filtre por Curso/Cohorte, revise nota sobre `/ 100` (con indicador claro de mínimo requerido), asistencia `%` y solvencia. Pulse **`Aprobar para Acta`** en cada alumna elegible (o **`Aprobar por Excepción`** si Dirección autoriza saldo pendiente).
-2. **Paso 2 — Envío Definitivo del Curso:** en el bloque verde de Borrador (que ya destaca el **Mejor Promedio**), pulse **`Envío Definitivo del Acta`**, confirme Tomo, Folio, Asiento inicial, N.° de Acta y Plantilla del curso, y confirme:
-   - Se genera **1 sola Acta Oficial del Curso** con **1 Asiento consecutivo único** por alumna.
-   - Se asigna automáticamente el **Diploma de Excelencia Académica** (con colores oficiales de SURÍ) a la alumna con mejor promedio del curso.
+---
 
-### C. Impresión en Lote (1 Hoja por Alumna) e Individual
-En el **Libro Oficial de Graduaciones**, cada curso muestra tres botones de impresión directa:
-- **`Acta PDF del Curso (N)`:** acta oficial consolidada con todas las graduadas del curso (firmada por Directora + Coordinadora del Curso).
-- **`Diplomas del Curso PDF (N)`:** descarga **un único PDF horizontal** con todos los diplomas del curso (**1 hoja carta horizontal exacta por diploma**, incluyendo el **Diploma de Excelencia Académica**).
-- **`Cartas Hab. Blandas PDF (N)`:** descarga **un único PDF vertical** con todas las **Cartas Oficiales de Habilidades Blandas Cursadas** de las alumnas que cumplen el `%` mínimo de asistencia (**1 hoja carta vertical por alumna**, firmadas siempre por **Directora + Coordinadora Académica**).
+## 3. Seguimiento Académico y Habilidades Blandas (`/seguimiento`)
+- **Asistencia por Materia:** revise, tome o rectifique asistencias versionadas (`Presente`, `Tardía`, `Justificada`, `Ausente`) y exporte a **Excel (`.xlsx`)**.
+- **Evaluaciones y Calificaciones:** configure evaluaciones con tope estricto `100%`, supervise la calificación por lote y audite **Rectificaciones inline**.
+- **Habilidades Blandas:** gestione la asistencia semanal transversal por alumna (las semanas marcadas sin sesión no afectan el promedio), acredite talleres equivalentes, registre evaluaciones de competencias y exporte a **Excel (`.xlsx`)**.
 
-### D. Plantillas Gráficas por Curso y Carta de Habilidades Blandas
-- En **`Plantillas Gráficas por Curso`**, cree plantillas específicas por curso (tanto de **Egreso** como de **★ Excelencia Académica**) y suba su diseño de fondo en PNG/JPG.
-- En **`Carta Habilidades Blandas`**, ajuste el `%` mínimo de asistencia parametrizable, verifique qué alumnas cumplen el mínimo y descargue cartas individuales o por curso completo.
+---
+
+## 4. Graduación, Diplomas y Cartas de Habilidades Blandas (`/graduacion`)
+1. **Actualizar Consecutivos:** coordine con Dirección el **Tomo**, **Folio**, **Asiento** y **N.° de Acta** vigentes del libro físico.
+2. **Flujo en 2 Pasos (1 Acta Oficial por Curso):**
+   - **Paso 1 (`Borrador`):** seleccione la cohorte, revise elegibilidad de nota, asistencia y solvencia, y apruebe individualmente cada alumna elegible. *(Excepciones de solvencia son exclusivas de Dirección).*
+   - **Paso 2 (`Envío Definitivo del Acta del Curso`):** emite **1 sola Acta oficial para toda la cohorte**, asigna **1 Asiento único por alumna** y otorga automáticamente el **Diploma de Excelencia Académica** (colores SURÍ) al mejor promedio del curso.
+3. **Plantillas Gráficas por Curso:** suba fondos personalizados por curso para Diplomas de Egreso y Excelencia.
+4. **Impresión en Lote (1 Hoja Exacta por Alumna):**
+   - **`Diplomas del Curso PDF`:** genera todos los diplomas de la cohorte en un solo PDF carta horizontal (**1 hoja por diploma**, incluyendo el de Excelencia).
+   - **`Cartas Habilidades Blandas (por curso o individual)`:** valida el `%` mínimo institucional (defecto `80%`), imprime en **1 hoja carta vertical por alumna** y lleva siempre las **2 firmas fijas: Directora + Coordinadora Académica**.
+
+---
+
+## 5. Control IMAS y Soporte de Claves (`CeCap1234*`) *(Coordinación Académica)*
+- **Cartas Mensuales de Asistencia IMAS (`/imas`):** consulte la matriz mensual IMAS, seleccione **`Coordinadora Académica`** como firmante y descargue las cartas de asistencia mensuales individuales (`Descargar PDF`) o el **Lote Completo del Mes** (1 hoja por alumna).
+- **Soporte de Acceso (`/panel`):** borre la clave olvidada de cualquier alumna, profesora o usuario no `super_admin` y asígnele automáticamente **`CeCap1234*`**.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

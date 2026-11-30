@@ -110,18 +110,27 @@ class DocumentsPage extends Component
         $this->feedback = 'Documento archivado sin borrado físico.';
     }
 
-    public function render()
+    public function render(\App\Services\ManualExportService $manualService)
     {
         $user = Auth::user();
         $query = InstitutionalDocument::with(['currentAttachment', 'attachments'])->latest();
 
-        if ($user->hasRole('alumna') && ! $user->hasAnyRole(['super_admin', 'direccion', 'secretaria', 'administracion_caja', 'coordinacion_academica', 'coordinador_categoria', 'profesora'])) {
+        $isStudentOnly = $manualService->isStudentOnly($user);
+        if ($isStudentOnly) {
             $query->whereIn('visibility', ['publico', 'alumnas'])->where('status', 'vigente');
         }
+
+        $manuals = $manualService->visibleForUser($user);
+        $systemManuals = array_values(array_filter($manuals, fn (array $m) => $m['group'] === 'sistema'));
+        $roleManuals = array_values(array_filter($manuals, fn (array $m) => $m['group'] === 'roles'));
 
         return view('livewire.documents-page', [
             'documents' => $query->get(),
             'categories' => Picklist::optionsFor('document_category'),
+            'systemManuals' => $systemManuals,
+            'roleManuals' => $roleManuals,
+            'totalManualsCount' => count($manuals),
+            'isStudentOnly' => $isStudentOnly,
         ]);
     }
 }
