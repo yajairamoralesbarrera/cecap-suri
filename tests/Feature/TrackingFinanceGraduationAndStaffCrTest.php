@@ -267,7 +267,7 @@ it('enforces Costa Rica staff legal separation (Planilla vs Servicios Profesiona
     expect(fn () => $payroll->recordPayment($profContract, 'Noviembre 2026', now()->toDateString(), 300000, 'transferencia', '12345'))
         ->toThrow(ValidationException::class);
 
-    $valid50Key = str_repeat('5', 50);
+    $valid50Key = '50607122600310100000000100001010000000001123456789';
     $profPay = $payroll->recordPayment($profContract, 'Noviembre 2026', now()->toDateString(), 300000, 'transferencia', $valid50Key);
     expect((float) $profPay->ccss_deduction)->toBe(0.0);
     expect((float) $profPay->iva_amount)->toBe(6000.0);

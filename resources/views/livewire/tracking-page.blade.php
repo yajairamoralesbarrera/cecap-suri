@@ -9,10 +9,13 @@
     @endif
 
     <div class="flex flex-wrap gap-2">
-        <button type="button" wire:click="setTab('attendance')" class="{{ $tab === 'attendance' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Asistencia Móvil Versionada</button>
+        <button type="button" wire:click="setTab('attendance')" class="{{ $tab === 'attendance' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Asistencia Versionada (Cualquier Dispositivo)</button>
         <button type="button" wire:click="setTab('attendance_report')" class="{{ $tab === 'attendance_report' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Consulta de Asistencias</button>
         <button type="button" wire:click="setTab('grades')" class="{{ $tab === 'grades' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Calificaciones y Rectificación</button>
         <button type="button" wire:click="setTab('soft_skills')" class="{{ $tab === 'soft_skills' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Habilidades Blandas Permanentes</button>
+        @if(auth()->user()->hasEffectivePermission('personal.attendance.record'))
+            <button type="button" wire:click="setTab('teacher_attendance')" class="{{ $tab === 'teacher_attendance' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Mi Asistencia Docente</button>
+        @endif
     </div>
 
     {{-- TAB: ASISTENCIA --}}
@@ -1203,6 +1206,113 @@
                     </table>
                 </div>
             </div>
+        </div>
+    @endif
+
+    {{-- TAB: MI ASISTENCIA DOCENTE (Cualquier dispositivo: PC, tablet o celular) --}}
+    @if($tab === 'teacher_attendance' && auth()->user()->hasEffectivePermission('personal.attendance.record'))
+        <div class="space-y-6">
+            @if($myStaffProfile)
+                <form wire:submit="recordMyTeacherAttendance" class="cecap-card space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-brand-950">Registrar Mi Asistencia Docente — {{ $myStaffProfile->full_name }}</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Registre sus clases técnicas (por hora) o sesiones de Habilidades Blandas (tarifa única) desde cualquier dispositivo. La asistencia quedará en estado <strong>Pendiente</strong> hasta ser validada por Dirección, Coordinación, Secretaría o Asistente Administrativa.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Tipo de Clase *</label>
+                            <select wire:model.live="teacher_att_class_type" class="cecap-input">
+                                <option value="clase_tecnica">Clase Técnica (por hora)</option>
+                                <option value="habilidades_blandas">Habilidades Blandas (tarifa única)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Fecha *</label>
+                            <input wire:model="teacher_att_date" type="date" required class="cecap-input">
+                        </div>
+                        @if($teacher_att_class_type === 'clase_tecnica')
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Horas Impartidas *</label>
+                                <input wire:model="teacher_att_hours" type="number" step="0.25" min="0.25" max="24" required class="cecap-input">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Cohorte / Curso</label>
+                                <select wire:model="teacher_att_edition_id" class="cecap-input">
+                                    <option value="">-- Seleccione cohorte --</option>
+                                    @foreach($editions as $ed)
+                                        <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @else
+                            <div class="md:col-span-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
+                                Sesión de <strong>Habilidades Blandas</strong> (1 sesión · tarifa única institucional / contractual).
+                            </div>
+                        @endif
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio</label>
+                                <input wire:model="teacher_att_start_time" type="time" class="cecap-input">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin</label>
+                                <input wire:model="teacher_att_end_time" type="time" class="cecap-input">
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Tema / Actividad Impartida</label>
+                            <input wire:model="teacher_att_topic" type="text" class="cecap-input" placeholder="Ej. Clase práctica módulo 3 / Taller de Habilidades Blandas">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="cecap-btn-primary w-full">Registrar Mi Asistencia</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="cecap-card overflow-x-auto">
+                    <h3 class="text-base font-bold text-slate-900 mb-3">Historial de Mis Asistencias Docentes</h3>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <tr><th class="py-2 pr-3">Fecha</th><th class="py-2 pr-3">Tipo / Horas</th><th class="py-2 pr-3">Curso / Tema</th><th class="py-2">Estado Validación</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($myTeacherAttendances as $att)
+                                <tr>
+                                    <td class="py-2.5 pr-3 text-xs whitespace-nowrap font-bold">{{ $att->attendance_date?->format('d/m/Y') }}</td>
+                                    <td class="py-2.5 pr-3 text-xs">
+                                        @if($att->class_type === 'habilidades_blandas')
+                                            <span class="cecap-badge bg-purple-100 text-purple-900">Habilidades Blandas (1 ses.)</span>
+                                        @else
+                                            <span class="cecap-badge bg-brand-100 text-brand-900">Técnica · {{ number_format((float) $att->hours_worked, 2) }} h</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs">
+                                        @if($att->edition)<div class="font-semibold">{{ $att->edition->course?->name }}</div>@endif
+                                        <div class="text-slate-600">{{ $att->topic ?: '—' }}</div>
+                                    </td>
+                                    <td class="py-2.5 text-xs">
+                                        @if($att->validation_status === 'validada')
+                                            <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Validada</span>
+                                            <span class="text-[11px] text-slate-500 ml-1">({{ $att->validator?->name }})</span>
+                                        @elseif($att->validation_status === 'rechazada')
+                                            <span class="cecap-badge bg-rose-100 text-rose-900">Rechazada</span>
+                                            <div class="text-[11px] text-rose-700">{{ $att->validation_notes }}</div>
+                                        @else
+                                            <span class="cecap-badge bg-amber-100 text-amber-900">Pendiente</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="py-6 text-center text-slate-500">Aún no tiene asistencias docentes registradas.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="cecap-card text-sm text-slate-700">
+                    Para registrar y validar asistencias de todas las profesoras, utilice la pestaña <strong>Asistencia Docente</strong> en el módulo <a href="{{ route('personal') }}" class="font-bold text-brand-900 underline">Colaboradores (`/personal`)</a>.
+                </div>
+            @endif
         </div>
     @endif
 </div>

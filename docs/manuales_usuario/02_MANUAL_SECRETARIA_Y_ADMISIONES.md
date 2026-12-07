@@ -49,7 +49,8 @@ Secretaría / Asistente Administrativo cuenta con gestión completa en **Control
 
 ---
 
-## 6. Talleres, Repositorio Documental y Expedientes (`/actividades`, `/documentos`, `/consultas`)
+## 6. Validación de Asistencia Docente, Talleres, Documentos y Expedientes (`/personal`, `/actividades`, `/documentos`, `/consultas`)
+- **Validación de Asistencia de Profesoras (`/personal` → `Asistencia Docente`):** revise las asistencias técnicas (por hora) y de Habilidades Blandas (tarifa única) registradas por las profesoras y pulse **`✓ Validar`** o **`Rechazar`** (con motivo auditado) para habilitarlas al pago.
 - **Talleres (`/actividades`):** inscriba alumnas o externas (detecta automáticamente cobertura IMAS) y registre asistencia.
 - **Documentos (`/documentos`):** suba y versione reglamentos y documentos institucionales, y descargue los **Manuales Oficiales SIGECAP** en PDF o Word editable (`.docx`).
 - **Expediente 360° (`/consultas`):** consulte en una sola pantalla toda la información académica, financiera, IMAS y documental de cualquier alumna.

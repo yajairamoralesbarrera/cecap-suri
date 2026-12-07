@@ -19,6 +19,12 @@ class AttachmentService
         'image/webp',
     ];
 
+    public const XML_MIMES = [
+        'application/xml',
+        'text/xml',
+        'text/plain',
+    ];
+
     public const MAX_BYTES = 262144000; // 250 MB
 
     public function store(
@@ -30,8 +36,13 @@ class AttachmentService
         bool $replaceExisting = true
     ): RecordAttachment {
         $mime = (string) $file->getMimeType();
-        if (! in_array($mime, self::ALLOWED_MIMES, true)) {
-            throw new InvalidArgumentException('Tipo de archivo no permitido. Solo se aceptan PDF, JPG, PNG o WebP.');
+        $ext = strtolower($file->getClientOriginalExtension() ?: '');
+        $isElectronicInvoiceXml = str_starts_with($documentType, 'factura_electronica')
+            && $ext === 'xml'
+            && in_array($mime, self::XML_MIMES, true);
+
+        if (! in_array($mime, self::ALLOWED_MIMES, true) && ! $isElectronicInvoiceXml) {
+            throw new InvalidArgumentException('Tipo de archivo no permitido. Solo se aceptan PDF, JPG, PNG, WebP (o XML para Factura Electrónica Hacienda).');
         }
 
         if ($file->getSize() > self::MAX_BYTES) {

@@ -139,6 +139,10 @@ class DirectionPage extends Component
 
     public float|string $set_late_fee_percent = 10;
 
+    public float|string $set_prof_technical_hourly_rate = 10000;
+
+    public float|string $set_prof_soft_skills_flat_rate = 15000;
+
     public int|string $set_monthly_due_day = 15;
 
     public array $set_enabled_modules = [];
@@ -190,6 +194,8 @@ class DirectionPage extends Component
         $this->set_soft_skills_min_attendance = (float) $s->softSkillsMinAttendancePercent();
         $this->set_scholarship_approval_threshold = (float) $s->scholarshipApprovalThreshold();
         $this->set_late_fee_percent = (float) $s->lateFeePercent();
+        $this->set_prof_technical_hourly_rate = (float) $s->profTechnicalHourlyRate();
+        $this->set_prof_soft_skills_flat_rate = (float) $s->profSoftSkillsFlatRate();
         $this->set_monthly_due_day = (int) $s->monthlyDueDay();
         $this->set_enabled_modules = $s->enabled_modules ?? array_fill_keys(array_keys(config('cecap.modules')), true);
         $this->set_director_user_id = $s->director_user_id ? (string) $s->director_user_id : '';
@@ -684,6 +690,8 @@ class DirectionPage extends Component
             'set_soft_skills_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_scholarship_approval_threshold' => ['required', 'numeric', 'min:1', 'max:100'],
             'set_late_fee_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'set_prof_technical_hourly_rate' => ['required', 'numeric', 'min:0'],
+            'set_prof_soft_skills_flat_rate' => ['required', 'numeric', 'min:0'],
             'set_monthly_due_day' => ['required', 'integer', 'min:1', 'max:28'],
             'set_director_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'set_director_name' => ['nullable', 'string', 'max:140'],
@@ -708,6 +716,8 @@ class DirectionPage extends Component
             'soft_skills_min_attendance_percent',
             'scholarship_direction_approval_threshold',
             'late_fee_percent',
+            'prof_technical_hourly_rate',
+            'prof_soft_skills_flat_rate',
             'monthly_due_day',
             'director_user_id',
             'director_name',
@@ -733,6 +743,8 @@ class DirectionPage extends Component
         $cleanSoftSkillsMin = round((float) $this->set_soft_skills_min_attendance, 2);
         $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
         $cleanLateFee = round((float) $this->set_late_fee_percent, 2);
+        $cleanProfTechRate = round((float) $this->set_prof_technical_hourly_rate, 2);
+        $cleanProfHbRate = round((float) $this->set_prof_soft_skills_flat_rate, 2);
         $cleanDueDay = max(1, min(28, (int) $this->set_monthly_due_day));
 
         $setting->update([
@@ -749,6 +761,8 @@ class DirectionPage extends Component
             'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
             'late_fee_percent' => $cleanLateFee,
+            'prof_technical_hourly_rate' => $cleanProfTechRate,
+            'prof_soft_skills_flat_rate' => $cleanProfHbRate,
             'monthly_due_day' => $cleanDueDay,
             'enabled_modules' => $modulesMap,
             'director_user_id' => filled($this->set_director_user_id) ? (int) $this->set_director_user_id : null,
@@ -774,6 +788,8 @@ class DirectionPage extends Component
             'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
             'late_fee_percent' => $cleanLateFee,
+            'prof_technical_hourly_rate' => $cleanProfTechRate,
+            'prof_soft_skills_flat_rate' => $cleanProfHbRate,
             'monthly_due_day' => $cleanDueDay,
             'director_user_id' => $setting->director_user_id,
             'director_name' => $setting->director_name,

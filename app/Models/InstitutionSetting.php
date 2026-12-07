@@ -31,6 +31,8 @@ class InstitutionSetting extends Model
         'soft_skills_min_attendance_percent',
         'scholarship_direction_approval_threshold',
         'late_fee_percent',
+        'prof_technical_hourly_rate',
+        'prof_soft_skills_flat_rate',
         'monthly_due_day',
         'graduation_current_tomo',
         'graduation_current_folio',
@@ -63,6 +65,8 @@ class InstitutionSetting extends Model
             'soft_skills_min_attendance_percent' => 'decimal:2',
             'scholarship_direction_approval_threshold' => 'decimal:2',
             'late_fee_percent' => 'decimal:2',
+            'prof_technical_hourly_rate' => 'decimal:2',
+            'prof_soft_skills_flat_rate' => 'decimal:2',
             'monthly_due_day' => 'integer',
             'graduation_next_asiento' => 'integer',
             'graduation_next_act_number' => 'integer',
@@ -394,6 +398,20 @@ class InstitutionSetting extends Model
         $value = $this->late_fee_percent;
 
         return is_numeric($value) ? round(max(0.0, (float) $value), 2) : 10.00;
+    }
+
+    public function profTechnicalHourlyRate(): float
+    {
+        $value = $this->prof_technical_hourly_rate;
+
+        return is_numeric($value) ? round(max(0.0, (float) $value), 2) : 10000.00;
+    }
+
+    public function profSoftSkillsFlatRate(): float
+    {
+        $value = $this->prof_soft_skills_flat_rate;
+
+        return is_numeric($value) ? round(max(0.0, (float) $value), 2) : 15000.00;
     }
 
     public function monthlyDueDay(): int

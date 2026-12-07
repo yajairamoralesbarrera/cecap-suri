@@ -11,7 +11,13 @@
     <div class="flex flex-wrap gap-2">
         <button type="button" wire:click="setTab('directory')" class="{{ $tab === 'directory' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Directorio de Colaboradores ({{ $allStaffMembers->count() }})</button>
         <button type="button" wire:click="setTab('contracts')" class="{{ $tab === 'contracts' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Contratos CR ({{ $contracts->count() }})</button>
-        <button type="button" wire:click="setTab('payments')" class="{{ $tab === 'payments' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Pagos y Comprobantes CR ({{ $payments->count() }})</button>
+        <button type="button" wire:click="setTab('attendance')" class="{{ $tab === 'attendance' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">
+            Asistencia Docente ({{ $staffAttendances->count() }})
+            @if($pendingAttendanceCount > 0)
+                <span class="ml-1.5 inline-flex items-center rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-amber-950">{{ $pendingAttendanceCount }} pend.</span>
+            @endif
+        </button>
+        <button type="button" wire:click="setTab('payments')" class="{{ $tab === 'payments' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Pagos y Facturas CR ({{ $payments->count() }})</button>
     </div>
 
     {{-- TAB: DIRECTORIO DE COLABORADORES --}}
@@ -514,6 +520,18 @@
                                 <label class="block text-sm font-semibold text-slate-700 mb-1">IVA Servicios CR (%)</label>
                                 <input wire:model="contract_iva_rate" type="number" step="0.01" class="cecap-input">
                             </div>
+                            <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-amber-950 mb-1">Tarifa por Hora — Clase Técnica (CRC)</label>
+                                    <input wire:model="contract_technical_hourly_rate" type="number" step="0.01" min="0" class="cecap-input bg-white" placeholder="{{ number_format($defaultTechHourlyRate, 2, '.', '') }}">
+                                    <p class="mt-1 text-[11px] text-amber-900">Defecto institucional: ₡{{ number_format($defaultTechHourlyRate, 2) }}/hora (parametrizable en Dirección).</p>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-amber-950 mb-1">Tarifa Única por Sesión — Habilidades Blandas (CRC)</label>
+                                    <input wire:model="contract_soft_skills_flat_rate" type="number" step="0.01" min="0" class="cecap-input bg-white" placeholder="{{ number_format($defaultSoftSkillsFlatRate, 2, '.', '') }}">
+                                    <p class="mt-1 text-[11px] text-amber-900">Defecto institucional: ₡{{ number_format($defaultSoftSkillsFlatRate, 2) }}/sesión (parametrizable en Dirección).</p>
+                                </div>
+                            </div>
                         @endif
                     </div>
 
@@ -555,7 +573,7 @@
                 <h2 class="text-base font-bold text-slate-900 mb-3">Contratos Vigentes</h2>
                 <table class="w-full text-sm text-left">
                     <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr><th class="py-2 pr-3">Contrato</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen CR</th><th class="py-2 pr-3">Bruto</th><th class="py-2">Documentos</th></tr>
+                        <tr><th class="py-2 pr-3">Contrato</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen CR</th><th class="py-2 pr-3">Bruto / Tarifas</th><th class="py-2">Documentos</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($contracts as $ct)
@@ -563,7 +581,12 @@
                                 <td class="py-2.5 pr-3 font-mono text-xs font-bold">{{ $ct->contract_number }}</td>
                                 <td class="py-2.5 pr-3 font-semibold">{{ $ct->staffMember?->full_name }}<div class="text-xs font-normal text-slate-500">{{ $ct->title }}</div></td>
                                 <td class="py-2.5 pr-3 text-xs">{{ $ct->hiring_regime === 'planilla_laboral' ? 'Planilla Laboral' : 'Servicios Profesionales' }}</td>
-                                <td class="py-2.5 pr-3 font-bold">₡{{ number_format((float) $ct->gross_salary_or_rate, 2) }}</td>
+                                <td class="py-2.5 pr-3">
+                                    <div class="font-bold">₡{{ number_format((float) $ct->gross_salary_or_rate, 2) }}</div>
+                                    @if($ct->hiring_regime === 'servicios_profesionales')
+                                        <div class="text-[11px] text-amber-900">Técnica: ₡{{ number_format($ct->effectiveTechnicalHourlyRate(), 2) }}/h · HB: ₡{{ number_format($ct->effectiveSoftSkillsFlatRate(), 2) }}/sesión</div>
+                                    @endif
+                                </td>
                                 <td class="py-2.5">
                                     <div class="flex flex-wrap gap-1.5">
                                         @if($ct->contract_mode === 'editable')
@@ -625,19 +648,192 @@
         </div>
     @endif
 
-    {{-- TAB: PAGOS CR --}}
+    {{-- TAB: ASISTENCIA DOCENTE Y VALIDACIÓN --}}
+    @if($tab === 'attendance')
+        <div class="space-y-6">
+            @if(auth()->user()->hasEffectivePermission('personal.attendance.record'))
+                <form wire:submit="recordStaffAttendance" class="cecap-card space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-brand-950">Registrar Asistencia de Profesora (Clase Técnica por Hora / Habilidades Blandas Tarifa Única)</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Las profesoras también pueden registrar su propia asistencia desde <strong>Seguimiento (`/seguimiento`)</strong> desde cualquier dispositivo (computadora, tablet o celular). Toda asistencia requiere validación de <strong>Dirección, Coordinación Académica/Administrativa, Secretaría o Asistente Administrativa</strong>.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Profesora / Colaboradora *</label>
+                            <select wire:model="att_staff_id" required class="cecap-input">
+                                <option value="">-- Seleccione profesora --</option>
+                                @foreach($allStaffMembers as $sm)
+                                    <option value="{{ $sm->id }}">{{ $sm->full_name }} ({{ $sm->hiring_regime === 'servicios_profesionales' ? 'Serv. Prof.' : 'Planilla' }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Tipo de Clase *</label>
+                            <select wire:model.live="att_class_type" class="cecap-input">
+                                <option value="clase_tecnica">Clase Técnica (cobro por hora)</option>
+                                <option value="habilidades_blandas">Habilidades Blandas (tarifa única por sesión)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Fecha de la Clase *</label>
+                            <input wire:model="att_date" type="date" required class="cecap-input">
+                        </div>
+                        @if($att_class_type === 'clase_tecnica')
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Cohorte / Curso (opcional)</label>
+                                <select wire:model="att_edition_id" class="cecap-input">
+                                    <option value="">-- Sin cohorte específica --</option>
+                                    @foreach($activeEditions as $ed)
+                                        <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Horas Impartidas *</label>
+                                <input wire:model="att_hours" type="number" step="0.25" min="0.25" max="24" required class="cecap-input">
+                            </div>
+                        @else
+                            <div class="md:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950 flex items-center">
+                                Sesión de <strong>Habilidades Blandas</strong> contabilizada como <strong>1 sesión a tarifa única</strong> (defecto ₡{{ number_format($defaultSoftSkillsFlatRate, 2) }}).
+                            </div>
+                        @endif
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio</label>
+                                <input wire:model="att_start_time" type="time" class="cecap-input">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin</label>
+                                <input wire:model="att_end_time" type="time" class="cecap-input">
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Tema / Observación</label>
+                            <input wire:model="att_topic" type="text" class="cecap-input" placeholder="Ej. Módulo 2: Masas laminadas / Sesión Liderazgo y Comunicación">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="cecap-btn-primary w-full">Registrar Asistencia Docente</button>
+                        </div>
+                    </div>
+                </form>
+            @endif
+
+            <div class="cecap-card space-y-4 overflow-x-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Control y Validación de Asistencias de Profesoras</h2>
+                        <p class="text-xs text-slate-600">Solo las asistencias en estado <strong>Validada</strong> se suman al cálculo automático de pagos por Servicios Profesionales.</p>
+                    </div>
+                    <div>
+                        <select wire:model.live="att_filter_status" class="cecap-input !py-1.5 text-xs">
+                            <option value="">Todos los estados</option>
+                            <option value="pendiente">Pendientes de validación ({{ $pendingAttendanceCount }})</option>
+                            <option value="validada">Validadas</option>
+                            <option value="rechazada">Rechazadas</option>
+                        </select>
+                    </div>
+                </div>
+
+                <table class="w-full text-sm text-left">
+                    <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                            <th class="py-2 pr-3">Fecha</th>
+                            <th class="py-2 pr-3">Profesora</th>
+                            <th class="py-2 pr-3">Tipo / Horas</th>
+                            <th class="py-2 pr-3">Curso / Tema</th>
+                            <th class="py-2 pr-3">Estado Validación</th>
+                            <th class="py-2">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($staffAttendances as $att)
+                            <tr wire:key="staff-att-{{ $att->id }}">
+                                <td class="py-2.5 pr-3 text-xs whitespace-nowrap">
+                                    <div class="font-bold">{{ $att->attendance_date?->format('d/m/Y') }}</div>
+                                    @if($att->start_time || $att->end_time)
+                                        <div class="text-slate-500">{{ $att->start_time }} - {{ $att->end_time }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3">
+                                    <div class="font-semibold">{{ $att->staffMember?->full_name }}</div>
+                                    <div class="text-[11px] text-slate-500">Registró: {{ $att->recorder?->name ?? 'Sistema' }}</div>
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    @if($att->class_type === 'habilidades_blandas')
+                                        <span class="cecap-badge bg-purple-100 text-purple-900">Habilidades Blandas (1 sesión)</span>
+                                    @else
+                                        <span class="cecap-badge bg-brand-100 text-brand-900">Técnica · {{ number_format((float) $att->hours_worked, 2) }} h</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    @if($att->edition)
+                                        <div class="font-semibold text-slate-800">{{ $att->edition->course?->name }} ({{ $att->edition->name }})</div>
+                                    @endif
+                                    <div class="text-slate-600">{{ $att->topic ?: '—' }}</div>
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    @if($att->validation_status === 'validada')
+                                        <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Validada</span>
+                                        <div class="text-[11px] text-slate-500 mt-0.5">Por: {{ $att->validator?->name }} · {{ $att->validated_at?->format('d/m H:i') }}</div>
+                                        @if($att->payment)
+                                            <div class="text-[11px] font-semibold text-brand-900">Liquidada: {{ $att->payment->voucher_number }}</div>
+                                        @endif
+                                    @elseif($att->validation_status === 'rechazada')
+                                        <span class="cecap-badge bg-rose-100 text-rose-900">Rechazada</span>
+                                        <div class="text-[11px] text-rose-700 mt-0.5">{{ $att->validation_notes }}</div>
+                                    @else
+                                        <span class="cecap-badge bg-amber-100 text-amber-900">Pendiente</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 text-xs">
+                                    @if(auth()->user()->hasEffectivePermission('personal.attendance.validate') && $att->validation_status === 'pendiente' && ! $att->staff_payment_id)
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <button type="button" wire:click="approveStaffAttendance({{ $att->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl bg-emerald-700 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer">✓ Validar</button>
+                                            <button type="button" wire:click="startRejectStaffAttendance({{ $att->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer">Rechazar</button>
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @if($rejectingAttendanceId === $att->id)
+                                <tr wire:key="staff-att-reject-{{ $att->id }}">
+                                    <td colspan="6" class="py-2 px-1">
+                                        <form wire:submit="confirmRejectStaffAttendance" class="rounded-xl border border-rose-300 bg-rose-50 p-3 flex flex-col sm:flex-row gap-2 items-end">
+                                            <div class="flex-1 w-full">
+                                                <label class="block text-xs font-bold text-rose-900 mb-1">Motivo del rechazo de asistencia *</label>
+                                                <input wire:model="reject_attendance_reason" type="text" required class="cecap-input bg-white" placeholder="Ej. Clase reprogramada, horas no coinciden con horario">
+                                            </div>
+                                            <div class="flex gap-2">
+                                                <button type="submit" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 cursor-pointer">Confirmar Rechazo</button>
+                                                <button type="button" wire:click="cancelRejectStaffAttendance" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
+                                            </div>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endif
+                        @empty
+                            <tr><td colspan="6" class="py-6 text-center text-slate-500">Sin registros de asistencia docente todavía.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
+    {{-- TAB: PAGOS Y FACTURAS ELECTRÓNICAS CR --}}
     @if($tab === 'payments')
         <div class="space-y-6">
             @if(auth()->user()->hasEffectivePermission('personal.payroll.manage'))
                 <form wire:submit="recordPayment" class="cecap-card space-y-4">
-                    <h2 class="text-base font-bold text-brand-950">Registrar Pago — Planilla Laboral CR vs Servicios Profesionales</h2>
+                    <h2 class="text-base font-bold text-brand-950">Registrar Pago — Planilla Laboral CR vs Servicios Profesionales (Factura Electrónica CR)</h2>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Contrato *</label>
                             <select wire:model.live="pay_contract_id" required class="cecap-input">
                                 <option value="">-- Seleccione contrato --</option>
                                 @foreach($contracts as $ct)
-                                    <option value="{{ $ct->id }}">{{ $ct->contract_number }} — {{ $ct->staffMember?->full_name }} ({{ $ct->hiring_regime }})</option>
+                                    <option value="{{ $ct->id }}">{{ $ct->contract_number }} — {{ $ct->staffMember?->full_name }} ({{ $ct->hiring_regime === 'servicios_profesionales' ? 'Serv. Profesionales' : 'Planilla Laboral' }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -649,8 +845,44 @@
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Fecha Pago *</label>
                             <input wire:model="pay_date" type="date" required class="cecap-input">
                         </div>
+
+                        @if($selectedPayContract && $selectedPayContract->hiring_regime === 'servicios_profesionales')
+                            <div class="md:col-span-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4 space-y-3">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-xs font-extrabold uppercase tracking-wide text-brand-950">Desglose de Servicios Profesionales (Clase Técnica / Hora + Habilidades Blandas Tarifa Única)</div>
+                                        <div class="text-[11px] text-slate-600">Cargue automáticamente las asistencias validadas pendientes o ajuste horas y sesiones manualmente.</div>
+                                    </div>
+                                    <button type="button" wire:click="loadValidatedAttendanceForPayment" class="cecap-btn-secondary !min-h-9 !px-3 text-xs shrink-0">
+                                        Cargar Asistencias Validadas
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Horas Clase Técnica</label>
+                                        <input wire:model.live="pay_technical_hours" type="number" step="0.25" min="0" class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tarifa / Hora Técnica (CRC)</label>
+                                        <input wire:model.live="pay_technical_hourly_rate" type="number" step="0.01" min="0" class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Sesiones Hab. Blandas</label>
+                                        <input wire:model.live="pay_soft_skills_sessions" type="number" step="1" min="0" class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tarifa Única HB (CRC)</label>
+                                        <input wire:model.live="pay_soft_skills_flat_rate" type="number" step="0.01" min="0" class="cecap-input bg-white">
+                                    </div>
+                                </div>
+                                @if(!empty($pay_attendance_ids))
+                                    <div class="text-xs font-semibold text-emerald-800">✓ {{ count($pay_attendance_ids) }} asistencia(s) docente(s) validada(s) vinculada(s) a este pago.</div>
+                                @endif
+                            </div>
+                        @endif
+
                         <div>
-                            <label class="block text-sm font-semibold text-slate-700 mb-1">Monto Bruto (CRC) *</label>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Monto Bruto / Subtotal (CRC) *</label>
                             <input wire:model="pay_gross_amount" type="number" step="0.01" min="1" required class="cecap-input">
                         </div>
                         <div>
@@ -663,32 +895,90 @@
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Referencia Bancaria</label>
                             <input wire:model="pay_reference" type="text" class="cecap-input">
                         </div>
+
                         @if($selectedPayContract && $selectedPayContract->hiring_regime === 'servicios_profesionales')
-                            <div class="md:col-span-3">
-                                <label class="block text-sm font-semibold text-amber-950 mb-1">Clave Numérica Factura Electrónica Hacienda CR (Exactamente 50 dígitos) *</label>
-                                <input wire:model="pay_hacienda_key" type="text" maxlength="50" required class="cecap-input font-mono" placeholder="50625112600310100000000100001010000000001123456789">
+                            <div class="md:col-span-3 rounded-xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3">
+                                <div class="text-xs font-extrabold uppercase tracking-wide text-amber-950">Factura Electrónica Emitida por la Profesora (Hacienda CR · Validación y Anti-Duplicación)</div>
+                                <p class="text-xs text-amber-900">En Servicios Profesionales <strong>no se genera recibo institucional</strong>: se anexa la <strong>Factura Electrónica de Hacienda CR</strong> emitida por la profesora. El sistema valida estructura de clave CR (50 dígitos, prefijo 506), XML oficial (si se aporta), coincidencia del total y bloquea claves, consecutivos o archivos repetidos.</p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-amber-950 mb-1">Factura Electrónica de la Profesora (PDF o XML Hacienda CR) *</label>
+                                        <input wire:model="pay_invoice_file" type="file" accept=".pdf,.xml" class="cecap-input bg-white">
+                                        <div wire:loading wire:target="pay_invoice_file" class="mt-1 text-xs font-semibold text-brand-800">Subiendo factura...</div>
+                                        @if($pay_invoice_file)
+                                            <div wire:loading.remove wire:target="pay_invoice_file" class="mt-1 text-xs font-semibold text-emerald-700">✓ Listo: {{ $pay_invoice_file->getClientOriginalName() }}</div>
+                                        @endif
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-amber-950 mb-1">XML Oficial Hacienda CR (opcional si arriba subió PDF)</label>
+                                        <input wire:model="pay_invoice_xml_file" type="file" accept=".xml" class="cecap-input bg-white">
+                                        <div wire:loading wire:target="pay_invoice_xml_file" class="mt-1 text-xs font-semibold text-brand-800">Subiendo XML...</div>
+                                        @if($pay_invoice_xml_file)
+                                            <div wire:loading.remove wire:target="pay_invoice_xml_file" class="mt-1 text-xs font-semibold text-emerald-700">✓ XML listo: {{ $pay_invoice_xml_file->getClientOriginalName() }}</div>
+                                        @endif
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-bold text-amber-950 mb-1">Clave Numérica Factura Electrónica Hacienda CR (50 dígitos, inicia en 506 — opcional si sube XML)</label>
+                                        <input wire:model="pay_hacienda_key" type="text" maxlength="50" class="cecap-input font-mono bg-white" placeholder="50607122600310100000000100001010000000001123456789">
+                                    </div>
+                                </div>
                             </div>
                         @endif
                     </div>
-                    <button type="submit" class="cecap-btn-primary">Calcular y Emitir Comprobante PDF</button>
+
+                    <button type="submit" wire:loading.attr="disabled" wire:target="pay_invoice_file,pay_invoice_xml_file,recordPayment" class="cecap-btn-primary disabled:opacity-60">
+                        @if($selectedPayContract && $selectedPayContract->hiring_regime === 'servicios_profesionales')
+                            Validar Factura Electrónica y Registrar Pago
+                        @else
+                            Calcular y Emitir Comprobante PDF
+                        @endif
+                    </button>
                 </form>
             @endif
 
             <div class="cecap-card overflow-x-auto">
-                <h2 class="text-base font-bold text-slate-900 mb-3">Comprobantes Emitidos</h2>
+                <h2 class="text-base font-bold text-slate-900 mb-3">Pagos de Planilla y Facturas Electrónicas Validadas</h2>
                 <table class="w-full text-sm text-left">
                     <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr><th class="py-2 pr-3">Comprobante</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen</th><th class="py-2 pr-3">Bruto / Neto</th><th class="py-2">PDF</th></tr>
+                        <tr><th class="py-2 pr-3">Registro</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen / Detalle</th><th class="py-2 pr-3">Bruto / Total</th><th class="py-2">Respaldo Documental</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($payments as $pm)
                             <tr>
                                 <td class="py-2.5 pr-3 font-mono text-xs font-bold">{{ $pm->voucher_number }}<div class="text-slate-400">{{ $pm->payment_date?->format('d/m/Y') }}</div></td>
-                                <td class="py-2.5 pr-3 font-semibold">{{ $pm->staffMember?->full_name }}</td>
-                                <td class="py-2.5 pr-3 text-xs">{{ $pm->hiring_regime === 'planilla_laboral' ? 'Planilla (CCSS/BP/Renta)' : 'Serv. Prof. (Hacienda+IVA)' }}</td>
-                                <td class="py-2.5 pr-3 text-xs">Bruto: ₡{{ number_format((float) $pm->gross_amount, 2) }}<div class="font-bold text-brand-950">Neto: ₡{{ number_format((float) $pm->net_amount, 2) }}</div></td>
+                                <td class="py-2.5 pr-3 font-semibold">{{ $pm->staffMember?->full_name }}<div class="text-xs font-normal text-slate-500">{{ $pm->period_label }}</div></td>
+                                <td class="py-2.5 pr-3 text-xs">
+                                    @if($pm->hiring_regime === 'planilla_laboral')
+                                        <div>Planilla (CCSS/BP/Renta)</div>
+                                    @else
+                                        <div class="font-semibold text-amber-950">Serv. Prof. (Factura Electrónica + IVA)</div>
+                                        @if((float) $pm->technical_hours > 0 || (int) $pm->soft_skills_sessions > 0)
+                                            <div class="text-[11px] text-slate-600">
+                                                @if((float) $pm->technical_hours > 0)Técnica: {{ number_format((float) $pm->technical_hours, 2) }}h @ ₡{{ number_format((float) $pm->technical_hourly_rate, 2) }}@endif
+                                                @if((float) $pm->technical_hours > 0 && (int) $pm->soft_skills_sessions > 0) · @endif
+                                                @if((int) $pm->soft_skills_sessions > 0)HB: {{ (int) $pm->soft_skills_sessions }} ses. @ ₡{{ number_format((float) $pm->soft_skills_flat_rate, 2) }}@endif
+                                            </div>
+                                        @endif
+                                        @if($pm->hacienda_electronic_invoice_key)
+                                            <div class="font-mono text-[10px] text-slate-500">Clave: {{ substr($pm->hacienda_electronic_invoice_key, 0, 14) }}…{{ substr($pm->hacienda_electronic_invoice_key, -8) }}</div>
+                                        @endif
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs">Bruto: ₡{{ number_format((float) $pm->gross_amount, 2) }}<div class="font-bold text-brand-950">Total: ₡{{ number_format((float) $pm->net_amount, 2) }}</div></td>
                                 <td class="py-2.5">
-                                    <button type="button" data-pdf-modal-url="{{ route('pdf.comprobante-personal', $pm) }}" data-pdf-modal-title="Comprobante {{ $pm->voucher_number }}" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Comprobante PDF</button>
+                                    @if($pm->hiring_regime === 'servicios_profesionales')
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Factura Validada</span>
+                                            @if($pm->electronicInvoiceAttachment)
+                                                <a href="{{ route('attachments.download', ['uuid' => $pm->electronicInvoiceAttachment->uuid, 'descargar' => 1], false) }}" data-blob-download="{{ route('attachments.download', ['uuid' => $pm->electronicInvoiceAttachment->uuid, 'descargar' => 1], false) }}" class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs">Ver Factura</a>
+                                            @endif
+                                            @if($pm->electronicInvoiceXmlAttachment && $pm->electronicInvoiceXmlAttachment->id !== $pm->electronicInvoiceAttachment?->id)
+                                                <a href="{{ route('attachments.download', ['uuid' => $pm->electronicInvoiceXmlAttachment->uuid, 'descargar' => 1], false) }}" data-blob-download="{{ route('attachments.download', ['uuid' => $pm->electronicInvoiceXmlAttachment->uuid, 'descargar' => 1], false) }}" class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs">XML Hacienda</a>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <button type="button" data-pdf-modal-url="{{ route('pdf.comprobante-personal', $pm) }}" data-pdf-modal-title="Comprobante {{ $pm->voucher_number }}" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Comprobante PDF</button>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

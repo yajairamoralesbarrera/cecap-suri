@@ -90,7 +90,7 @@ php artisan optimize
 1. Ingresar con `superadmin@cecap.or.cr`, cambiar la contraseña inicial y registrar su **correo de recuperación** en `/cambiar-contrasena`.
 2. Configurar en **Dirección → Configuración Institucional (Tab 5)**:
    - Datos institucionales, horario de atención, plazo provisional de preinscripción (7 días) y mensaje de género.
-   - Parámetros financieros: **Umbral de beca (`80%`)**, **Morosidad (`10%`)** y **Día de vencimiento (`15`)**.
+   - Parámetros financieros y de honorarios: **Umbral de beca (`80%`)**, **% de Recargo único por morosidad parametrizable (defecto `10%`, `0%` desactiva mora)**, **Día de vencimiento (`15`)**, **Tarifa por hora de clase técnica (Servicios Profesionales)** y **Tarifa única por sesión de Habilidades Blandas (Servicios Profesionales)**.
    - **% Mínimo de asistencia de Habilidades Blandas (`80%`)**.
    - Firmantes: **Directora**, **Coordinadora Académica** y **Asistente Administrativo**.
 3. Cargar colaboradores en `/personal` (con correo `@proyectosuri.org` y correo de recuperación personal) y luego crear sus cuentas de acceso en `/direccion` → Tab 2 (con clave inicial `CeCap1234*` y cambio obligatorio).

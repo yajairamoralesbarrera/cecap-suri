@@ -54,7 +54,8 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 6 — Seguimiento Académico (`/seguimiento`)
-- **Asistencia Móvil por Materia:** tome lista por fecha, curso, cohorte y materia (`Presente`, `Tardía`, `Justificada`, `Ausente`). Todo cambio posterior crea una nueva versión auditada (sin sobrescribir historial) y permite exportar a **Excel (`.xlsx`)**.
+- **Asistencia Versionada por Materia (Cualquier Dispositivo):** las profesoras pueden pasar lista **desde cualquier dispositivo (computadora, tablet o celular)** por fecha, curso, cohorte y materia (`Presente`, `Tardía`, `Justificada`, `Ausente`). Todo cambio posterior crea una nueva versión auditada (sin sobrescribir historial) y permite exportar a **Excel (`.xlsx`)**.
+- **Mi Asistencia Docente:** las profesoras registran sus clases técnicas (con cantidad de horas) o sesiones de Habilidades Blandas (tarifa única) desde cualquier dispositivo; quedan en estado **Pendiente** hasta ser validadas por Dirección, Coordinación, Secretaría o Asistente Administrativa.
 - **Evaluaciones y Notas:** configure los rubros de evaluación (con tope estricto de `100%`), califique por lote a todo el grupo y aplique **Rectificaciones inline** auditadas cuando sea necesario.
 - **Habilidades Blandas (Semanal y Evaluaciones):** lleve la asistencia semanal transversal por alumna (las semanas sin sesión no penalizan), acredite talleres equivalentes, registre evaluaciones de competencias y exporte a **Excel (`.xlsx`)**.
 
@@ -65,12 +66,12 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 - **Importar Informe de Xero (`Importar Xero`):** cargue archivos **`.xlsx`** o **`.csv`** exportados desde **Xero** (`Account Transactions` o `Paid Invoices`), revise la vista previa conciliada (con asignación manual para filas sin nombre y bloqueo automático de duplicados) y confirme para emitir todos los recibos en lote.
 - **Becas con Umbral de Dirección:** las becas nunca alteran el Monto Bruto; si superan el umbral parametrizado (defecto `≥ 80%`), quedan pendientes de autorización inline de **Dirección**.
 - **Pagadores / Patrocinantes:** gestione IMAS, empresas o terceros y exporte el **Excel de 3 hojas**.
-- **Morosidad y Reversos:** vencimiento parametrizable (defecto día **15**) con recargo único del **10%** sobre mes vencido (no acumulativo y nunca sobre matrícula). Los recibos nunca se borran: solo se **Reversan** con motivo formal.
+- **Morosidad y Reversos:** vencimiento parametrizable (defecto día **15**) con recargo único de morosidad **parametrizable en Dirección (defecto `10%`, `0%` desactiva mora)** sobre mes vencido (no acumulativo y nunca sobre matrícula). Los recibos nunca se borran: solo se **Reversan** con motivo formal.
 
 ---
 
 ## Módulo 8 — Control IMAS (`/imas`)
-- **Matriz Mensual por Alumna × 9 Rubros:** controle mensualmente los abonos del IMAS en la cuenta de SURÍ por alumna en los **9 rubros**:
+- **Matriz Mensual por Alumna × 9 Rubros:** gestione mensualmente (habilitado para Dirección, Coordinación Académica, Secretaría y Administración/Caja) los abonos del IMAS en la cuenta de SURÍ por alumna en los **9 rubros**:
   1. Matrícula · 2. Mensualidades · 3. Seminarios · 4. Talleres · 5. Equipos · 6. Materiales · 7. Seguro de Accidentes · 8. Graduación · 9. **Otros** *(detalle obligatorio)*.
 - **Registro Rápido Multi-Rubro:** cargue varios rubros de una misma transferencia bancaria en un solo paso, con opción de aplicar Matrícula/Mensualidad automáticamente a Caja (o dejar desmarcado si ya vino de Xero).
 - **Historial y Anulación Auditada:** política de cero borrado físico (solo **`Anular`** con motivo).
@@ -80,9 +81,10 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 9 — Graduación y Diplomas (`/graduacion`)
+> **Momento de emisión:** las **Actas Oficiales y los Diplomas se emiten al culminar cada curso o cohorte**, **no** al final de cada mes *(únicamente las Cartas de Asistencia IMAS son mensuales)*.
 - **Consecutivos Históricos:** ajuste **Tomo**, **Folio**, **Asiento** y **N.° de Acta** según los libros físicos actuales de CeCap.
-- **Flujo en 2 Pasos (1 Acta por Curso):**
-  - **Paso 1 (`Borrador`):** revise elegibilidad (nota, asistencia y solvencia), apruebe individualmente a cada alumna (con opción de **Excepción de Solvencia** exclusiva de Dirección).
+- **Flujo en 2 Pasos (1 Acta por Curso al Culminar la Cohorte):**
+  - **Paso 1 (`Borrador`):** al culminar el curso, revise elegibilidad (nota, asistencia y solvencia) y apruebe individualmente a cada alumna (con opción de **Excepción de Solvencia** exclusiva de Dirección).
   - **Paso 2 (`Envío Definitivo del Acta del Curso`):** consolida todas las aprobadas de la cohorte bajo **1 sola Acta oficial** con **1 Asiento único por alumna** y marca automáticamente **Excelencia Académica** al promedio más alto.
 - **Plantillas Gráficas por Curso:** cargue fondos personalizados por curso para Diplomas de Egreso y Excelencia.
 - **Descarga en Lote por Curso (1 Hoja por Alumna):**
@@ -93,7 +95,11 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 
 ## Módulo 10 — Colaboradores (`/personal`)
 - **Registro con Dominio `@proyectosuri.org` y Correo de Recuperación:** todo colaborador (Profesora, Administrativo o Mixto) debe registrarse con su correo institucional **`@proyectosuri.org`**, su correo de recuperación personal, identificación obligatoria y, para docentes, **Atestados Profesionales obligatorios**.
-- **Contratos y Pagos bajo Legislación Costa Rica:** separación estricta entre **Planilla Laboral CR** (CCSS 10.67%, BP 1%, Renta, Aguinaldo, Vacaciones) y **Servicios Profesionales CR** (Factura Electrónica Hacienda de 50 dígitos + IVA), con generación de **Contratos y Comprobantes PDF**.
+- **Contratos y Tarifas Parametrizables (Planilla vs Servicios Profesionales CR):**
+  - **Planilla Laboral CR:** CCSS 10.67%, BP 1%, Renta, Aguinaldo, Vacaciones y emisión de **Comprobante PDF**.
+  - **Servicios Profesionales CR:** soporta **tarifa parametrizable por hora de Clase Técnica** y **tarifa única parametrizable por sesión de Habilidades Blandas** (valores globales en Dirección y personalizables por contrato).
+- **Asistencia Docente y Validación:** pestaña **`Asistencia Docente`** donde **Dirección, Coordinación Académica, Secretaría o Asistente Administrativa** validan o rechazan (con motivo auditado) las asistencias de profesoras. Al liquidar un pago de Servicios Profesionales, **`Cargar Asistencias Validadas`** suma automáticamente horas técnicas + sesiones de Habilidades Blandas.
+- **Anexo Obligatorio de Factura Electrónica CR (Sin Generar Recibo):** en Servicios Profesionales **no se genera recibo institucional**; se adjunta la **Factura Electrónica CR emitida por la profesora** (PDF y/o XML Hacienda). El sistema valida clave numérica de 50 dígitos (`506...`), XML y `TotalComprobante` (si se sube XML) y **bloquea facturas duplicadas** (por clave, consecutivo y hash SHA-256).
 
 ---
 
@@ -103,7 +109,8 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 12 — Repositorio Documental (`/documentos`)
-- Biblioteca privada de documentos institucionales y reglamentos con versionado, huella criptográfica SHA-256 y descarga protegida por sesión.
+- **Manuales Oficiales SIGECAP v3.0:** descargue los 10 manuales en **PDF**, **Word Editable (`.docx`)** o paquete completo **`.zip`**.
+- **Documentos Institucionales:** biblioteca privada de documentos institucionales y reglamentos con versionado, huella criptográfica SHA-256 y descarga protegida por sesión.
 
 ---
 
@@ -117,7 +124,7 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 - **Tab 2 (Usuarios y 8 Roles):** alta de usuarios desde Colaboradores, edición inline (con sincronización), permisos personalizados, clonación segura y **`Restablecer clave (CeCap1234*)`**.
 - **Tab 3 (Auditoría):** bitácora inmutable *append-only* filtrable por módulo.
 - **Tab 4 (Picklists CR):** administración de listas desplegables sin tocar código.
-- **Tab 5 (Configuración Institucional):** datos generales, parámetros financieros, `%` Habilidades Blandas, firmantes (**Directora**, **Coordinadora Académica**, **Asistente Administrativo**) y activación global de módulos.
+- **Tab 5 (Configuración Institucional):** datos generales, parámetros financieros (**umbral de beca**, **`%` parametrizable de recargo único de mora**, día de vencimiento), **tarifas parametrizables de Servicios Profesionales** (hora clase técnica y tarifa única Habilidades Blandas), `%` Habilidades Blandas, firmantes (**Directora**, **Coordinadora Académica**, **Asistente Administrativo**) y activación global de módulos.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

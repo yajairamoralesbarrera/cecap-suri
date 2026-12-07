@@ -2,7 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Models\CourseEdition;
+use App\Models\InstitutionSetting;
 use App\Models\Picklist;
+use App\Models\StaffAttendance;
 use App\Models\StaffContract;
 use App\Models\StaffMember;
 use App\Models\StaffPayment;
@@ -146,6 +149,10 @@ class StaffPage extends Component
 
     public float $contract_gross = 450000;
 
+    public float|string|null $contract_technical_hourly_rate = '';
+
+    public float|string|null $contract_soft_skills_flat_rate = '';
+
     public string $contract_rate_unit = 'mensual';
 
     public float $contract_ccss_rate = 10.67;
@@ -164,14 +171,49 @@ class StaffPage extends Component
 
     public $contract_pdf_file = null;
 
-    // Pago CR (Planilla Laboral vs Servicios Profesionales con Factura Hacienda 50 dígitos + IVA)
+    // Asistencia Docente y Validación
+    public ?int $att_staff_id = null;
+
+    public string $att_class_type = 'clase_tecnica';
+
+    public ?int $att_edition_id = null;
+
+    public string $att_date = '';
+
+    public string $att_start_time = '08:00';
+
+    public string $att_end_time = '11:00';
+
+    public float|string $att_hours = 3;
+
+    public string $att_topic = '';
+
+    public string $att_notes = '';
+
+    public string $att_filter_status = '';
+
+    public ?int $rejectingAttendanceId = null;
+
+    public string $reject_attendance_reason = '';
+
+    // Pago CR (Planilla Laboral vs Servicios Profesionales con Factura Electrónica CR adjunta y validada)
     public ?int $pay_contract_id = null;
 
     public string $pay_period_label = '';
 
     public string $pay_date = '';
 
-    public float $pay_gross_amount = 0;
+    public float|string $pay_gross_amount = 0;
+
+    public float|string $pay_technical_hours = 0;
+
+    public float|string $pay_technical_hourly_rate = 0;
+
+    public int|string $pay_soft_skills_sessions = 0;
+
+    public float|string $pay_soft_skills_flat_rate = 0;
+
+    public array $pay_attendance_ids = [];
 
     public string $pay_method = 'transferencia';
 
@@ -179,9 +221,17 @@ class StaffPage extends Component
 
     public string $pay_reference = '';
 
+    public $pay_invoice_file = null;
+
+    public $pay_invoice_xml_file = null;
+
     public function mount(): void
     {
+        $settings = InstitutionSetting::current();
         $this->contract_start_date = now()->toDateString();
+        $this->contract_technical_hourly_rate = (float) $settings->profTechnicalHourlyRate();
+        $this->contract_soft_skills_flat_rate = (float) $settings->profSoftSkillsFlatRate();
+        $this->att_date = now()->toDateString();
         $this->pay_date = now()->toDateString();
         $this->pay_period_label = now()->translatedFormat('F Y');
     }
@@ -195,13 +245,100 @@ class StaffPage extends Component
 
     public function updatedPayContractId($value): void
     {
+        $this->pay_attendance_ids = [];
+        $this->pay_technical_hours = 0;
+        $this->pay_soft_skills_sessions = 0;
+
         if (! $value) {
             return;
         }
         $contract = StaffContract::find($value);
         if ($contract) {
             $this->pay_gross_amount = (float) $contract->gross_salary_or_rate;
+            if ($contract->hiring_regime === 'servicios_profesionales') {
+                $this->pay_technical_hourly_rate = $contract->effectiveTechnicalHourlyRate();
+                $this->pay_soft_skills_flat_rate = $contract->effectiveSoftSkillsFlatRate();
+            }
         }
+    }
+
+    public function updatedPayTechnicalHours(): void
+    {
+        $this->recalculateProfessionalGross();
+    }
+
+    public function updatedPayTechnicalHourlyRate(): void
+    {
+        $this->recalculateProfessionalGross();
+    }
+
+    public function updatedPaySoftSkillsSessions(): void
+    {
+        $this->recalculateProfessionalGross();
+    }
+
+    public function updatedPaySoftSkillsFlatRate(): void
+    {
+        $this->recalculateProfessionalGross();
+    }
+
+    protected function recalculateProfessionalGross(): void
+    {
+        if (! $this->pay_contract_id) {
+            return;
+        }
+        $contract = StaffContract::find($this->pay_contract_id);
+        if (! $contract || $contract->hiring_regime !== 'servicios_profesionales') {
+            return;
+        }
+
+        $hours = max(0.0, (float) $this->pay_technical_hours);
+        $techRate = max(0.0, (float) $this->pay_technical_hourly_rate);
+        $sessions = max(0, (int) $this->pay_soft_skills_sessions);
+        $hbRate = max(0.0, (float) $this->pay_soft_skills_flat_rate);
+
+        if ($hours > 0 || $sessions > 0) {
+            $this->pay_gross_amount = round(($hours * $techRate) + ($sessions * $hbRate), 2);
+        }
+    }
+
+    public function loadValidatedAttendanceForPayment(StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.payroll.manage'), 403);
+        if (! $this->pay_contract_id) {
+            return;
+        }
+
+        $contract = StaffContract::with('staffMember')->findOrFail($this->pay_contract_id);
+        $summary = $payrollService->summarizeValidatedUnpaidAttendance($contract->staff_member_id);
+
+        if ($summary['count'] === 0) {
+            $this->addError('pay_contract_id', 'No hay asistencias docentes validadas pendientes de liquidar para esta colaboradora.');
+
+            return;
+        }
+
+        $this->pay_technical_hours = $summary['technical_hours'];
+        $this->pay_soft_skills_sessions = $summary['soft_skills_sessions'];
+        $this->pay_technical_hourly_rate = $contract->effectiveTechnicalHourlyRate();
+        $this->pay_soft_skills_flat_rate = $contract->effectiveSoftSkillsFlatRate();
+        $this->pay_attendance_ids = $summary['attendance_ids'];
+
+        $calc = $payrollService->calculateProfessionalServicesFromClasses(
+            contract: $contract,
+            technicalHours: $summary['technical_hours'],
+            softSkillsSessions: $summary['soft_skills_sessions'],
+            technicalHourlyRate: (float) $this->pay_technical_hourly_rate,
+            softSkillsFlatRate: (float) $this->pay_soft_skills_flat_rate
+        );
+        $this->pay_gross_amount = $calc['gross_amount'];
+        $this->feedback = sprintf(
+            'Cargadas %d asistencia(s) validada(s): %.2f h técnicas + %d sesión(es) Habilidades Blandas = ₡%s bruto.',
+            $summary['count'],
+            $summary['technical_hours'],
+            $summary['soft_skills_sessions'],
+            number_format($calc['gross_amount'], 2)
+        );
     }
 
     public function createStaff(AttachmentService $attachmentService): void
@@ -628,6 +765,8 @@ class StaffPage extends Component
             'contract_title' => ['required', 'string', 'max:180'],
             'contract_start_date' => ['required', 'date'],
             'contract_gross' => ['required', 'numeric', 'min:1'],
+            'contract_technical_hourly_rate' => ['nullable', 'numeric', 'min:0'],
+            'contract_soft_skills_flat_rate' => ['nullable', 'numeric', 'min:0'],
             'contract_pdf_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:256000'],
         ];
 
@@ -652,6 +791,14 @@ class StaffPage extends Component
             $attachmentId = $att->id;
         }
 
+        $isProf = $this->contract_regime === 'servicios_profesionales';
+        $techRate = $isProf && is_numeric($this->contract_technical_hourly_rate) && (float) $this->contract_technical_hourly_rate > 0
+            ? round((float) $this->contract_technical_hourly_rate, 2)
+            : null;
+        $hbRate = $isProf && is_numeric($this->contract_soft_skills_flat_rate) && (float) $this->contract_soft_skills_flat_rate > 0
+            ? round((float) $this->contract_soft_skills_flat_rate, 2)
+            : null;
+
         $contract = StaffContract::create([
             'staff_member_id' => $member->id,
             'contract_number' => StaffContract::nextNumber(),
@@ -661,20 +808,22 @@ class StaffPage extends Component
             'start_date' => $this->contract_start_date,
             'end_date' => $this->contract_end_date ?: null,
             'gross_salary_or_rate' => $this->contract_gross,
+            'technical_hourly_rate' => $techRate,
+            'soft_skills_flat_rate' => $hbRate,
             'rate_unit' => $this->contract_rate_unit,
             'ccss_employee_rate' => $this->contract_regime === 'planilla_laboral' ? $this->contract_ccss_rate : 0,
             'banco_popular_rate' => $this->contract_regime === 'planilla_laboral' ? $this->contract_bp_rate : 0,
             'income_tax_rate' => $this->contract_regime === 'planilla_laboral' ? $this->contract_income_tax_rate : 0,
             'accrues_aguinaldo' => $this->contract_regime === 'planilla_laboral' ? $this->contract_aguinaldo : false,
             'accrues_vacations' => $this->contract_regime === 'planilla_laboral' ? $this->contract_vacations : false,
-            'iva_rate' => $this->contract_regime === 'servicios_profesionales' ? $this->contract_iva_rate : 0,
+            'iva_rate' => $isProf ? $this->contract_iva_rate : 0,
             'contract_body' => $this->contract_mode === 'editable' ? $this->contract_body : null,
             'attachment_id' => $attachmentId,
             'status' => 'vigente',
             'created_by' => Auth::id(),
         ]);
 
-        AuditService::log('staff.contract_created', 'personal', $contract, null, $contract->only(['contract_number', 'hiring_regime', 'contract_mode', 'attachment_id']));
+        AuditService::log('staff.contract_created', 'personal', $contract, null, $contract->only(['contract_number', 'hiring_regime', 'contract_mode', 'technical_hourly_rate', 'soft_skills_flat_rate', 'attachment_id']));
         $this->contract_pdf_file = null;
         $this->feedback = sprintf('Contrato %s creado bajo régimen %s.', $contract->contract_number, $contract->hiring_regime);
     }
@@ -734,19 +883,143 @@ class StaffPage extends Component
         $this->feedback = sprintf('Archivo de contrato firmado (v%d) adjuntado correctamente al contrato %s.', $att->version, $contract->contract_number);
     }
 
+    public function recordStaffAttendance(StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.record'), 403);
+
+        $this->validate([
+            'att_staff_id' => ['required', 'integer', 'exists:staff_members,id'],
+            'att_class_type' => ['required', 'in:clase_tecnica,habilidades_blandas'],
+            'att_edition_id' => ['nullable', 'integer', 'exists:course_editions,id'],
+            'att_date' => ['required', 'date'],
+            'att_hours' => ['required', 'numeric', 'min:0.25', 'max:24'],
+            'att_start_time' => ['nullable', 'string', 'max:10'],
+            'att_end_time' => ['nullable', 'string', 'max:10'],
+            'att_topic' => ['nullable', 'string', 'max:255'],
+            'att_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'att_staff_id.required' => 'Seleccione la profesora o colaboradora.',
+        ]);
+
+        $member = StaffMember::findOrFail($this->att_staff_id);
+        $payrollService->recordStaffAttendance(
+            member: $member,
+            classType: $this->att_class_type,
+            attendanceDate: $this->att_date,
+            hoursWorked: (float) $this->att_hours,
+            courseEditionId: $this->att_edition_id ?: null,
+            startTime: $this->att_start_time ?: null,
+            endTime: $this->att_end_time ?: null,
+            topic: $this->att_topic ?: null,
+            notes: $this->att_notes ?: null
+        );
+
+        $this->reset(['att_topic', 'att_notes']);
+        $this->feedback = sprintf(
+            'Asistencia docente de %s registrada en estado PENDIENTE de validación.',
+            $member->full_name
+        );
+    }
+
+    public function approveStaffAttendance(int $attendanceId, StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.validate'), 403);
+        $att = StaffAttendance::with('staffMember')->findOrFail($attendanceId);
+
+        try {
+            $payrollService->reviewStaffAttendance($att, 'validada', 'Validada desde módulo de Colaboradores');
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->rejectingAttendanceId = null;
+        $this->feedback = sprintf(
+            'Asistencia de %s (%s) VALIDADA correctamente.',
+            $att->staffMember?->full_name ?? 'Profesora',
+            $att->attendance_date?->format('d/m/Y') ?? ''
+        );
+    }
+
+    public function startRejectStaffAttendance(int $attendanceId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.validate'), 403);
+        $this->rejectingAttendanceId = $attendanceId;
+        $this->reject_attendance_reason = '';
+        $this->resetValidation();
+    }
+
+    public function cancelRejectStaffAttendance(): void
+    {
+        $this->rejectingAttendanceId = null;
+        $this->reject_attendance_reason = '';
+    }
+
+    public function confirmRejectStaffAttendance(StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.validate'), 403);
+        if (! $this->rejectingAttendanceId) {
+            return;
+        }
+
+        $this->validate([
+            'reject_attendance_reason' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'reject_attendance_reason.required' => 'Indique el motivo del rechazo de la asistencia docente.',
+            'reject_attendance_reason.min' => 'El motivo debe tener al menos 5 caracteres.',
+        ]);
+
+        $att = StaffAttendance::with('staffMember')->findOrFail($this->rejectingAttendanceId);
+        try {
+            $payrollService->reviewStaffAttendance($att, 'rechazada', trim($this->reject_attendance_reason));
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->cancelRejectStaffAttendance();
+        $this->feedback = sprintf(
+            'Asistencia de %s marcada como RECHAZADA con trazabilidad auditada.',
+            $att->staffMember?->full_name ?? 'Profesora'
+        );
+    }
+
     public function recordPayment(StaffPayrollService $payrollService): void
     {
         abort_unless(Auth::user()->hasEffectivePermission('personal.payroll.manage'), 403);
 
-        $this->validate([
+        $contract = $this->pay_contract_id ? StaffContract::with('staffMember')->find($this->pay_contract_id) : null;
+        $isProf = $contract && $contract->hiring_regime === 'servicios_profesionales';
+
+        $rules = [
             'pay_contract_id' => ['required', 'integer', 'exists:staff_contracts,id'],
             'pay_period_label' => ['required', 'string', 'max:100'],
             'pay_date' => ['required', 'date'],
             'pay_gross_amount' => ['required', 'numeric', 'min:1'],
             'pay_method' => ['required', 'string', 'max:40'],
+            'pay_invoice_file' => ['nullable', 'file', 'mimes:pdf,xml,txt', 'max:51200'],
+            'pay_invoice_xml_file' => ['nullable', 'file', 'mimes:xml,txt', 'max:20480'],
+        ];
+
+        if ($isProf && ! $this->pay_invoice_xml_file) {
+            $rules['pay_invoice_file'] = ['required', 'file', 'mimes:pdf,xml,txt', 'max:51200'];
+        }
+
+        $this->validate($rules, [
+            'pay_invoice_file.required' => 'Para Servicios Profesionales debe adjuntar la Factura Electrónica emitida por la profesora (PDF y/o XML Hacienda CR).',
+            'pay_invoice_file.mimes' => 'La Factura Electrónica debe ser un archivo PDF o XML oficial de Hacienda CR.',
+            'pay_invoice_xml_file.mimes' => 'El archivo complementario de Hacienda CR debe ser un archivo XML.',
         ]);
 
-        $contract = StaffContract::with('staffMember')->findOrFail($this->pay_contract_id);
+        if (! $contract) {
+            return;
+        }
 
         try {
             $payment = $payrollService->recordPayment(
@@ -756,7 +1029,15 @@ class StaffPage extends Component
                 grossAmount: (float) $this->pay_gross_amount,
                 paymentMethod: $this->pay_method,
                 haciendaInvoiceKey: $this->pay_hacienda_key ?: null,
-                referenceNumber: $this->pay_reference ?: null
+                referenceNumber: $this->pay_reference ?: null,
+                invoiceFile: $this->pay_invoice_file,
+                invoiceXmlFile: $this->pay_invoice_xml_file,
+                requireInvoiceFile: $isProf,
+                technicalHours: $isProf ? max(0.0, (float) $this->pay_technical_hours) : 0.0,
+                technicalHourlyRate: $isProf && (float) $this->pay_technical_hourly_rate > 0 ? (float) $this->pay_technical_hourly_rate : null,
+                softSkillsSessions: $isProf ? max(0, (int) $this->pay_soft_skills_sessions) : 0,
+                softSkillsFlatRate: $isProf && (float) $this->pay_soft_skills_flat_rate > 0 ? (float) $this->pay_soft_skills_flat_rate : null,
+                attendanceIds: $isProf ? $this->pay_attendance_ids : []
             );
         } catch (ValidationException $e) {
             foreach ($e->errors() as $k => $msgs) {
@@ -766,13 +1047,16 @@ class StaffPage extends Component
             return;
         }
 
-        $this->reset(['pay_hacienda_key', 'pay_reference']);
-        $this->feedback = sprintf('Comprobante %s registrado por neto ₡%s.', $payment->voucher_number, number_format((float) $payment->net_amount, 2));
+        $this->reset(['pay_hacienda_key', 'pay_reference', 'pay_invoice_file', 'pay_invoice_xml_file', 'pay_technical_hours', 'pay_soft_skills_sessions', 'pay_attendance_ids']);
+        $this->feedback = $isProf
+            ? sprintf('Factura Electrónica CR validada y pago %s registrado por total ₡%s (sin duplicados).', $payment->voucher_number, number_format((float) $payment->net_amount, 2))
+            : sprintf('Comprobante de planilla %s registrado por neto ₡%s.', $payment->voucher_number, number_format((float) $payment->net_amount, 2));
     }
 
     public function render()
     {
-        $selectedPayContract = $this->pay_contract_id ? StaffContract::find($this->pay_contract_id) : null;
+        $selectedPayContract = $this->pay_contract_id ? StaffContract::with('staffMember')->find($this->pay_contract_id) : null;
+        $settings = InstitutionSetting::current();
 
         $allStaffMembers = StaffMember::orderBy('first_name')->orderBy('last_name')->get();
 
@@ -798,13 +1082,28 @@ class StaffPage extends Component
             $staffQuery->where('hiring_regime', $this->filter_regime);
         }
 
+        $attQuery = StaffAttendance::with(['staffMember', 'edition.course', 'recorder', 'validator', 'payment'])
+            ->latest('attendance_date')
+            ->latest('id');
+
+        if ($this->att_filter_status !== '') {
+            $attQuery->where('validation_status', $this->att_filter_status);
+        }
+
+        $pendingAttendanceCount = StaffAttendance::where('validation_status', 'pendiente')->count();
+
         return view('livewire.staff-page', [
             'staffMembers' => $staffQuery->get(),
             'allStaffMembers' => $allStaffMembers,
             'roleTypeLabels' => StaffMember::roleTypeLabels(),
             'contracts' => StaffContract::with(['staffMember', 'attachment'])->latest()->get(),
-            'payments' => StaffPayment::with(['staffMember', 'contract'])->latest('payment_date')->limit(50)->get(),
+            'payments' => StaffPayment::with(['staffMember', 'contract', 'electronicInvoiceAttachment', 'electronicInvoiceXmlAttachment'])->latest('payment_date')->limit(50)->get(),
+            'staffAttendances' => $attQuery->limit(100)->get(),
+            'pendingAttendanceCount' => $pendingAttendanceCount,
+            'activeEditions' => CourseEdition::with('course')->whereIn('status', ['planificada', 'abierta', 'en_curso'])->orderByDesc('start_date')->get(),
             'selectedPayContract' => $selectedPayContract,
+            'defaultTechHourlyRate' => $settings->profTechnicalHourlyRate(),
+            'defaultSoftSkillsFlatRate' => $settings->profSoftSkillsFlatRate(),
             'idTypes' => Picklist::optionsFor('id_type'),
             'paymentMethods' => Picklist::optionsFor('payment_method'),
         ]);

@@ -138,11 +138,68 @@ class TrackingPage extends Component
 
     public string $skill_observations = '';
 
+    // Mi Asistencia Docente (profesoras desde cualquier dispositivo: PC, tablet o celular)
+    public string $teacher_att_class_type = 'clase_tecnica';
+
+    public ?int $teacher_att_edition_id = null;
+
+    public string $teacher_att_date = '';
+
+    public string $teacher_att_start_time = '08:00';
+
+    public string $teacher_att_end_time = '11:00';
+
+    public float|string $teacher_att_hours = 3;
+
+    public string $teacher_att_topic = '';
+
     public function mount(): void
     {
         $this->session_date = now()->toDateString();
+        $this->teacher_att_date = now()->toDateString();
         $this->ss_week_start = now()->startOfWeek()->toDateString();
         $this->ss_week_end = now()->endOfWeek()->toDateString();
+    }
+
+    public function recordMyTeacherAttendance(\App\Services\StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.record'), 403);
+
+        $user = Auth::user();
+        $staff = \App\Models\StaffMember::query()
+            ->where('user_id', $user->id)
+            ->orWhereRaw('LOWER(email) = ?', [strtolower((string) $user->email)])
+            ->first();
+
+        if (! $staff) {
+            $this->addError('teacher_att_date', 'Su cuenta no está vinculada a un expediente en Colaboradores. Solicite a Dirección o Secretaría vincular su perfil.');
+
+            return;
+        }
+
+        $this->validate([
+            'teacher_att_class_type' => ['required', 'in:clase_tecnica,habilidades_blandas'],
+            'teacher_att_edition_id' => ['nullable', 'integer', 'exists:course_editions,id'],
+            'teacher_att_date' => ['required', 'date'],
+            'teacher_att_hours' => ['required', 'numeric', 'min:0.25', 'max:24'],
+            'teacher_att_start_time' => ['nullable', 'string', 'max:10'],
+            'teacher_att_end_time' => ['nullable', 'string', 'max:10'],
+            'teacher_att_topic' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $payrollService->recordStaffAttendance(
+            member: $staff,
+            classType: $this->teacher_att_class_type,
+            attendanceDate: $this->teacher_att_date,
+            hoursWorked: (float) $this->teacher_att_hours,
+            courseEditionId: $this->teacher_att_edition_id ?: null,
+            startTime: $this->teacher_att_start_time ?: null,
+            endTime: $this->teacher_att_end_time ?: null,
+            topic: $this->teacher_att_topic ?: null
+        );
+
+        $this->reset(['teacher_att_topic']);
+        $this->feedback = 'Su asistencia docente quedó registrada en estado PENDIENTE de validación por Dirección, Coordinación, Secretaría o Asistente Administrativa.';
     }
 
     public function setTab(string $tab): void
@@ -1193,6 +1250,23 @@ class TrackingPage extends Component
             'students_count' => $ssReportByStudent->count(),
         ];
 
+        $authUser = Auth::user();
+        $myStaffProfile = $authUser
+            ? \App\Models\StaffMember::query()
+                ->where('user_id', $authUser->id)
+                ->orWhereRaw('LOWER(email) = ?', [strtolower((string) $authUser->email)])
+                ->first()
+            : null;
+
+        $myTeacherAttendances = $myStaffProfile
+            ? \App\Models\StaffAttendance::with(['edition.course', 'validator', 'payment'])
+                ->where('staff_member_id', $myStaffProfile->id)
+                ->latest('attendance_date')
+                ->latest('id')
+                ->limit(40)
+                ->get()
+            : collect();
+
         return view('livewire.tracking-page', [
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
@@ -1221,6 +1295,8 @@ class TrackingPage extends Component
             'students' => Student::orderBy('first_name')->orderBy('last_name')->limit(200)->get(),
             'softSkills' => SoftSkillRecord::with(['student', 'evaluator'])->where('is_archived', false)->latest('evaluated_on')->limit(50)->get(),
             'recentGrades' => $recentGradesQuery->limit(50)->get(),
+            'myStaffProfile' => $myStaffProfile,
+            'myTeacherAttendances' => $myTeacherAttendances,
         ]);
     }
 }

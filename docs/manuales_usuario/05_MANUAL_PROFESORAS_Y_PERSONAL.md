@@ -25,19 +25,26 @@
 
 ---
 
-## 3. Seguimiento Académico Diario (`/seguimiento`)
-### 3.1 Asistencia Móvil Versionada (`Asistencia`)
-1. Seleccione su **Cohorte / Edición**, la **Materia** (si aplica) y la **Fecha de sesión**.
-2. Marque cada alumna con botones táctiles cómodos para celular o tablet: **`Presente`**, **`Tardía`**, **`Justificada`** o **`Ausente`**.
+## 3. Seguimiento Académico Diario (`/seguimiento` — Desde Cualquier Dispositivo)
+### 3.1 Asistencia Versionada de Alumnas (`Asistencia Versionada`)
+1. Puede pasar lista **desde cualquier dispositivo (computadora, tablet o celular)** seleccionando su **Cohorte / Edición**, la **Materia** (si aplica) y la **Fecha de sesión**.
+2. Marque cada alumna como **`Presente`**, **`Tardía`**, **`Justificada`** o **`Ausente`**.
 3. Guarde la lista. Si posteriormente necesita corregir un registro, el sistema crea automáticamente una nueva versión (`v2`, `v3`...) conservando trazabilidad completa y solicitando motivo de rectificación.
 4. *Impacto directo en IMAS:* la asistencia registrada en este módulo alimenta automáticamente las **Cartas Mensuales de Asistencia IMAS** de las alumnas patrocinadas.
 
-### 3.2 Evaluaciones y Calificaciones (`Evaluaciones y Notas`)
+### 3.2 Mi Asistencia Docente (`Mi Asistencia Docente`)
+1. Desde la pestaña **`Mi Asistencia Docente`** (en `/seguimiento`), registre desde cualquier dispositivo cada clase impartida:
+   - **Clase Técnica (por hora):** indique la cohorte/curso, fecha, horario y cantidad de horas impartidas.
+   - **Habilidades Blandas (tarifa única):** registre cada sesión impartida bajo la tarifa única institucional/contractual.
+2. Cada registro queda en estado **`Pendiente`** hasta ser revisado y **validado** por **Dirección**, **Coordinación Académica/Administrativa**, **Secretaría** o **Asistente Administrativa**.
+3. En la misma pantalla puede consultar en tiempo real si sus sesiones fueron **`✓ Validadas`** o **`Rechazadas`** (con motivo).
+
+### 3.3 Evaluaciones y Calificaciones (`Evaluaciones y Notas`)
 1. Verifique o configure los rubros evaluativos del curso/materia (la suma total nunca puede superar **`100%`**).
 2. Ingrese las notas del grupo en lote y guarde.
 3. Si requiere ajustar una nota ya registrada, pulse **`Rectificar`** inline, ingrese la nueva nota y el motivo formal — el cambio queda versionado y auditado.
 
-### 3.3 Habilidades Blandas (`Habilidades Blandas`)
+### 3.4 Habilidades Blandas (`Habilidades Blandas`)
 - Registre la asistencia semanal de sesiones de Habilidades Blandas y las evaluaciones cualitativas/cuantitativas de competencias transversales de sus estudiantes.
 
 ---
@@ -46,9 +53,8 @@
 *(Para consulta o gestión administrativa de talento humano)*
 - **Requisitos obligatorios de expediente:** correo **`@proyectosuri.org`**, correo de recuperación, fecha de nacimiento, documento de identificación en PDF/imagen y, para perfiles docentes (`Profesora` / `Mixto`), **Atestados Profesionales obligatorios** (títulos/certificaciones).
 - **Separación legal Costa Rica:**
-  - **Planilla Laboral CR:** deducciones de CCSS (10.67%), Banco Popular (1%), Renta, Aguinaldo y Vacaciones.
-  - **Servicios Profesionales CR:** respaldado por Factura Electrónica de Hacienda (**clave numérica de 50 dígitos**) + IVA.
-- Contratos y comprobantes de pago disponibles en PDF oficial.
+  - **Planilla Laboral CR:** deducciones de CCSS (10.67%), Banco Popular (1%), Renta, Aguinaldo y Vacaciones, con emisión de **Comprobante PDF**.
+  - **Servicios Profesionales CR:** tarifas parametrizables para **Clase Técnica (por hora)** y **Habilidades Blandas (tarifa única por sesión)** calculadas con base en las asistencias docentes validadas. **No se genera recibo institucional:** la profesora emite su **Factura Electrónica de Hacienda CR** (PDF y/o XML con clave numérica de 50 dígitos iniciando en `506`), la cual se anexa y valida en el sistema con bloqueo anti-duplicados.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

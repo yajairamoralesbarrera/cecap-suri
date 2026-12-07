@@ -120,7 +120,7 @@ it('integrates StaffPage editable & uploaded PDF contracts, CR payroll vouchers,
         ->set('last_name', 'Cordero')
         ->set('identification_number', '1-7711-8822')
         ->set('birth_date', '1985-09-22')
-        ->set('email', 'silvia.cordero@cecap.or.cr')
+        ->set('email', 'silvia.cordero@proyectosuri.org')
         ->set('phone', '8800-7711')
         ->set('identification_file', UploadedFile::fake()->create('cedula_silvia.jpg', 120, 'image/jpeg'))
         ->set('credentials_file', UploadedFile::fake()->create('atestados_silvia.pdf', 180, 'application/pdf'))
@@ -159,19 +159,21 @@ it('integrates StaffPage editable & uploaded PDF contracts, CR payroll vouchers,
 
     expect($contract->fresh()->attachment_id)->not->toBe($prevAttachmentId);
 
-    // Pago con clave Hacienda 50 dígitos
+    // Pago Servicios Profesionales exige adjuntar Factura Electrónica CR + clave 50 dígitos (prefijo 506)
     Livewire::actingAs($admin)
         ->test(StaffPage::class)
         ->set('pay_contract_id', $contract->id)
         ->set('pay_period_label', 'Noviembre 2026')
         ->set('pay_date', now()->toDateString())
         ->set('pay_gross_amount', 350000)
-        ->set('pay_hacienda_key', str_repeat('9', 50))
+        ->set('pay_hacienda_key', '50607122600310100000000100001010000000009988776655')
+        ->set('pay_invoice_file', UploadedFile::fake()->createWithContent('factura_hacienda_001.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF"))
         ->call('recordPayment')
         ->assertHasNoErrors();
 
     $payment = StaffPayment::where('staff_contract_id', $contract->id)->firstOrFail();
     expect((float) $payment->net_amount)->toBe(357000.0);
+    expect($payment->electronic_invoice_attachment_id)->not->toBeNull();
 
     $csv = $this->actingAs($admin)->get('/direccion/exportar/staff_payments')->assertOk()->streamedContent();
     expect($csv)->toStartWith("\xEF\xBB\xBF");

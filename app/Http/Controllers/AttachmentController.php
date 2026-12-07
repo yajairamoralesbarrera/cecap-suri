@@ -43,10 +43,13 @@ class AttachmentController extends Controller
             abort(404, 'El archivo físico no está disponible en el almacenamiento privado.');
         }
 
-        $wantsHtmlPreview = $request->input('vista') === 'html'
+        $isXml = in_array((string) $attachment->mime_type, ['application/xml', 'text/xml'], true)
+            || str_ends_with(strtolower((string) $attachment->original_name), '.xml');
+
+        $wantsHtmlPreview = ! $isXml && ($request->input('vista') === 'html'
             || (! $request->boolean('descargar')
                 && ! $request->boolean('raw')
-                && str_contains((string) $request->header('Accept'), 'text/html'));
+                && str_contains((string) $request->header('Accept'), 'text/html')));
 
         if ($wantsHtmlPreview) {
             AuditService::log('attachment.viewed', 'documentos', $attachment);

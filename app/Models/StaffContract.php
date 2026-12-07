@@ -20,6 +20,8 @@ class StaffContract extends Model
         'start_date',
         'end_date',
         'gross_salary_or_rate',
+        'technical_hourly_rate',
+        'soft_skills_flat_rate',
         'rate_unit',
         'ccss_employee_rate',
         'banco_popular_rate',
@@ -39,6 +41,8 @@ class StaffContract extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'gross_salary_or_rate' => 'decimal:2',
+            'technical_hourly_rate' => 'decimal:2',
+            'soft_skills_flat_rate' => 'decimal:2',
             'ccss_employee_rate' => 'decimal:2',
             'banco_popular_rate' => 'decimal:2',
             'income_tax_rate' => 'decimal:2',
@@ -46,6 +50,24 @@ class StaffContract extends Model
             'accrues_vacations' => 'boolean',
             'iva_rate' => 'decimal:2',
         ];
+    }
+
+    public function effectiveTechnicalHourlyRate(): float
+    {
+        if (is_numeric($this->technical_hourly_rate) && (float) $this->technical_hourly_rate > 0) {
+            return round((float) $this->technical_hourly_rate, 2);
+        }
+
+        return InstitutionSetting::current()->profTechnicalHourlyRate();
+    }
+
+    public function effectiveSoftSkillsFlatRate(): float
+    {
+        if (is_numeric($this->soft_skills_flat_rate) && (float) $this->soft_skills_flat_rate > 0) {
+            return round((float) $this->soft_skills_flat_rate, 2);
+        }
+
+        return InstitutionSetting::current()->profSoftSkillsFlatRate();
     }
 
     public function staffMember(): BelongsTo

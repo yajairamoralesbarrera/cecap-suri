@@ -397,14 +397,26 @@
                             <p class="mt-1 text-[11px] text-amber-900">Becas ≥ este % (defecto <strong>80%</strong>) requieren autorización de Dirección.</p>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-amber-950 mb-1">% de Recargo por Morosidad (Una Sola Vez) *</label>
-                            <input wire:model="set_late_fee_percent" type="number" step="0.01" min="0" max="100" required class="cecap-input">
-                            <p class="mt-1 text-[11px] text-amber-900">Se aplica <strong>una sola vez</strong> sobre cada mensualidad vencida (defecto <strong>10%</strong>).</p>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">% de Recargo Único por Morosidad (Parametrizable) *</label>
+                            <input wire:model="set_late_fee_percent" type="number" step="0.01" min="0" max="100" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-amber-900">Porcentaje parametrizable que se aplica <strong>una sola vez</strong> sobre cada mensualidad vencida (defecto <strong>10%</strong>, 0% desactiva mora).</p>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-amber-950 mb-1">Día de Vencimiento de Mensualidad (1 al 28) *</label>
-                            <input wire:model="set_monthly_due_day" type="number" min="1" max="28" required class="cecap-input">
+                            <input wire:model="set_monthly_due_day" type="number" min="1" max="28" required class="cecap-input bg-white">
                             <p class="mt-1 text-[11px] text-amber-900">Día límite de pago del mes en curso (defecto día <strong>15</strong>).</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-amber-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">Tarifa por Hora — Clase Técnica (Servicios Profesionales, CRC) *</label>
+                            <input wire:model="set_prof_technical_hourly_rate" type="number" step="0.01" min="0" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-amber-900">Costo parametrizable por hora de clase técnica para profesoras por Servicios Profesionales (puede personalizarse por contrato).</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">Tarifa Única por Sesión — Habilidades Blandas (Servicios Profesionales, CRC) *</label>
+                            <input wire:model="set_prof_soft_skills_flat_rate" type="number" step="0.01" min="0" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-amber-900">Tarifa única parametrizable por cada sesión de Habilidades Blandas impartida por Servicios Profesionales.</p>
                         </div>
                     </div>
                 </div>

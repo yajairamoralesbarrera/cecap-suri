@@ -41,7 +41,7 @@
 ## 4. Becas, Pagadores, Morosidad y Reversos (`/finanzas`)
 - **Becas:** nunca alteran el Monto Bruto. Si la beca es `≥ umbral de Dirección` (defecto `80%`), queda **`Pendiente de Autorización de Dirección`**.
 - **Pagadores / Patrocinantes:** administre IMAS, empresas y terceros; descargue el **Excel de 3 hojas** (`Resumen Patrocinantes`, `Alumnas y Becas`, `Recibos y Aportes`).
-- **Morosidad:** vencimiento parametrizable (defecto **día 15**) con recargo único del **10%** sobre mes vencido (nunca acumulativo ni sobre matrícula).
+- **Morosidad (porcentaje parametrizable):** vencimiento parametrizable (defecto **día 15**) con recargo único de morosidad **parametrizable desde Dirección (defecto `10%`, editable de `0%` a `100%`)** sobre mes vencido (nunca acumulativo ni sobre matrícula).
 - **Reversos auditados:** cero borrado físico — use **`Reversar`** indicando motivo para anular un recibo y restituir el saldo al cargo.
 
 ---
@@ -57,9 +57,13 @@
 
 ---
 
-## 6. Pagos de Colaboradores bajo Legislación Costa Rica (`/personal`)
+## 6. Pagos de Colaboradores, Asistencia Docente y Facturas Electrónicas CR (`/personal`)
+- **Validación de Asistencia Docente (`Asistencia Docente`):** valide o rechace las asistencias de profesoras (clases técnicas por hora y sesiones de Habilidades Blandas a tarifa única) antes de liquidar el pago.
 - **Planilla Laboral CR:** calcula automáticamente **CCSS (10.67%)**, **Banco Popular (1%)**, **Impuesto sobre la Renta**, provisiones de **Aguinaldo** y **Vacaciones**, y emite el **Comprobante PDF**.
-- **Servicios Profesionales CR:** exige la **Clave Numérica de Factura Electrónica de Hacienda (50 dígitos exactos)**, aplica el **IVA** correspondiente y genera el comprobante oficial.
+- **Servicios Profesionales CR (Factura Electrónica Adjunta — Sin Recibo):**
+  1. Pulse **`Cargar Asistencias Validadas`** para calcular automáticamente `horas técnicas × tarifa/hora` + `sesiones Habilidades Blandas × tarifa única` (tarifas parametrizables en Dirección o por contrato).
+  2. **Anexe la Factura Electrónica CR emitida por la profesora (PDF y/o XML de Hacienda)** en lugar de generar recibo.
+  3. El sistema valida automáticamente la clave numérica de **50 dígitos (`506...`)**, el XML oficial y el `TotalComprobante`, y **bloquea facturas repetidas** (por clave, consecutivo o archivo SHA-256).
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
