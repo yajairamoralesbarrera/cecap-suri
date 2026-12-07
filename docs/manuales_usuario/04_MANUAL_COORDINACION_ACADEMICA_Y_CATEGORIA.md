@@ -10,7 +10,7 @@
 ---
 
 ## 1. Diferencia de Alcance y Acceso
-- **Coordinación Académica (`coordinacion_academica`):** visión global de todas las categorías académicas, oferta formativa, seguimiento, graduación, talleres, consulta de Control IMAS, firma de Cartas de Habilidades Blandas / Cartas IMAS y permiso para **restablecer claves a `CeCap1234*`** desde `/panel`.
+- **Coordinación Académica (`coordinacion_academica`):** visión global de todas las categorías académicas, oferta formativa, seguimiento, graduación, talleres, **gestión completa de Control IMAS (ver y gestionar)**, firma de Cartas de Habilidades Blandas / Cartas IMAS y permiso para **restablecer claves a `CeCap1234*`** desde `/panel`.
 - **Coordinador de Área / Categoría (`coordinador_categoria`):** opera estrictamente sobre las categorías académicas asignadas a su cuenta en `user_academic_categories`.
 - Ambos perfiles ingresan con su correo institucional **`@proyectosuri.org`** y registran su **correo de recuperación** personal en su primer ingreso (`/cambiar-contrasena`).
 
@@ -47,9 +47,14 @@
 
 ---
 
-## 5. Control IMAS y Soporte de Claves (`CeCap1234*`) *(Coordinación Académica)*
-- **Cartas Mensuales de Asistencia IMAS (`/imas`):** consulte la matriz mensual IMAS, seleccione **`Coordinadora Académica`** como firmante y descargue las cartas de asistencia mensuales individuales (`Descargar PDF`) o el **Lote Completo del Mes** (1 hoja por alumna).
-- **Soporte de Acceso (`/panel`):** borre la clave olvidada de cualquier alumna, profesora o usuario no `super_admin` y asígnele automáticamente **`CeCap1234*`**.
+## 5. Control IMAS Completo y Soporte de Claves (`CeCap1234*`) *(Coordinación Académica)*
+Coordinación Académica cuenta con acceso completo (**ver y gestionar**) en el módulo **Control IMAS (`/imas`)**:
+1. **Vincular Alumnas IMAS:** desde la pestaña `Matriz Mensual por Alumna`, vincule cualquier alumna activa que reciba patrocinio del IMAS.
+2. **Registrar Abonos Mensuales IMAS (9 Rubros):** cargue en una sola operación los abonos depositados por el IMAS en los **9 rubros** (*Matrícula, Mensualidades, Seminarios, Talleres, Equipos, Materiales, Seguro de Accidentes, Graduación y Otros con detalle obligatorio*), con opción de aplicar Matrícula/Mensualidad automáticamente a Caja o dejarlo solo en control IMAS si ya vino de Xero.
+3. **Historial y Anulación Auditada:** consulte cada depósito y, en caso de error, utilice **`Anular`** con motivo obligatorio (sin borrado físico).
+4. **Excel Mensual (General y por Alumna):** descargue el libro `.xlsx` de 3 hojas (`Matriz Mensual IMAS`, `Detalle de Abonos`, `Resumen por Rubro`) para todo el mes o individual para una alumna.
+5. **Cartas Mensuales de Asistencia IMAS:** seleccione **`Coordinadora Académica`** (o Directora / Asistente Administrativo) como firmante, registre observaciones y entrega, y descargue la carta individual (`Descargar PDF`) o el **Lote Completo del Mes** (1 hoja Carta por alumna).
+6. **Soporte de Acceso (`/panel`):** borre la clave olvidada de cualquier alumna, profesora o usuario no `super_admin` y asígnele automáticamente **`CeCap1234*`**.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

@@ -109,7 +109,7 @@ class ManualExportService
                 'title' => 'Manual de Rol: Coordinación Académica y de Categoría',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Categorías, cursos, ediciones, control anti-choque de horarios, seguimiento de asistencia, graduación y diplomas QR, firma de cartas IMAS y reseteo de clave CeCap1234*.',
+                'description' => 'Categorías, cursos, ediciones, control anti-choque de horarios, seguimiento de asistencia, graduación y diplomas QR, gestión completa de Control IMAS (9 rubros, Excel y cartas) y reseteo de clave CeCap1234*.',
                 'roles_hint' => 'Coordinación Académica · Coord. Categoría',
                 'relative_path' => 'docs/manuales_usuario/04_MANUAL_COORDINACION_ACADEMICA_Y_CATEGORIA.md',
                 'filename_base' => '08_SIGECAP_Manual_Rol_Coordinacion_Academica_v3',

@@ -146,6 +146,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'seguimiento.grades.rectify',
             'seguimiento.soft_skills.manage',
             'imas.view',
+            'imas.manage',
             'graduacion.view',
             'graduacion.manage',
             'personal.view',

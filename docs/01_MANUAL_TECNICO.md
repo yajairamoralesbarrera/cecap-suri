@@ -62,7 +62,7 @@
 | `direccion` | Dirección / Administrador | Operación integral, autorizaciones de becas ≥ umbral y excepciones de solvencia, usuarios, configuración institucional | Sí | Sí / Sí | No |
 | `secretaria` | Secretaría (Asist. Admin.) | Admisiones, matrícula presencial, revisión documental, Control IMAS, talleres, repositorio y expedientes | Sí | Sí / Sí | No |
 | `administracion_caja` | Administración / Caja (Asist. Admin.) | Planes de cobro, becas, caja, Xero, Control IMAS, morosidad, planilla/pagos de colaboradores | Sí | Sí / Sí | No |
-| `coordinacion_academica` | Coordinación Académica | Catálogo académico global, horarios anti-choque, seguimiento, graduación, talleres, consulta IMAS y firmas de cartas | Sí | Sí / No | No |
+| `coordinacion_academica` | Coordinación Académica | Catálogo académico global, horarios anti-choque, seguimiento, graduación, talleres, Control IMAS completo y firmas de cartas | Sí | Sí / Sí | No |
 | `coordinador_categoria` | Coordinador de Área / Categoría | Gestión académica y seguimiento restringido exclusivamente a sus categorías asignadas en `user_academic_categories` | No | No / No | No |
 | `profesora` | Profesora | Asistencia móvil, evaluaciones/notas con rectificación auditada y Habilidades Blandas de sus grupos | No | No / No | No |
 | `alumna` | Alumna | Portal estudiantil personal: matrículas, horarios, asistencia, notas, recibos, planilla PDF y certificados propios | No | No / No | No |

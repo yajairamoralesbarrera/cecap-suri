@@ -88,6 +88,15 @@ it('enforces RBAC access control for Control IMAS module', function () {
     ]);
     $caja->assignRole('administracion_caja');
 
+    $coordAcad = User::create([
+        'name' => 'Coordinadora Académica Test',
+        'email' => 'coordinacion.imas@proyectosuri.org',
+        'password' => Hash::make('Secret123!'),
+        'must_change_password' => false,
+        'is_active' => true,
+    ]);
+    $coordAcad->assignRole('coordinacion_academica');
+
     $alumna = User::create([
         'name' => 'Alumna Test',
         'email' => 'alumna.imas@test.cr',
@@ -97,8 +106,12 @@ it('enforces RBAC access control for Control IMAS module', function () {
     ]);
     $alumna->assignRole('alumna');
 
+    expect($coordAcad->hasEffectivePermission('imas.view'))->toBeTrue();
+    expect($coordAcad->hasEffectivePermission('imas.manage'))->toBeTrue();
+
     $this->actingAs($admin)->get(route('imas'))->assertOk()->assertSee('Control Mensual IMAS');
     $this->actingAs($caja)->get(route('imas'))->assertOk();
+    $this->actingAs($coordAcad)->get(route('imas'))->assertOk()->assertSee('Registrar Abono IMAS');
     $this->actingAs($alumna)->get(route('imas'))->assertForbidden();
 });
 
