@@ -24,7 +24,7 @@ class GraduationService
 {
     public function evaluateEligibility(Enrollment $enrollment): array
     {
-        $enrollment->loadMissing('edition.course');
+        $enrollment->loadMissing(['edition.course', 'officeSolvencyRecordedByUser']);
         $course = $enrollment->edition->course;
         $settings = InstitutionSetting::current();
 
@@ -32,9 +32,15 @@ class GraduationService
         $attendance = $enrollment->calculateAttendancePercent();
         $balance = $enrollment->pendingBalance();
 
+        $financeEnabled = $settings->isModuleEnabled('finanzas');
+        $officeSolvencyDelivered = (bool) $enrollment->office_solvency_delivered;
+        $solvencyMode = $financeEnabled ? 'finanzas' : 'oficina';
+
         $gradePassed = $finalGrade >= (float) $course->min_passing_grade;
         $attendancePassed = $attendance >= (float) $course->min_attendance_percent;
-        $isSolvent = $balance <= 0.00;
+        $isSolvent = $financeEnabled
+            ? ($balance <= 0.00 || $officeSolvencyDelivered)
+            : $officeSolvencyDelivered;
         $solvencyRequired = (bool) $settings->require_financial_solvency_for_graduation;
         $solvencyPassed = ! $solvencyRequired || $isSolvent;
 
@@ -46,12 +52,71 @@ class GraduationService
             'min_attendance' => (float) $course->min_attendance_percent,
             'attendance_passed' => $attendancePassed,
             'pending_balance' => $balance,
+            'finance_enabled' => $financeEnabled,
+            'solvency_mode' => $solvencyMode,
+            'office_solvency_delivered' => $officeSolvencyDelivered,
+            'office_solvency_recorded_by_name' => $enrollment->officeSolvencyRecordedByUser?->name,
+            'office_solvency_recorded_at' => $enrollment->office_solvency_recorded_at,
+            'office_solvency_notes' => $enrollment->office_solvency_notes,
             'is_solvent' => $isSolvent,
             'solvency_required' => $solvencyRequired,
             'solvency_passed' => $solvencyPassed,
             'eligible' => $gradePassed && $attendancePassed && $solvencyPassed,
+            'needs_office_solvency' => ! $financeEnabled && $solvencyRequired && ! $officeSolvencyDelivered,
             'needs_solvency_exception' => $gradePassed && $attendancePassed && ! $solvencyPassed,
         ];
+    }
+
+    /**
+     * Registra o revierte la constancia física de solvencia entregada por la alumna en oficina de CeCap
+     * (Directora, Coordinadora Académica, Coordinadora de Área, Secretaría o Asistente Administrativo).
+     */
+    public function recordOfficeSolvencyDelivery(
+        Enrollment $enrollment,
+        bool $delivered = true,
+        ?string $notes = null,
+        ?User $actor = null
+    ): Enrollment {
+        $actor ??= Auth::user();
+        if (! $actor || ! $actor->hasEffectivePermission('graduacion.solvency_certificate.record')) {
+            abort(403, 'Solo Dirección, Coordinación Académica, Coordinación de Área, Secretaría o Asistente Administrativo pueden registrar la entrega de solvencia en oficina.');
+        }
+
+        $old = $enrollment->only(['office_solvency_delivered', 'office_solvency_recorded_by', 'office_solvency_notes']);
+        $cleanNotes = filled($notes) ? trim((string) $notes) : null;
+
+        $enrollment->update([
+            'office_solvency_delivered' => $delivered,
+            'office_solvency_recorded_by' => $delivered ? $actor->id : null,
+            'office_solvency_recorded_at' => $delivered ? now() : null,
+            'office_solvency_notes' => $delivered ? $cleanNotes : null,
+            'updated_by' => $actor->id,
+        ]);
+
+        StudentLifecycleEvent::create([
+            'student_id' => $enrollment->student_id,
+            'enrollment_id' => $enrollment->id,
+            'event_type' => $delivered ? 'solvencia_oficina_entregada' : 'solvencia_oficina_revertida',
+            'from_status' => $enrollment->status,
+            'to_status' => $enrollment->status,
+            'description' => $delivered
+                ? sprintf('Constancia de solvencia recibida en oficina por %s.%s', $actor->name, $cleanNotes ? ' Ref: '.$cleanNotes : '')
+                : sprintf('Registro de solvencia en oficina revertido por %s.', $actor->name),
+            'metadata' => ['notes' => $cleanNotes],
+            'recorded_by' => $actor->id,
+            'created_at' => now(),
+        ]);
+
+        AuditService::log(
+            event: $delivered ? 'graduation.office_solvency_delivered' : 'graduation.office_solvency_reverted',
+            module: 'graduacion',
+            auditable: $enrollment,
+            oldValues: $old,
+            newValues: $enrollment->fresh()->only(['office_solvency_delivered', 'office_solvency_recorded_by', 'office_solvency_notes']),
+            reason: $cleanNotes ?: ($delivered ? 'Constancia de solvencia entregada en oficina CeCap' : 'Reversión de constancia de solvencia en oficina')
+        );
+
+        return $enrollment->fresh(['officeSolvencyRecordedByUser']);
     }
 
     /**
@@ -173,11 +238,15 @@ class GraduationService
 
         if (! $eval['solvency_passed']) {
             if (! $solvencyException) {
-                throw ValidationException::withMessages([
-                    'solvency' => sprintf(
+                $message = $eval['solvency_mode'] === 'oficina'
+                    ? 'La alumna aún no ha entregado la constancia de solvencia en oficina de CeCap (requerida mientras Finanzas y Caja está desactivado). Regístrela en Graduación o solicite excepción de Dirección.'
+                    : sprintf(
                         'La alumna mantiene un saldo pendiente de ₡%s. Se requiere solvencia financiera o excepción exclusiva de Dirección.',
                         number_format($eval['pending_balance'], 2)
-                    ),
+                    );
+
+                throw ValidationException::withMessages([
+                    'solvency' => $message,
                 ]);
             }
 

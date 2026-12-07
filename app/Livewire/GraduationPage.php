@@ -37,6 +37,11 @@ class GraduationPage extends Component
 
     public string $draft_solvency_exception_reason = '';
 
+    // Paso 1: Registro de solvencia física entregada en oficina CeCap (cuando Finanzas está apagado)
+    public int|string|null $office_solvency_enrollment_id = null;
+
+    public string $office_solvency_notes = '';
+
     // Paso 2: Envío definitivo del Acta consolidada del Curso
     public int|string|null $finalizing_edition_id = null;
 
@@ -387,6 +392,73 @@ class GraduationPage extends Component
     }
 
     // -------------------------------------------------------------------------
+    // REGISTRO DE SOLVENCIA FÍSICA ENTREGADA EN OFICINA CECAP
+    // (Directora, Coord. Académica, Coord. de Área, Secretaría, Asistente Admin.)
+    // -------------------------------------------------------------------------
+
+    public function startRecordOfficeSolvency(int $enrollmentId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('graduacion.solvency_certificate.record'), 403);
+
+        $enrollment = Enrollment::findOrFail($enrollmentId);
+        $this->office_solvency_enrollment_id = $enrollment->id;
+        $this->office_solvency_notes = (string) ($enrollment->office_solvency_notes ?? '');
+        $this->draft_exception_enrollment_id = null;
+        $this->enrollment_id = null;
+        $this->resetValidation();
+        $this->feedback = null;
+    }
+
+    public function cancelRecordOfficeSolvency(): void
+    {
+        $this->office_solvency_enrollment_id = null;
+        $this->office_solvency_notes = '';
+        $this->resetValidation();
+    }
+
+    public function saveOfficeSolvencyDelivery(GraduationService $graduationService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('graduacion.solvency_certificate.record'), 403);
+
+        $this->validate([
+            'office_solvency_enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'office_solvency_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $enrollment = Enrollment::with('student')->findOrFail((int) $this->office_solvency_enrollment_id);
+        $graduationService->recordOfficeSolvencyDelivery(
+            enrollment: $enrollment,
+            delivered: true,
+            notes: $this->office_solvency_notes ?: null,
+            actor: Auth::user()
+        );
+
+        $this->cancelRecordOfficeSolvency();
+        $this->feedback = sprintf(
+            'Solvencia física entregada en oficina registrada para %s. La alumna queda solvente para graduación.',
+            $enrollment->student?->full_name
+        );
+    }
+
+    public function revertOfficeSolvencyDelivery(int $enrollmentId, GraduationService $graduationService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('graduacion.solvency_certificate.record'), 403);
+
+        $enrollment = Enrollment::with('student')->findOrFail($enrollmentId);
+        $graduationService->recordOfficeSolvencyDelivery(
+            enrollment: $enrollment,
+            delivered: false,
+            notes: 'Reversión de entrega de solvencia en oficina',
+            actor: Auth::user()
+        );
+
+        $this->feedback = sprintf(
+            'Registro de solvencia en oficina revertido para %s.',
+            $enrollment->student?->full_name
+        );
+    }
+
+    // -------------------------------------------------------------------------
     // PASO 2: ENVÍO DEFINITIVO DEL ACTA CONSOLIDADA DEL CURSO
     // -------------------------------------------------------------------------
 
@@ -626,7 +698,7 @@ class GraduationPage extends Component
         $selectedEditionId = filled($this->selected_edition_id) ? (int) $this->selected_edition_id : null;
 
         // Candidatas que aún no están en 'borrador' ni en 'emitido'
-        $candidates = Enrollment::with(['student', 'edition.course', 'feeCharges', 'gradeRecords', 'attendanceRecords', 'graduationRecord'])
+        $candidates = Enrollment::with(['student', 'edition.course', 'feeCharges', 'gradeRecords', 'attendanceRecords', 'graduationRecord', 'officeSolvencyRecordedByUser'])
             ->whereIn('status', ['confirmada', 'en_curso', 'finalizada'])
             ->where(function ($q) {
                 $q->whereDoesntHave('graduationRecord')
@@ -708,6 +780,9 @@ class GraduationPage extends Component
             'defaultCoordinatorSignatory' => $settings->resolveCoordinatorSignatory(null),
             'templates' => DiplomaTemplate::with('course')->where('is_active', true)->orderByDesc('is_default')->orderByDesc('id')->get(),
             'canAuthorizeSolvencyException' => Auth::user()->hasAnyRole(['direccion', 'super_admin']),
+            'financeModuleEnabled' => $settings->isModuleEnabled('finanzas'),
+            'solvencyRequired' => (bool) $settings->require_financial_solvency_for_graduation,
+            'canRecordOfficeSolvency' => Auth::user()->hasEffectivePermission('graduacion.solvency_certificate.record'),
         ]);
     }
 }

@@ -202,6 +202,28 @@
             </div>
         @endif
 
+        {{-- AVISO DE MODO SOLVENCIA EN OFICINA CUANDO FINANZAS Y CAJA ESTÁ DESACTIVADO --}}
+        @if(! $financeModuleEnabled)
+            <div class="rounded-2xl border-2 border-brand-300 bg-brand-50 px-4 py-3 text-xs sm:text-sm text-brand-950 flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="font-bold">
+                        Modo Solvencia en Oficina CeCap (Módulo de Finanzas y Caja desactivado)
+                    </div>
+                    @if($solvencyRequired)
+                        <p class="text-xs text-brand-900">
+                            Como <strong>Finanzas y Caja</strong> está apagado, las alumnas a graduarse presentan su constancia física de solvencia en oficina de CeCap.
+                            <strong>Directora, Coordinadora Académica, Coordinadora de Área, Secretaría o Asistente Administrativo</strong> pueden marcar <strong>"Marcar Solvencia Entregada"</strong> en el listado inferior (con trazabilidad en auditoría) para habilitarlas a graduación.
+                        </p>
+                    @else
+                        <p class="text-xs text-brand-900">
+                            El módulo <strong>Finanzas y Caja</strong> está apagado y la exigencia de solvencia está desactivada en Configuración; la elegibilidad valida únicamente Nota mínima y Asistencia.
+                        </p>
+                    @endif
+                </div>
+                <span class="cecap-badge bg-brand-700 text-white">Solvencia Física en Oficina</span>
+            </div>
+        @endif
+
         {{-- PASO 1: LISTADO DE ALUMNAS POR CURSO / COHORTE CON APROBACIÓN POR ALUMNA Y EXCEPCIÓN INLINE --}}
         <div class="cecap-card space-y-4 overflow-x-auto">
             <div class="flex flex-wrap items-end justify-between gap-3">
@@ -241,7 +263,7 @@
                         <th class="py-2 pr-3">Alumna / Curso</th>
                         <th class="py-2 pr-3">Nota Final</th>
                         <th class="py-2 pr-3">Asistencia</th>
-                        <th class="py-2 pr-3">Solvencia</th>
+                        <th class="py-2 pr-3">{{ $financeModuleEnabled ? 'Solvencia' : 'Solvencia en Oficina' }}</th>
                         <th class="py-2">Estado / Acción</th>
                     </tr>
                 </thead>
@@ -252,8 +274,9 @@
                             $ev = $row['eval'];
                             $isApprovingException = (int) $draft_exception_enrollment_id === (int) $cand->id;
                             $isIssuing = (int) $enrollment_id === (int) $cand->id;
+                            $isRecordingOfficeSolvency = (int) $office_solvency_enrollment_id === (int) $cand->id;
                         @endphp
-                        <tr wire:key="grad-cand-{{ $cand->id }}" class="{{ ($isIssuing || $isApprovingException) ? 'bg-brand-50/60' : ($ev['needs_solvency_exception'] ? 'bg-amber-50/40' : '') }}">
+                        <tr wire:key="grad-cand-{{ $cand->id }}" class="{{ ($isIssuing || $isApprovingException || $isRecordingOfficeSolvency) ? 'bg-brand-50/60' : ($ev['needs_solvency_exception'] ? 'bg-amber-50/40' : '') }}">
                             <td class="py-2.5 pr-3">
                                 <div class="font-semibold text-slate-900">{{ $cand->student?->full_name }}</div>
                                 <div class="text-xs text-slate-500">{{ $cand->enrollment_code }} · {{ $cand->student?->identification_number }}</div>
@@ -276,10 +299,41 @@
                                 </div>
                             </td>
                             <td class="py-2.5 pr-3 text-xs">
-                                @if($ev['is_solvent'])
-                                    <span class="cecap-badge bg-emerald-100 text-emerald-900">Solvente (₡0)</span>
+                                @if($ev['solvency_mode'] === 'oficina')
+                                    @if($ev['office_solvency_delivered'])
+                                        <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Solvencia Oficina</span>
+                                        <div class="text-[11px] text-slate-600 mt-0.5">
+                                            Recibió: {{ $ev['office_solvency_recorded_by_name'] ?? 'Oficina CeCap' }}
+                                            @if($ev['office_solvency_recorded_at'])
+                                                · {{ $ev['office_solvency_recorded_at']->format('d/m/Y H:i') }}
+                                            @endif
+                                        </div>
+                                        @if($ev['office_solvency_notes'])
+                                            <div class="text-[11px] text-slate-500 italic">{{ $ev['office_solvency_notes'] }}</div>
+                                        @endif
+                                        @if($canRecordOfficeSolvency)
+                                            <button type="button" wire:click="revertOfficeSolvencyDelivery({{ $cand->id }})" class="mt-1 text-[11px] font-semibold text-rose-700 hover:underline cursor-pointer">
+                                                Revertir entrega
+                                            </button>
+                                        @endif
+                                    @else
+                                        <span class="cecap-badge bg-amber-100 text-amber-950">Falta Solvencia Oficina</span>
+                                        @if($canRecordOfficeSolvency)
+                                            <div class="mt-1">
+                                                <button type="button" wire:click="startRecordOfficeSolvency({{ $cand->id }})" class="inline-flex items-center rounded-lg border border-brand-300 bg-brand-50 px-2 py-1 text-[11px] font-bold text-brand-900 hover:bg-brand-100 cursor-pointer">
+                                                    Marcar Solvencia Entregada
+                                                </button>
+                                            </div>
+                                        @endif
+                                    @endif
                                 @else
-                                    <span class="cecap-badge bg-amber-100 text-amber-950">Saldo: ₡{{ number_format($ev['pending_balance'], 2) }}</span>
+                                    @if($ev['is_solvent'])
+                                        <span class="cecap-badge bg-emerald-100 text-emerald-900">
+                                            {{ $ev['office_solvency_delivered'] && $ev['pending_balance'] > 0 ? '✓ Solvencia Oficina' : 'Solvente (₡0)' }}
+                                        </span>
+                                    @else
+                                        <span class="cecap-badge bg-amber-100 text-amber-950">Saldo: ₡{{ number_format($ev['pending_balance'], 2) }}</span>
+                                    @endif
                                 @endif
                             </td>
                             <td class="py-2.5">
@@ -295,19 +349,33 @@
                                             </button>
                                         @endif
                                     @elseif($ev['needs_solvency_exception'])
-                                        <span class="cecap-badge bg-amber-200 text-amber-950">Requiere Excepción Dirección</span>
-                                        @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
-                                            @if($canAuthorizeSolvencyException)
-                                                <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-accent !min-h-8 !px-3 !py-1 text-xs">
-                                                    Aprobar por Excepción
+                                        @if($ev['solvency_mode'] === 'oficina')
+                                            <span class="cecap-badge bg-amber-200 text-amber-950">Pendiente Solvencia Oficina</span>
+                                            @if($canRecordOfficeSolvency)
+                                                <button type="button" wire:click="startRecordOfficeSolvency({{ $cand->id }})" class="cecap-btn-primary !min-h-8 !px-3 !py-1 text-xs">
+                                                    Registrar Solvencia Oficina
                                                 </button>
-                                                <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, true)" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
-                                                    Emitir directo
-                                                </button>
-                                            @else
+                                            @endif
+                                            @if(auth()->user()->hasEffectivePermission('graduacion.manage') && $canAuthorizeSolvencyException)
                                                 <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
-                                                    Ver bloqueo
+                                                    Excepción Dirección
                                                 </button>
+                                            @endif
+                                        @else
+                                            <span class="cecap-badge bg-amber-200 text-amber-950">Requiere Excepción Dirección</span>
+                                            @if(auth()->user()->hasEffectivePermission('graduacion.manage'))
+                                                @if($canAuthorizeSolvencyException)
+                                                    <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-accent !min-h-8 !px-3 !py-1 text-xs">
+                                                        Aprobar por Excepción
+                                                    </button>
+                                                    <button type="button" wire:click="startIssueForEnrollment({{ $cand->id }}, true)" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
+                                                        Emitir directo
+                                                    </button>
+                                                @else
+                                                    <button type="button" wire:click="startApproveException({{ $cand->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">
+                                                        Ver bloqueo
+                                                    </button>
+                                                @endif
                                             @endif
                                         @endif
                                     @else
@@ -319,6 +387,31 @@
                             </td>
                         </tr>
 
+                        {{-- PANEL INLINE: REGISTRAR CONSTANCIA FÍSICA DE SOLVENCIA ENTREGADA EN OFICINA --}}
+                        @if($isRecordingOfficeSolvency)
+                            <tr wire:key="grad-office-solvency-{{ $cand->id }}">
+                                <td colspan="5" class="py-3 px-1">
+                                    <form wire:submit="saveOfficeSolvencyDelivery" class="rounded-2xl border-2 border-brand-500 bg-brand-50 p-4 space-y-3">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <h3 class="text-sm font-bold text-brand-950">Registrar Entrega de Solvencia en Oficina CeCap — {{ $cand->student?->full_name }}</h3>
+                                                <p class="text-xs text-brand-900">Confirmar que la alumna entregó su constancia física de solvencia en oficina (queda registrado su usuario, fecha/hora y referencia en auditoría).</p>
+                                            </div>
+                                            <button type="button" wire:click="cancelRecordOfficeSolvency" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-brand-950 mb-1">Referencia / Observación de recepción (Opcional)</label>
+                                            <input wire:model="office_solvency_notes" type="text" maxlength="500" class="cecap-input bg-white" placeholder="Ej. Solvencia sellada por contabilidad SURÍ · Recibo/Factura #INV-0421 entregada en oficina">
+                                        </div>
+                                        <div class="flex flex-wrap gap-2 justify-end">
+                                            <button type="submit" class="cecap-btn-primary text-xs">Confirmar Solvencia Entregada en Oficina</button>
+                                            <button type="button" wire:click="cancelRecordOfficeSolvency" class="cecap-btn-secondary text-xs">Cancelar</button>
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endif
+
                         {{-- PANEL INLINE PASO 1: APROBAR EXCEPCIÓN DE SOLVENCIA PARA BORRADOR --}}
                         @if($isApprovingException)
                             <tr wire:key="grad-draft-exc-{{ $cand->id }}">
@@ -327,7 +420,14 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <h3 class="text-sm font-bold text-amber-950">Aprobar por Excepción para Borrador de Acta — {{ $cand->student?->full_name }}</h3>
-                                                <p class="text-xs text-amber-900">Saldo pendiente: <strong>₡{{ number_format($ev['pending_balance'], 2) }}</strong>. La alumna quedará aprobada en el borrador del curso hasta que realices el <strong>Envío Definitivo</strong>.</p>
+                                                <p class="text-xs text-amber-900">
+                                                    @if($ev['solvency_mode'] === 'oficina')
+                                                        Sin constancia de solvencia registrada en oficina CeCap.
+                                                    @else
+                                                        Saldo pendiente: <strong>₡{{ number_format($ev['pending_balance'], 2) }}</strong>.
+                                                    @endif
+                                                    La alumna quedará aprobada en el borrador del curso hasta que realices el <strong>Envío Definitivo</strong>.
+                                                </p>
                                             </div>
                                             <button type="button" wire:click="cancelApproveException" class="cecap-btn-secondary !min-h-8 !px-3 text-xs">Cancelar</button>
                                         </div>
@@ -335,7 +435,7 @@
                                         @if($canAuthorizeSolvencyException)
                                             <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 cursor-pointer">
                                                 <input type="checkbox" wire:model.live="draft_solvency_exception" class="h-4 w-4 rounded text-accent-600">
-                                                <span>Autorizar graduación por excepción de solvencia financiera (Dirección)</span>
+                                                <span>Autorizar graduación por excepción de solvencia (Dirección)</span>
                                             </label>
                                             @if($draft_solvency_exception)
                                                 <div>
@@ -383,12 +483,16 @@
                                         @if($ev['needs_solvency_exception'])
                                             <div class="rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 space-y-2.5">
                                                 <div class="text-xs sm:text-sm font-bold text-amber-950">
-                                                    Saldo pendiente: ₡{{ number_format($ev['pending_balance'], 2) }} — Requiere excepción exclusiva de Dirección / Super Admin.
+                                                    @if($ev['solvency_mode'] === 'oficina')
+                                                        Sin constancia de solvencia en oficina — Requiere registro de solvencia en oficina o excepción exclusiva de Dirección / Super Admin.
+                                                    @else
+                                                        Saldo pendiente: ₡{{ number_format($ev['pending_balance'], 2) }} — Requiere excepción exclusiva de Dirección / Super Admin.
+                                                    @endif
                                                 </div>
                                                 @if($canAuthorizeSolvencyException)
                                                     <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-950 cursor-pointer">
                                                         <input type="checkbox" wire:model.live="solvency_exception" class="h-4 w-4 rounded text-accent-600">
-                                                        <span>Autorizar graduación por excepción de solvencia financiera (Dirección)</span>
+                                                        <span>Autorizar graduación por excepción de solvencia (Dirección)</span>
                                                     </label>
                                                     @if($solvency_exception)
                                                         <div>

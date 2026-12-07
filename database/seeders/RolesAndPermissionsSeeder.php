@@ -49,6 +49,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'graduacion.view',
         'graduacion.manage',
         'graduacion.solvency_exception.authorize',
+        'graduacion.solvency_certificate.record',
 
         // Personal y Contratos CR
         'personal.view',
@@ -107,6 +108,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'imas.view',
             'imas.manage',
             'graduacion.view',
+            'graduacion.solvency_certificate.record',
             'personal.view',
             'personal.attendance.record',
             'personal.attendance.validate',
@@ -130,6 +132,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'finanzas.payments.reverse',
             'imas.view',
             'imas.manage',
+            'graduacion.view',
+            'graduacion.solvency_certificate.record',
             'personal.view',
             'personal.payroll.manage',
             'personal.attendance.record',
@@ -156,6 +160,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'imas.manage',
             'graduacion.view',
             'graduacion.manage',
+            'graduacion.solvency_certificate.record',
             'personal.view',
             'personal.attendance.record',
             'personal.attendance.validate',
@@ -179,6 +184,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'seguimiento.grades.rectify',
             'seguimiento.soft_skills.manage',
             'graduacion.view',
+            'graduacion.solvency_certificate.record',
             'consultas.view',
         ]);
 

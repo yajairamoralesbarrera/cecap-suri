@@ -40,6 +40,8 @@ class InstitutionSetting extends Model
         'graduation_act_prefix',
         'graduation_next_act_number',
         'enabled_modules',
+        'mfa_enabled',
+        'mfa_required_roles',
         'receipt_prefix',
         'diploma_footer_text',
         'director_name',
@@ -71,6 +73,8 @@ class InstitutionSetting extends Model
             'graduation_next_asiento' => 'integer',
             'graduation_next_act_number' => 'integer',
             'enabled_modules' => 'array',
+            'mfa_enabled' => 'boolean',
+            'mfa_required_roles' => 'array',
         ];
     }
 
@@ -469,10 +473,38 @@ class InstitutionSetting extends Model
         return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
     }
 
+    public const DEFAULT_MFA_REQUIRED_ROLES = [
+        'direccion',
+        'secretaria',
+        'administracion_caja',
+        'coordinacion_academica',
+        'coordinador_categoria',
+        'profesora',
+    ];
+
     public function isModuleEnabled(string $module): bool
     {
         $modules = $this->enabled_modules ?? [];
 
         return (bool) ($modules[$module] ?? true);
+    }
+
+    public function isMfaEnabled(): bool
+    {
+        return $this->mfa_enabled === null ? true : (bool) $this->mfa_enabled;
+    }
+
+    /**
+     * Roles con MFA obligatorio por defecto: todos los roles internos EXCEPTO super_admin y alumna.
+     *
+     * @return list<string>
+     */
+    public function mfaRequiredRoles(): array
+    {
+        if (is_array($this->mfa_required_roles)) {
+            return array_values(array_unique(array_filter($this->mfa_required_roles, 'is_string')));
+        }
+
+        return self::DEFAULT_MFA_REQUIRED_ROLES;
     }
 }

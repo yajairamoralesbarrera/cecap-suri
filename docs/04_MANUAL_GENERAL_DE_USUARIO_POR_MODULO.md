@@ -11,11 +11,15 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 
 ---
 
-## Módulo 1 — Acceso, Primer Ingreso, Correo de Recuperación y Clave Temporal (`CeCap1234*`)
+## Módulo 1 — Acceso, Primer Ingreso, MFA (2FA), Correo de Recuperación y Clave Temporal (`CeCap1234*`)
 - **Ingreso (`/login`):** ingrese con su correo institucional (`@proyectosuri.org` para personal interno, o correo personal para alumnas) y su contraseña.
 - **Primer ingreso obligatorio (`/cambiar-contrasena`):**
   1. Todo usuario recién creado o al que se le haya restablecido la clave es redirigido automáticamente a **Actualizar Contraseña**.
   2. Debe registrar un **Correo electrónico de recuperación** personal (ej. `nombre@gmail.com`, distinto a su correo `@proyectosuri.org`), ingresar la clave temporal (ej. `CeCap1234*`) y definir una nueva contraseña de mínimo 8 caracteres.
+- **Verificación en Dos Pasos — MFA / 2FA (`/mfa/configurar` y `/mfa/verificar`):**
+  - Viene **activada por defecto** para los 6 roles internos operativos (*Dirección, Secretaría, Administración/Caja, Coordinación Académica, Coordinador de Área y Profesora*) y **desactivada por defecto** para **`super_admin`** y **`alumna`**.
+  - En el primer acceso, escanee el código QR con **Google Authenticator**, **Microsoft Authenticator** o **Authy**, ingrese el código de 6 dígitos y guarde sus **8 códigos de respaldo** (de un solo uso).
+  - Si cambia o pierde su celular, **Dirección** o **Super Admin** puede restablecer su MFA desde `/direccion` → Tab 2.
 - **Recuperación Dual (`/recuperar-contrasena`):** puede recuperar acceso con su correo institucional o con su correo de recuperación mediante **Enlace por correo** o **Validación de identidad** (correo + cédula/DIMEX + teléfono).
 - **Borrado y restablecimiento rápido de clave (`CeCap1234*`):** si un usuario olvida su contraseña, **Dirección**, **Coordinadora Académica** o **Asistente Administrativo** puede borrar la clave desde **`/panel`** (*Soporte de Acceso*) o **`/direccion` → Usuarios** (`Restablecer clave (CeCap1234*)`). La clave queda automáticamente en **`CeCap1234*`** con cambio obligatorio en el siguiente ingreso.
 
@@ -47,7 +51,7 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 5 — Admisiones y Matrícula (`/admisiones`)
-- **Cola de Admisiones:** revise preinscripciones en línea, verifique o suba adjuntos privados (con verificación SHA-256), asigne **Patrocinante (IMAS)** y `%` de beca, confirme la matrícula (generando automáticamente el plan de cobros en Finanzas), gestione **Lista de Espera** o registre **Rechazos / Reaperturas** con motivo auditado.
+- **Cola de Admisiones:** revise preinscripciones en línea, verifique o suba adjuntos privados (con verificación SHA-256), asigne **Patrocinante (IMAS)** y `%` de beca, confirme la matrícula (generando automáticamente el plan de cobros en Finanzas **cuando el módulo Finanzas está activo**), gestione **Lista de Espera** o registre **Rechazos / Reaperturas** con motivo auditado.
 - **Matrícula Presencial:** asistente paso a paso con verificación previa de disponibilidad de cupo, validación de duplicidad por cédula y emisión inmediata de Planilla PDF.
 - **Directorio Confirmado de Alumnas:** listado oficial de alumnas confirmadas/activas con edición controlada.
 
@@ -82,9 +86,10 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 
 ## Módulo 9 — Graduación y Diplomas (`/graduacion`)
 > **Momento de emisión:** las **Actas Oficiales y los Diplomas se emiten al culminar cada curso o cohorte**, **no** al final de cada mes *(únicamente las Cartas de Asistencia IMAS son mensuales)*.
+- **Modo Solvencia Física en Oficina CeCap (cuando Finanzas y Caja está desactivado):** si la institución apaga el módulo `finanzas` en Configuración, las alumnas a graduarse entregan su constancia física de solvencia en oficina de CeCap. **Directora, Coordinadora Académica, Coordinadora de Área, Secretaría o Asistente Administrativo** pueden pulsar **`Marcar Solvencia Entregada`** (con referencia opcional y trazabilidad en auditoría) directamente en el Paso 1 para habilitarlas a graduación.
 - **Consecutivos Históricos:** ajuste **Tomo**, **Folio**, **Asiento** y **N.° de Acta** según los libros físicos actuales de CeCap.
 - **Flujo en 2 Pasos (1 Acta por Curso al Culminar la Cohorte):**
-  - **Paso 1 (`Borrador`):** al culminar el curso, revise elegibilidad (nota, asistencia y solvencia) y apruebe individualmente a cada alumna (con opción de **Excepción de Solvencia** exclusiva de Dirección).
+  - **Paso 1 (`Borrador`):** al culminar el curso, revise elegibilidad (nota, asistencia y solvencia en Caja o en oficina) y apruebe individualmente a cada alumna (con opción de **Excepción de Solvencia** exclusiva de Dirección).
   - **Paso 2 (`Envío Definitivo del Acta del Curso`):** consolida todas las aprobadas de la cohorte bajo **1 sola Acta oficial** con **1 Asiento único por alumna** y marca automáticamente **Excelencia Académica** al promedio más alto.
 - **Plantillas Gráficas por Curso:** cargue fondos personalizados por curso para Diplomas de Egreso y Excelencia.
 - **Descarga en Lote por Curso (1 Hoja por Alumna):**
@@ -121,10 +126,10 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 
 ## Módulo 14 — Dirección y Gobernanza (`/direccion`)
 - **Tab 1 (KPIs y CSV):** tablero ejecutivo y exportaciones CSV UTF-8 BOM.
-- **Tab 2 (Usuarios y 8 Roles):** alta de usuarios desde Colaboradores, edición inline (con sincronización), permisos personalizados, clonación segura y **`Restablecer clave (CeCap1234*)`**.
+- **Tab 2 (Usuarios y 8 Roles):** alta de usuarios desde Colaboradores, edición inline (con sincronización), **política individual de MFA** (`Heredar del rol` / `Obligatorio` / `Exento`), botón **`Restablecer MFA`**, permisos personalizados, clonación segura y **`Restablecer clave (CeCap1234*)`**.
 - **Tab 3 (Auditoría):** bitácora inmutable *append-only* filtrable por módulo.
 - **Tab 4 (Picklists CR):** administración de listas desplegables sin tocar código.
-- **Tab 5 (Configuración Institucional):** datos generales, parámetros financieros (**umbral de beca**, **`%` parametrizable de recargo único de mora**, día de vencimiento), **tarifas parametrizables de Servicios Profesionales** (hora clase técnica y tarifa única Habilidades Blandas), `%` Habilidades Blandas, firmantes (**Directora**, **Coordinadora Académica**, **Asistente Administrativo**) y activación global de módulos.
+- **Tab 5 (Configuración Institucional):** datos generales, parámetros financieros (**umbral de beca**, **`%` parametrizable de recargo único de mora**, día de vencimiento), **tarifas parametrizables de Servicios Profesionales** (hora clase técnica y tarifa única Habilidades Blandas), **`%` Habilidades Blandas**, **Verificación en Dos Pasos (MFA) parametrizable por rol** (defecto activo en los 6 roles internos; desactivado en `super_admin` y `alumna`), firmantes (**Directora**, **Coordinadora Académica**, **Asistente Administrativo**) y activación global de módulos.
 
 ---
 © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.

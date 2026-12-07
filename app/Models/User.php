@@ -24,6 +24,10 @@ class User extends Authenticatable
         'gender',
         'password',
         'must_change_password',
+        'mfa_policy',
+        'mfa_secret',
+        'mfa_recovery_codes',
+        'mfa_confirmed_at',
         'password_changed_at',
         'uses_custom_permissions',
         'is_active',
@@ -37,6 +41,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
+        'mfa_recovery_codes',
     ];
 
     protected function casts(): array
@@ -45,6 +51,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'mfa_recovery_codes' => 'array',
+            'mfa_confirmed_at' => 'datetime',
             'password_changed_at' => 'datetime',
             'uses_custom_permissions' => 'boolean',
             'is_active' => 'boolean',

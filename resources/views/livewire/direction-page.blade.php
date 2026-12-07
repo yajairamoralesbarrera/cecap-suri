@@ -179,12 +179,26 @@
                             </td>
                             <td class="py-2.5 pr-3">
                                 <span class="cecap-badge {{ $u->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-800' }}">{{ $u->is_active ? 'ACTIVO' : 'INACTIVO' }}</span>
+                                <div class="mt-1">
+                                    @if($u->mfa_confirmed_at)
+                                        <span class="cecap-badge bg-brand-100 text-brand-900">MFA Activo ✓</span>
+                                    @elseif(($u->mfa_policy ?? 'heredar_rol') === 'exento')
+                                        <span class="cecap-badge bg-slate-100 text-slate-600">MFA Exento</span>
+                                    @elseif(($u->mfa_policy ?? 'heredar_rol') === 'obligatorio')
+                                        <span class="cecap-badge bg-amber-100 text-amber-900">MFA Obligatorio</span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-2.5">
                                 <div class="flex flex-wrap gap-1.5">
                                     <button type="button" wire:click="editUserAccess({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Editar / Accesos</button>
                                     <button type="button" wire:click="applyBasePermissions({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">Aplicar permisos base</button>
                                     <button type="button" wire:click="issueTempPassword({{ $u->id }})" class="inline-flex min-h-9 items-center rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer">Restablecer clave (CeCap1234*)</button>
+                                    @if($u->mfa_confirmed_at || $u->mfa_secret)
+                                        @if(!$u->hasRole('super_admin') || $isSuperAdmin)
+                                            <button type="button" wire:click="resetUserMfa({{ $u->id }})" class="inline-flex min-h-9 items-center rounded-xl border border-blue-300 bg-blue-50 px-2.5 text-xs font-semibold text-blue-950 hover:bg-blue-100 cursor-pointer">Restablecer MFA</button>
+                                        @endif
+                                    @endif
                                     <button type="button" wire:click="toggleUserActive({{ $u->id }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs">{{ $u->is_active ? 'Inactivar' : 'Reactivar' }}</button>
                                 </div>
                             </td>
@@ -195,15 +209,15 @@
                                     <div class="rounded-2xl border-2 border-brand-700 bg-brand-50/60 p-4 space-y-4">
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div>
-                                                <h3 class="text-sm sm:text-base font-bold text-brand-950">Editar Usuario, Roles y Permisos — {{ $u->name }}</h3>
-                                                <p class="text-xs text-slate-600">Actualiza datos de acceso (nombre, correo @proyectosuri.org, correo de recuperación, cédula, teléfono), roles, categorías y permisos (cambio auditado).</p>
+                                                <h3 class="text-sm sm:text-base font-bold text-brand-950">Editar Usuario, Roles, MFA y Permisos — {{ $u->name }}</h3>
+                                                <p class="text-xs text-slate-600">Actualiza datos de acceso (nombre, correo @proyectosuri.org, correo de recuperación, cédula, teléfono), política MFA, roles, categorías y permisos (cambio auditado).</p>
                                             </div>
                                             <button type="button" wire:click="cancelEditUserAccess" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
                                         </div>
 
                                         <div class="rounded-xl border border-brand-200 bg-white p-3.5 space-y-3">
-                                            <div class="text-xs font-bold uppercase tracking-wide text-brand-900">Datos del Usuario</div>
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                            <div class="text-xs font-bold uppercase tracking-wide text-brand-900">Datos del Usuario y Política MFA (2FA)</div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo *</label>
                                                     <input wire:model="edit_name" type="text" required class="cecap-input">
@@ -223,6 +237,14 @@
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
                                                     <input wire:model="edit_phone" type="tel" class="cecap-input">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Política MFA (Verificación en Dos Pasos)</label>
+                                                    <select wire:model="edit_mfa_policy" class="cecap-input">
+                                                        <option value="heredar_rol">Heredar regla del rol (Tab 5)</option>
+                                                        <option value="obligatorio">Obligatorio para esta persona</option>
+                                                        <option value="exento">Exento de MFA para esta persona</option>
+                                                    </select>
                                                 </div>
                                             </div>
                                             @if($edit_linked_staff_id)
@@ -521,6 +543,28 @@
                         <label class="inline-flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" wire:model="set_enabled_modules.{{ $modKey }}" @disabled($modKey === 'direccion') class="h-4 w-4 rounded text-brand-900">
                             <span>{{ $modLabel }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="rounded-xl border-2 border-brand-200 bg-brand-50/40 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="text-sm font-bold text-brand-950">Verificación en Dos Pasos (MFA / 2FA — App Autenticadora)</div>
+                        <p class="text-xs text-slate-600">Parametrizable por rol (asignado por Super Admin y Dirección). Por defecto viene activo en todos los roles internos operativos y desactivado en <strong>Super Administrador</strong> y <strong>Alumna</strong>.</p>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-brand-950 cursor-pointer">
+                        <input type="checkbox" wire:model="set_mfa_enabled" class="h-4 w-4 rounded text-brand-900">
+                        <span>Habilitar MFA globalmente</span>
+                    </label>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs sm:text-sm pt-1">
+                    @foreach($rolesCatalog as $rk => $rm)
+                        @php $lockedSuper = ($rk === 'super_admin' && ! $isSuperAdmin); @endphp
+                        <label class="inline-flex items-center gap-2 {{ $lockedSuper ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }}">
+                            <input type="checkbox" wire:model="set_mfa_required_roles.{{ $rk }}" @disabled($lockedSuper) class="h-4 w-4 rounded text-brand-900">
+                            <span>{{ $rm['label'] }}</span>
                         </label>
                     @endforeach
                 </div>

@@ -9,9 +9,10 @@
 
 ---
 
-## 1. Acceso y Primer Ingreso
+## 1. Acceso, Primer Ingreso y Verificación en Dos Pasos (MFA)
 - Ingrese en `/login` con su correo institucional **`@proyectosuri.org`** y contraseña.
 - En su primer ingreso deberá actualizar la clave temporal (`CeCap1234*`) y registrar su **correo electrónico de recuperación** personal en `/cambiar-contrasena`.
+- **Verificación en Dos Pasos (MFA / 2FA):** al ser un rol interno, el sistema le pedirá escanear el código QR con **Google Authenticator**, **Microsoft Authenticator** o **Authy** y guardar sus **8 códigos de respaldo** (si cambia de celular, Dirección o Super Admin puede restablecer su MFA).
 
 ---
 
@@ -19,7 +20,7 @@
 1. Revise todas las preinscripciones enviadas desde `/inscripcion` (plazo provisional de 7 días).
 2. **Adjuntos privados:** verifique o cargue documentos faltantes (Cédula/DIMEX, atestados académicos, comprobantes hasta 25 MB, con huella SHA-256).
 3. **Patrocinante (IMAS) y Beca:** asigne el patrocinador institucional (**IMAS** u otro) y el `%` de beca desde la misma revisión.
-4. **Confirmar Matrícula:** al confirmar, el sistema genera automáticamente el plan de cobros (Matrícula + Mensualidades) en Finanzas y traslada a la alumna al **Directorio Confirmado**.
+4. **Confirmar Matrícula:** al confirmar, el sistema genera automáticamente el plan de cobros (Matrícula + Mensualidades) en Finanzas *(cuando el módulo Finanzas está activo)* y traslada a la alumna al **Directorio Confirmado**.
 5. **Lista de Espera, Rechazos y Reapertura:**
    - Si el cupo está lleno, gestione la **Lista de Espera** en orden de ingreso.
    - Si una solicitud no procede, regístrela como **`Rechazada`** indicando el motivo oficial (nunca se borra físicamente); puede **Reabrirla** con respaldo de auditoría si la alumna subsana.
@@ -49,7 +50,8 @@ Secretaría / Asistente Administrativo cuenta con gestión completa en **Control
 
 ---
 
-## 6. Validación de Asistencia Docente, Talleres, Documentos y Expedientes (`/personal`, `/actividades`, `/documentos`, `/consultas`)
+## 6. Solvencia en Oficina (`/graduacion`), Asistencia Docente, Talleres, Documentos y Expedientes
+- **Recepción de Solvencia Física en Oficina (`/graduacion`):** cuando el módulo de Finanzas y Caja esté apagado, las alumnas a graduarse presentan su constancia de solvencia en oficina; Secretaría puede ingresar a `/graduacion`, pulsar **`Marcar Solvencia Entregada`**, anotar una referencia opcional y habilitar a la estudiante para graduación (con trazabilidad en auditoría).
 - **Validación de Asistencia de Profesoras (`/personal` → `Asistencia Docente`):** revise las asistencias técnicas (por hora) y de Habilidades Blandas (tarifa única) registradas por las profesoras y pulse **`✓ Validar`** o **`Rechazar`** (con motivo auditado) para habilitarlas al pago.
 - **Talleres (`/actividades`):** inscriba alumnas o externas (detecta automáticamente cobertura IMAS) y registre asistencia.
 - **Documentos (`/documentos`):** suba y versione reglamentos y documentos institucionales, y descargue los **Manuales Oficiales SIGECAP** en PDF o Word editable (`.docx`).

@@ -92,8 +92,10 @@ php artisan optimize
    - Datos institucionales, horario de atención, plazo provisional de preinscripción (7 días) y mensaje de género.
    - Parámetros financieros y de honorarios: **Umbral de beca (`80%`)**, **% de Recargo único por morosidad parametrizable (defecto `10%`, `0%` desactiva mora)**, **Día de vencimiento (`15`)**, **Tarifa por hora de clase técnica (Servicios Profesionales)** y **Tarifa única por sesión de Habilidades Blandas (Servicios Profesionales)**.
    - **% Mínimo de asistencia de Habilidades Blandas (`80%`)**.
+   - **Verificación en Dos Pasos (MFA / 2FA):** parametrizable globalmente y por rol (por defecto **activo en los 6 roles internos operativos** y **desactivado en `super_admin` y `alumna`**). Compatible con Google Authenticator, Microsoft Authenticator y Authy.
+   - **Módulos globales (ej. Finanzas y Caja):** si CeCap decide desactivar temporalmente el módulo `finanzas`, las nuevas matrículas dejan de generar cargos en Caja y **Graduación (`/graduacion`)** cambia automáticamente a **Modo Solvencia Física en Oficina CeCap** (donde Directora, Coordinadora Académica, Coordinadora de Área, Secretaría o Asistente Administrativo marcan la entrega de solvencia).
    - Firmantes: **Directora**, **Coordinadora Académica** y **Asistente Administrativo**.
-3. Cargar colaboradores en `/personal` (con correo `@proyectosuri.org` y correo de recuperación personal) y luego crear sus cuentas de acceso en `/direccion` → Tab 2 (con clave inicial `CeCap1234*` y cambio obligatorio).
+3. Cargar colaboradores en `/personal` (con correo `@proyectosuri.org` y correo de recuperación personal) y luego crear sus cuentas de acceso en `/direccion` → Tab 2 (con clave inicial `CeCap1234*`, cambio obligatorio y activación de MFA en primer ingreso para los roles configurados).
 4. Actualizar los consecutivos históricos en `/graduacion` → **`Actualizar Consecutivos`**.
 
 ---

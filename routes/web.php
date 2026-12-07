@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentPdfController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ManualDownloadController;
+use App\Http\Controllers\MfaController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\VerificationController;
 use App\Livewire\AcademicPage;
@@ -57,8 +58,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/cambiar-contrasena', [AuthController::class, 'showChangePassword'])->name('password.change');
     Route::post('/cambiar-contrasena', [AuthController::class, 'updatePassword'])->name('password.change.update');
 
-    // Módulos protegidos por cambio obligatorio de contraseña
-    Route::middleware(['password.changed'])->group(function () {
+    // Verificación en Dos Pasos (MFA / TOTP parametrizable por rol y por usuario)
+    Route::get('/mfa/configurar', [MfaController::class, 'showSetup'])->name('mfa.setup');
+    Route::post('/mfa/configurar', [MfaController::class, 'confirmSetup'])->name('mfa.setup.confirm');
+    Route::get('/mfa/verificar', [MfaController::class, 'showChallenge'])->name('mfa.challenge');
+    Route::post('/mfa/verificar', [MfaController::class, 'verifyChallenge'])->name('mfa.challenge.verify');
+
+    // Módulos protegidos por cambio obligatorio de contraseña y verificación MFA (si aplica al rol/usuario)
+    Route::middleware(['password.changed', 'mfa.verified'])->group(function () {
         Route::get('/panel', PanelPage::class)->middleware('cecap.perm:panel.view')->name('panel');
 
         Route::get('/academico', AcademicPage::class)->middleware(['module.enabled:academico', 'cecap.perm:academico.view'])->name('academico');

@@ -9,12 +9,13 @@
 
 ---
 
-## 1. Ingreso, Correo `@proyectosuri.org` y Correo de Recuperación
+## 1. Ingreso, MFA (2FA), Correo `@proyectosuri.org` y Correo de Recuperación
 - Toda profesora y colaborador cuenta con su correo institucional **`@proyectosuri.org`** para acceder a `/login`.
 - **Primer ingreso obligatorio (`/cambiar-contrasena`):**
   1. Ingrese la clave temporal entregada (`CeCap1234*`).
   2. Registre su **Correo electrónico de recuperación** personal (ej. Gmail/Outlook, distinto al `@proyectosuri.org`).
   3. Defina su nueva contraseña personal (mínimo 8 caracteres).
+- **Verificación en Dos Pasos (MFA / 2FA):** en su primer acceso el sistema le mostrará un código QR para vincular **Google Authenticator**, **Microsoft Authenticator** o **Authy** y le entregará **8 códigos de respaldo** de un solo uso. Si cambia o extravía su teléfono, **Dirección** o **Super Admin** puede restablecer su MFA.
 - **Si olvida su contraseña:** utilice `/recuperar-contrasena` (con su correo `@proyectosuri.org` o su correo de recuperación) o solicite a **Dirección**, **Coordinación Académica** o **Asistente Administrativo** restablecerla temporalmente a **`CeCap1234*`**.
 
 ---

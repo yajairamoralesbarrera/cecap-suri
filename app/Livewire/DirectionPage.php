@@ -147,6 +147,12 @@ class DirectionPage extends Component
 
     public array $set_enabled_modules = [];
 
+    public bool $set_mfa_enabled = true;
+
+    public array $set_mfa_required_roles = [];
+
+    public string $edit_mfa_policy = 'heredar_rol';
+
     public int|string|null $set_director_user_id = '';
 
     public string $set_director_name = '';
@@ -198,6 +204,12 @@ class DirectionPage extends Component
         $this->set_prof_soft_skills_flat_rate = (float) $s->profSoftSkillsFlatRate();
         $this->set_monthly_due_day = (int) $s->monthlyDueDay();
         $this->set_enabled_modules = $s->enabled_modules ?? array_fill_keys(array_keys(config('cecap.modules')), true);
+        $this->set_mfa_enabled = $s->isMfaEnabled();
+        $reqRoles = $s->mfaRequiredRoles();
+        $this->set_mfa_required_roles = [];
+        foreach (array_keys(config('cecap.roles', [])) as $rk) {
+            $this->set_mfa_required_roles[$rk] = in_array($rk, $reqRoles, true);
+        }
         $this->set_director_user_id = $s->director_user_id ? (string) $s->director_user_id : '';
         $this->set_director_name = (string) ($s->director_name ?? '');
         $this->set_director_title = (string) ($s->director_title ?: 'Directora General');
@@ -391,6 +403,7 @@ class DirectionPage extends Component
         $this->edit_sync_collaborator = true;
         $this->edit_reason = '';
         $this->edit_roles = $u->getRoleNames()->all();
+        $this->edit_mfa_policy = (string) ($u->mfa_policy ?: 'heredar_rol');
         $this->edit_uses_custom = (bool) $u->uses_custom_permissions;
         $this->edit_direct_permissions = $u->uses_custom_permissions
             ? $u->getDirectPermissions()->pluck('name')->all()
@@ -405,8 +418,24 @@ class DirectionPage extends Component
         $this->editingUserId = null;
         $this->edit_linked_staff_id = null;
         $this->edit_recovery_email = '';
+        $this->edit_mfa_policy = 'heredar_rol';
         $this->edit_reason = '';
         $this->resetValidation();
+    }
+
+    public function resetUserMfa(int $userId, \App\Services\MfaService $mfaService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('direccion.users.manage'), 403);
+        $target = User::findOrFail($userId);
+
+        if ($target->isSuperAdmin() && ! Auth::user()->isSuperAdmin()) {
+            $this->addError('edit_roles', 'Solo un Super Administrador puede restablecer el MFA de otro Super Administrador.');
+
+            return;
+        }
+
+        $mfaService->resetUserMfa(Auth::user(), $target, 'Restablecimiento administrativo de MFA desde Dirección');
+        $this->feedback = sprintf('MFA de %s restablecido. Deberá escanear un nuevo código QR al iniciar sesión.', $target->name);
     }
 
     public function saveUserAccess(GovernanceService $governance): void
@@ -446,6 +475,7 @@ class DirectionPage extends Component
             'edit_id_num' => ['nullable', 'string', 'max:40', Rule::unique('users', 'identification_number')->ignore($target->id)],
             'edit_phone' => ['nullable', 'string', 'max:30'],
             'edit_roles' => ['required', 'array', 'min:1'],
+            'edit_mfa_policy' => ['required', 'in:heredar_rol,obligatorio,exento'],
             'edit_reason' => ['nullable', 'string', 'max:500'],
         ], [
             'edit_name.required' => 'El nombre completo del usuario es obligatorio.',
@@ -484,6 +514,7 @@ class DirectionPage extends Component
             'identification_number' => $target->identification_number,
             'phone' => $target->phone,
             'roles' => $target->getRoleNames()->all(),
+            'mfa_policy' => $target->mfa_policy,
             'uses_custom_permissions' => (bool) $target->uses_custom_permissions,
             'categories' => $target->activeAcademicCategoryIds(),
         ];
@@ -494,6 +525,7 @@ class DirectionPage extends Component
             'recovery_email' => $cleanRecovery,
             'identification_number' => $cleanIdNum !== '' ? $cleanIdNum : $target->identification_number,
             'phone' => $cleanPhone !== '' ? $cleanPhone : $target->phone,
+            'mfa_policy' => $this->edit_mfa_policy,
             'uses_custom_permissions' => $this->edit_uses_custom,
             'updated_by' => Auth::id(),
         ]);
@@ -740,6 +772,22 @@ class DirectionPage extends Component
         }
         $modulesMap['direccion'] = true; // Nunca bloquear el panel de dirección
 
+        $mfaRoles = [];
+        $currentMfaRoles = $setting->mfaRequiredRoles();
+        foreach (array_keys(config('cecap.roles', [])) as $rk) {
+            if ($rk === 'super_admin' && ! Auth::user()->isSuperAdmin()) {
+                // Solo Super Admin puede activar/desactivar MFA para super_admin
+                if (in_array('super_admin', $currentMfaRoles, true)) {
+                    $mfaRoles[] = 'super_admin';
+                }
+
+                continue;
+            }
+            if (! empty($this->set_mfa_required_roles[$rk])) {
+                $mfaRoles[] = $rk;
+            }
+        }
+
         $cleanSoftSkillsMin = round((float) $this->set_soft_skills_min_attendance, 2);
         $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
         $cleanLateFee = round((float) $this->set_late_fee_percent, 2);
@@ -765,6 +813,8 @@ class DirectionPage extends Component
             'prof_soft_skills_flat_rate' => $cleanProfHbRate,
             'monthly_due_day' => $cleanDueDay,
             'enabled_modules' => $modulesMap,
+            'mfa_enabled' => $this->set_mfa_enabled,
+            'mfa_required_roles' => array_values(array_unique($mfaRoles)),
             'director_user_id' => filled($this->set_director_user_id) ? (int) $this->set_director_user_id : null,
             'director_name' => trim($this->set_director_name) ?: 'Dirección General CeCap',
             'director_title' => trim($this->set_director_title) ?: 'Directora General',
@@ -791,6 +841,8 @@ class DirectionPage extends Component
             'prof_technical_hourly_rate' => $cleanProfTechRate,
             'prof_soft_skills_flat_rate' => $cleanProfHbRate,
             'monthly_due_day' => $cleanDueDay,
+            'mfa_enabled' => $this->set_mfa_enabled,
+            'mfa_required_roles' => array_values(array_unique($mfaRoles)),
             'director_user_id' => $setting->director_user_id,
             'director_name' => $setting->director_name,
             'academic_coordinator_user_id' => $setting->academic_coordinator_user_id,

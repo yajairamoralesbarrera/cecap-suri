@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureEffectivePermission;
+use App\Http\Middleware\EnsureMfaVerified;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'password.changed' => EnsurePasswordChanged::class,
+            'mfa.verified' => EnsureMfaVerified::class,
             'module.enabled' => EnsureModuleEnabled::class,
             'cecap.perm' => EnsureEffectivePermission::class,
         ]);

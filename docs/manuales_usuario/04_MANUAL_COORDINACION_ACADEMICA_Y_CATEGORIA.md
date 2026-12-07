@@ -9,10 +9,10 @@
 
 ---
 
-## 1. Diferencia de Alcance y Acceso
-- **Coordinación Académica (`coordinacion_academica`):** visión global de todas las categorías académicas, oferta formativa, seguimiento, graduación, talleres, **gestión completa de Control IMAS (ver y gestionar)**, firma de Cartas de Habilidades Blandas / Cartas IMAS y permiso para **restablecer claves a `CeCap1234*`** desde `/panel`.
-- **Coordinador de Área / Categoría (`coordinador_categoria`):** opera estrictamente sobre las categorías académicas asignadas a su cuenta en `user_academic_categories`.
-- Ambos perfiles ingresan con su correo institucional **`@proyectosuri.org`** y registran su **correo de recuperación** personal en su primer ingreso (`/cambiar-contrasena`).
+## 1. Diferencia de Alcance, Acceso y MFA (2FA)
+- **Coordinación Académica (`coordinacion_academica`):** visión global de todas las categorías académicas, oferta formativa, seguimiento, graduación (incluyendo registro de solvencia física entregada en oficina), talleres, **gestión completa de Control IMAS (ver y gestionar)**, firma de Cartas de Habilidades Blandas / Cartas IMAS y permiso para **restablecer claves a `CeCap1234*`** desde `/panel`.
+- **Coordinador de Área / Categoría (`coordinador_categoria`):** opera estrictamente sobre las categorías académicas asignadas a su cuenta en `user_academic_categories` y cuenta con permiso en `/graduacion` para **marcar solvencia física entregada en oficina** cuando Finanzas y Caja está apagado.
+- Ambos perfiles ingresan con su correo institucional **`@proyectosuri.org`**, registran su **correo de recuperación** personal en su primer ingreso (`/cambiar-contrasena`) y configuran su **Verificación en Dos Pasos (MFA)** con Google Authenticator, Microsoft Authenticator o Authy (guardando sus 8 códigos de respaldo).
 
 ---
 
@@ -35,11 +35,12 @@
 
 ---
 
-## 4. Graduación, Diplomas y Cartas de Habilidades Blandas (`/graduacion`)
+## 4. Graduación, Solvencia en Oficina, Diplomas y Cartas de Habilidades Blandas (`/graduacion`)
 > **Momento de emisión:** las **Actas Oficiales y los Diplomas se emiten al culminar cada curso/cohorte**, **no** al final de cada mes *(las Cartas de Asistencia IMAS sí se emiten mensualmente)*.
+- **Modo Solvencia Física en Oficina (cuando Finanzas y Caja está apagado):** si el módulo `finanzas` se encuentra desactivado, tanto **Coordinación Académica** como **Coordinadora de Área** pueden recibir la constancia física de solvencia de la alumna en oficina y pulsar **`Marcar Solvencia Entregada`** en el Paso 1 (con referencia opcional y registro en auditoría) para habilitarla a graduación.
 1. **Actualizar Consecutivos:** coordine con Dirección el **Tomo**, **Folio**, **Asiento** y **N.° de Acta** vigentes del libro físico.
 2. **Flujo en 2 Pasos (1 Acta Oficial por Curso al Culminar la Cohorte):**
-   - **Paso 1 (`Borrador`):** al culminar el curso, seleccione la cohorte, revise elegibilidad de nota, asistencia y solvencia, y apruebe individualmente cada alumna elegible. *(Excepciones de solvencia son exclusivas de Dirección).*
+   - **Paso 1 (`Borrador`):** al culminar el curso, seleccione la cohorte, revise elegibilidad de nota, asistencia y solvencia (en Caja o en oficina), y apruebe individualmente cada alumna elegible. *(Excepciones de solvencia son exclusivas de Dirección).*
    - **Paso 2 (`Envío Definitivo del Acta del Curso`):** emite **1 sola Acta oficial para toda la cohorte**, asigna **1 Asiento único por alumna** y otorga automáticamente el **Diploma de Excelencia Académica** (colores SURÍ) al mejor promedio del curso.
 3. **Plantillas Gráficas por Curso:** suba fondos personalizados por curso para Diplomas de Egreso y Excelencia.
 4. **Impresión en Lote (1 Hoja Exacta por Alumna):**

@@ -10,8 +10,8 @@
 ---
 
 ## 1. Alcance de los Roles
-- **Super Administrador (`super_admin`):** control absoluto del sistema (41/41 permisos). Es el **único** perfil con permiso `system.code.manage`, el único exento de expediente en Colaboradores y de dominio `@proyectosuri.org`, y el único autorizado para crear, editar o restablecer la clave de otro `super_admin`.
-- **Dirección / Administrador (`direccion`):** administración operativa integral de todos los módulos, autorizaciones exclusivas (becas de alto porcentaje y excepciones de solvencia), usuarios, configuración institucional, validación de asistencia docente, firmantes y reportes ejecutivos.
+- **Super Administrador (`super_admin`):** control absoluto del sistema (42/42 permisos). Es el **único** perfil con permiso `system.code.manage`, el único exento de expediente en Colaboradores y de dominio `@proyectosuri.org`, el único que mantiene **MFA desactivado por defecto** (hasta que decida activarlo explícitamente) y el único autorizado para crear, editar, restablecer clave o modificar MFA de otro `super_admin`.
+- **Dirección / Administrador (`direccion`):** administración operativa integral de todos los módulos, autorizaciones exclusivas (becas de alto porcentaje y excepciones de solvencia), usuarios, **parametrización de MFA (2FA) por rol y por usuario**, configuración institucional, validación de asistencia docente, firmantes y reportes ejecutivos.
 
 ---
 
@@ -24,26 +24,28 @@
 
 ---
 
-## 3. Gobernanza, Usuarios y Política de Correos (`/direccion` → Tab 2)
+## 3. Gobernanza, Usuarios, MFA Individual y Política de Correos (`/direccion` → Tab 2)
 - **Dominio obligatorio `@proyectosuri.org`:** todo colaborador, administrativo o profesora debe tener correo institucional **`@proyectosuri.org`**.
 - **Correo de recuperación (`recovery_email`):** capturable desde Colaboradores o Usuarios y **obligatorio en el primer ingreso** del usuario (`/cambiar-contrasena`) para habilitar la recuperación dual.
 - **Crear Usuario:** seleccione la persona desde Colaboradores (autollena nombre, correo `@proyectosuri.org`, correo de recuperación, cédula y teléfono), asigne uno o varios roles y cree el acceso con clave inicial `CeCap1234*` (`must_change_password = true`).
-- **Editar / Accesos inline:** actualice nombre, correo institucional, correo de recuperación, teléfono (con sincronización opcional hacia Colaboradores), roles, categorías académicas y permisos personalizados por persona.
+- **Editar / Accesos inline y Política Individual de MFA:** actualice nombre, correo institucional, correo de recuperación, teléfono (con sincronización opcional hacia Colaboradores), roles, categorías académicas, permisos personalizados y la **política individual de MFA** (`Heredar del rol` · `Obligatorio` · `Exento`).
+- **Restablecer MFA:** si un usuario cambia o extravía su celular con la app autenticadora, pulse **`Restablecer MFA`** en su fila (auditado; bloqueado sobre cuentas `super_admin` para otros roles) para que vuelva a escanear un código QR nuevo al iniciar sesión.
 - **Clonación Segura de Permisos:** copie el perfil de permisos de un usuario modelo a una persona nueva registrada en Colaboradores.
 - **Restablecer clave (`CeCap1234*`):** botón directo en cada fila de usuario.
 
 ---
 
-## 4. Autorizaciones Exclusivas de Dirección
+## 4. Autorizaciones Exclusivas de Dirección y Solvencia en Oficina
 1. **Becas de alto porcentaje (`/finanzas` → `Becas`):**
    - Toda beca `≥ umbral configurado` (defecto **80%**) queda en **`Pendiente de Autorización de Dirección`**.
    - Dirección revisa inline y pulsa **`Autorizar`** (aplica descuento preservando el monto bruto) o **`Rechazar`** (con motivo auditado).
-2. **Excepción de solvencia en Graduación (`/graduacion`):**
-   - Si una alumna cumple nota y asistencia al culminar su curso pero presenta saldo pendiente, solo Dirección / Super Admin puede pulsar **`Aprobar por Excepción`** con motivo formal de auditoría.
+2. **Graduación (`/graduacion`) — Excepción de Solvencia y Modo Solvencia Física en Oficina:**
+   - Si el módulo **Finanzas y Caja** está activo y una alumna mantiene saldo pendiente al culminar su curso, solo Dirección / Super Admin puede pulsar **`Aprobar por Excepción`** con motivo formal de auditoría.
+   - Si el módulo **Finanzas y Caja** está **desactivado**, Graduación opera en **Modo Solvencia Física en Oficina CeCap**: Directora, Coordinadora Académica, Coordinadora de Área, Secretaría o Asistente Administrativo pueden marcar **`Marcar Solvencia Entregada`** cuando la alumna entrega su constancia física en oficina.
 
 ---
 
-## 5. Configuración Institucional y Firmantes (`/direccion` → Tab 5)
+## 5. Configuración Institucional, MFA por Rol y Firmantes (`/direccion` → Tab 5)
 Configure y guarde:
 - **Datos generales:** nombre institucional, nombre corto PWA, teléfono, correo, dirección, horario de atención, plazo provisional de preinscripción (7 días) y mensaje de parámetro de género.
 - **Parámetros financieros y de honorarios (todos parametrizables):**
@@ -52,10 +54,13 @@ Configure y guarde:
   - Día de vencimiento de mensualidad (defecto `15`).
   - **Tarifa por hora — Clase Técnica (Servicios Profesionales, CRC)** y **Tarifa única por sesión — Habilidades Blandas (Servicios Profesionales, CRC)**.
 - **Habilidades Blandas:** `%` mínimo de asistencia para Carta Oficial (defecto `80%`).
+- **Verificación en Dos Pasos (MFA / 2FA) Parametrizable:**
+  - Interruptor global de MFA y casillas independientes por cada uno de los 8 roles.
+  - **Por defecto:** activo en los **6 roles internos operativos** (*Dirección, Secretaría, Administración/Caja, Coordinación Académica, Coordinador de Área y Profesora*) y **desactivado por defecto en `super_admin` y `alumna`** (la casilla de `super_admin` solo puede modificarla un `super_admin`).
 - **Firmantes Oficiales (por usuario/rol o nombre manual):**
   - **Directora General**, **Coordinadora Académica** y **Asistente Administrativo**.
   - *Reglas de firma y emisión:* **Actas y Diplomas** (emitidos **al culminar cada curso, no al final de cada mes**) = **Directora + Coordinadora del Curso/Área**; **Carta de Habilidades Blandas** = **Directora + Coordinadora Académica**; **Carta Mensual IMAS** (emisión mensual) = **1 firma seleccionable** entre **Directora**, **Coordinadora Académica** o **Asistente Administrativo**.
-- **Módulos Globales:** habilite o deshabilite módulos del sistema (el módulo Dirección nunca se bloquea).
+- **Módulos Globales:** habilite o deshabilite módulos del sistema (el módulo Dirección nunca se bloquea; apagar `finanzas` activa automáticamente el **Modo Solvencia Física en Oficina** en Graduación y detiene la generación de cargos en Caja).
 
 ---
 

@@ -27,6 +27,10 @@ class Enrollment extends Model
         'required_documents_snapshot',
         'submitted_documents',
         'documents_complete',
+        'office_solvency_delivered',
+        'office_solvency_recorded_by',
+        'office_solvency_recorded_at',
+        'office_solvency_notes',
         'exception_authorized',
         'exception_reason',
         'exception_commitment_date',
@@ -54,6 +58,8 @@ class Enrollment extends Model
             'required_documents_snapshot' => 'array',
             'submitted_documents' => 'array',
             'documents_complete' => 'boolean',
+            'office_solvency_delivered' => 'boolean',
+            'office_solvency_recorded_at' => 'datetime',
             'exception_authorized' => 'boolean',
             'exception_commitment_date' => 'date',
             'exception_authorized_at' => 'datetime',
@@ -76,6 +82,11 @@ class Enrollment extends Model
     public function confirmedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    public function officeSolvencyRecordedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'office_solvency_recorded_by');
     }
 
     public function exceptionAuthorizedByUser(): BelongsTo

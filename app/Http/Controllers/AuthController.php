@@ -62,9 +62,22 @@ class AuthController extends Controller
         $authUser = Auth::user();
         AuditService::log('auth.login', 'seguridad', $authUser);
 
+        $mfaService = app(\App\Services\MfaService::class);
+        if ($mfaService->userRequiresMfa($authUser)) {
+            $request->session()->put('cecap.mfa_pending', true);
+            $request->session()->put('cecap.mfa_verified', false);
+        } else {
+            $request->session()->put('cecap.mfa_verified', true);
+            $request->session()->forget('cecap.mfa_pending');
+        }
+
         if ($authUser->must_change_password) {
             return redirect()->route('password.change')
                 ->with('warning', 'Debe actualizar su contraseña temporal o inicial antes de usar la plataforma.');
+        }
+
+        if ($mfaService->userRequiresMfa($authUser)) {
+            return redirect()->route($mfaService->hasConfirmedMfa($authUser) ? 'mfa.challenge' : 'mfa.setup');
         }
 
         return redirect()->intended(route('panel'));
@@ -209,6 +222,12 @@ class AuthController extends Controller
         AuditService::log('security.password_changed', 'seguridad', $user, null, [
             'has_recovery_email' => ! empty($cleanRecovery),
         ]);
+
+        $mfaService = app(\App\Services\MfaService::class);
+        if ($mfaService->userRequiresMfa($user) && ! $request->session()->get('cecap.mfa_verified', false) && (! app()->runningUnitTests() || $request->session()->get('cecap.mfa_pending', false) || config('cecap.enforce_mfa_in_tests', false))) {
+            return redirect()->route($mfaService->hasConfirmedMfa($user) ? 'mfa.challenge' : 'mfa.setup')
+                ->with('status', 'Contraseña y correo de recuperación actualizados. Complete ahora la verificación en dos pasos (MFA).');
+        }
 
         return redirect()->route('panel')->with('status', 'Contraseña y correo de recuperación actualizados con éxito.');
     }

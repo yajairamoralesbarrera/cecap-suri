@@ -422,7 +422,7 @@ class EnrollmentService
                 'updated_by' => Auth::id(),
             ]);
 
-            if ($effectiveConfirm) {
+            if ($effectiveConfirm && InstitutionSetting::current()->isModuleEnabled('finanzas')) {
                 $this->financeService->generateFeePlanForEnrollment($enrollment);
             }
 
@@ -598,7 +598,7 @@ class EnrollmentService
                 'updated_by' => Auth::id(),
             ]);
 
-            if ($enrollment->feeCharges()->count() === 0) {
+            if ($enrollment->feeCharges()->count() === 0 && InstitutionSetting::current()->isModuleEnabled('finanzas')) {
                 $this->financeService->generateFeePlanForEnrollment($enrollment);
             }
 

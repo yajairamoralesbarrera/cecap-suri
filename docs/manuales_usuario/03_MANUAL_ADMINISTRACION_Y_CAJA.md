@@ -9,9 +9,10 @@
 
 ---
 
-## 1. Acceso, Correo Institucional y Soporte de Claves (`CeCap1234*`)
-- Ingrese en `/login` con su correo institucional **`@proyectosuri.org`**. En su primer ingreso registre su **correo de recuperación** personal en `/cambiar-contrasena`.
+## 1. Acceso, MFA (2FA), Correo Institucional y Soporte de Claves (`CeCap1234*`)
+- Ingrese en `/login` con su correo institucional **`@proyectosuri.org`**. En su primer ingreso registre su **correo de recuperación** personal en `/cambiar-contrasena` y configure su **Verificación en Dos Pasos (MFA)** escaneando el código QR con Google Authenticator, Microsoft Authenticator o Authy (guarde sus 8 códigos de respaldo).
 - Como **Administración / Asistente Administrativo**, dispone en **`/panel`** de la herramienta para **borrar la clave de cualquier usuario** (no `super_admin`) y asignar automáticamente la clave temporal **`CeCap1234*`**.
+- **Solvencia Física en Oficina (`/graduacion`):** si Dirección apaga temporalmente el módulo Finanzas y Caja, el Asistente Administrativo puede registrar en `/graduacion` (**`Marcar Solvencia Entregada`**) la recepción de la constancia física de solvencia de las alumnas candidatas a graduación.
 
 ---
 
