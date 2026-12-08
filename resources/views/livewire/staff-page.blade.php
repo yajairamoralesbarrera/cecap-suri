@@ -848,18 +848,89 @@
 
                         @if($selectedPayContract && $selectedPayContract->hiring_regime === 'servicios_profesionales')
                             <div class="md:col-span-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4 space-y-3">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                                     <div>
-                                        <div class="text-xs font-extrabold uppercase tracking-wide text-brand-950">Desglose de Servicios Profesionales (Clase Técnica / Hora + Habilidades Blandas Tarifa Única)</div>
-                                        <div class="text-[11px] text-slate-600">Cargue automáticamente las asistencias validadas pendientes o ajuste horas y sesiones manualmente.</div>
+                                        <div class="text-xs font-extrabold uppercase tracking-wide text-brand-950">Desglose de Servicios Profesionales · Pre-Liquidación y Proyección hasta Corte (ej. Día 15)</div>
+                                        <div class="text-[11px] text-slate-600">Si la factura llega antes del corte (ej. día 11), use <strong>Proyectar Período</strong> para sumar horas ya validadas + clases programadas en horario hasta el día 15 y autorizar el monto exacto a facturar.</div>
                                     </div>
                                     <button type="button" wire:click="loadValidatedAttendanceForPayment" class="cecap-btn-secondary !min-h-9 !px-3 text-xs shrink-0">
-                                        Cargar Asistencias Validadas
+                                        Cargar Solo Validadas
                                     </button>
                                 </div>
+
+                                <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                    <div>
+                                        <label class="block text-xs font-bold text-sky-950 mb-1">Inicio del Período</label>
+                                        <input wire:model="pay_period_start" type="date" class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-sky-950 mb-1">Fecha de Corte / Pago (ej. día 15)</label>
+                                        <input wire:model="pay_period_end" type="date" class="cecap-input bg-white">
+                                    </div>
+                                    <div>
+                                        <button type="button" wire:click="projectPeriodForPayment" class="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-800 cursor-pointer shadow-xs">
+                                            ⚡ Proyectar Período hasta Corte
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if($projectionPreview)
+                                    <div class="rounded-xl border-2 border-emerald-300 bg-emerald-50/80 p-3.5 space-y-2.5">
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div class="text-xs font-extrabold uppercase tracking-wide text-emerald-950">
+                                                Pre-Liquidación Autorizada a Facturar ({{ \Carbon\Carbon::parse($projectionPreview['period_start'])->format('d/m/Y') }} al {{ \Carbon\Carbon::parse($projectionPreview['period_end'])->format('d/m/Y') }})
+                                            </div>
+                                            <span class="cecap-badge bg-emerald-700 text-white text-xs font-bold">
+                                                Total Autorizado c/IVA: ₡{{ number_format((float) $projectionPreview['net_amount'], 2) }}
+                                            </span>
+                                        </div>
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                            <div class="rounded-lg bg-white/90 border border-emerald-200 px-2.5 py-1.5">
+                                                <div class="text-[10px] uppercase text-slate-500 font-semibold">Reales Validadas</div>
+                                                <div class="font-bold text-emerald-900">{{ number_format((float) $projectionPreview['validated_technical_hours'], 2) }} h</div>
+                                            </div>
+                                            <div class="rounded-lg bg-white/90 border border-sky-200 px-2.5 py-1.5">
+                                                <div class="text-[10px] uppercase text-slate-500 font-semibold">Proyectadas hasta Corte</div>
+                                                <div class="font-bold text-sky-900">{{ number_format((float) $projectionPreview['projected_technical_hours'], 2) }} h</div>
+                                            </div>
+                                            <div class="rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1.5">
+                                                <div class="text-[10px] uppercase text-slate-500 font-semibold">Subtotal Bruto</div>
+                                                <div class="font-bold text-slate-900">₡{{ number_format((float) $projectionPreview['gross_amount'], 2) }}</div>
+                                            </div>
+                                            <div class="rounded-lg bg-white/90 border border-slate-200 px-2.5 py-1.5">
+                                                <div class="text-[10px] uppercase text-slate-500 font-semibold">IVA</div>
+                                                <div class="font-bold text-slate-900">₡{{ number_format((float) $projectionPreview['iva_amount'], 2) }}</div>
+                                            </div>
+                                        </div>
+
+                                        @if(!empty($projectionPreview['projected_items']))
+                                            <div class="rounded-lg bg-white/90 border border-emerald-200 p-2.5">
+                                                <div class="text-[11px] font-bold text-slate-700 mb-1.5">Clases programadas incluidas en la proyección ({{ count($projectionPreview['projected_items']) }} sesión/es):</div>
+                                                <ul class="space-y-1 text-[11px] text-slate-700 max-h-36 overflow-y-auto">
+                                                    @foreach($projectionPreview['projected_items'] as $item)
+                                                        <li class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 pb-1 last:border-b-0 last:pb-0">
+                                                            <span>
+                                                                <strong>{{ $item['date'] }}</strong> ({{ $item['day'] }}) · {{ $item['course'] }} — {{ $item['edition'] }} · <span class="font-mono">{{ $item['slot'] }}</span>
+                                                                @if(!empty($item['is_makeup']))
+                                                                    <span class="cecap-badge bg-amber-100 text-amber-900 !text-[10px] ml-1">Reposición</span>
+                                                                @endif
+                                                            </span>
+                                                            <span class="font-bold text-sky-900">{{ number_format((float) $item['hours'], 2) }} h</span>
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </div>
+                                        @endif
+
+                                        <div class="text-[11px] text-emerald-900">
+                                            <strong>Protección Anti-Doble Pago:</strong> al registrar la factura, las asistencias reales que la profesora cargue y se validen en los días restantes del período se conciliarán automáticamente contra este pago (no volverán a cobrarse el mes siguiente). Si alguna clase proyectada no se imparte, el sistema marcará alerta de <strong>Faltante</strong> al vencer el corte.
+                                        </div>
+                                    </div>
+                                @endif
+
                                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Horas Clase Técnica</label>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Horas Clase Técnica (Totales)</label>
                                         <input wire:model.live="pay_technical_hours" type="number" step="0.25" min="0" class="cecap-input bg-white">
                                     </div>
                                     <div>
@@ -940,14 +1011,21 @@
                 <h2 class="text-base font-bold text-slate-900 mb-3">Pagos de Planilla y Facturas Electrónicas Validadas</h2>
                 <table class="w-full text-sm text-left">
                     <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr><th class="py-2 pr-3">Registro</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen / Detalle</th><th class="py-2 pr-3">Bruto / Total</th><th class="py-2">Respaldo Documental</th></tr>
+                        <tr><th class="py-2 pr-3">Registro</th><th class="py-2 pr-3">Colaboradora</th><th class="py-2 pr-3">Régimen / Conciliación</th><th class="py-2 pr-3">Bruto / Total</th><th class="py-2">Respaldo Documental</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($payments as $pm)
-                            <tr>
+                            @php($rec = $pm->reconciliationStatus())
+                            <tr wire:key="staff-pay-{{ $pm->id }}">
                                 <td class="py-2.5 pr-3 font-mono text-xs font-bold">{{ $pm->voucher_number }}<div class="text-slate-400">{{ $pm->payment_date?->format('d/m/Y') }}</div></td>
-                                <td class="py-2.5 pr-3 font-semibold">{{ $pm->staffMember?->full_name }}<div class="text-xs font-normal text-slate-500">{{ $pm->period_label }}</div></td>
-                                <td class="py-2.5 pr-3 text-xs">
+                                <td class="py-2.5 pr-3 font-semibold">
+                                    {{ $pm->staffMember?->full_name }}
+                                    <div class="text-xs font-normal text-slate-500">{{ $pm->period_label }}</div>
+                                    @if($pm->period_start_date && $pm->period_end_date)
+                                        <div class="text-[10px] font-normal text-slate-400">Corte: {{ $pm->period_start_date->format('d/m/Y') }} – {{ $pm->period_end_date->format('d/m/Y') }}</div>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 pr-3 text-xs space-y-1">
                                     @if($pm->hiring_regime === 'planilla_laboral')
                                         <div>Planilla (CCSS/BP/Renta)</div>
                                     @else
@@ -957,6 +1035,25 @@
                                                 @if((float) $pm->technical_hours > 0)Técnica: {{ number_format((float) $pm->technical_hours, 2) }}h @ ₡{{ number_format((float) $pm->technical_hourly_rate, 2) }}@endif
                                                 @if((float) $pm->technical_hours > 0 && (int) $pm->soft_skills_sessions > 0) · @endif
                                                 @if((int) $pm->soft_skills_sessions > 0)HB: {{ (int) $pm->soft_skills_sessions }} ses. @ ₡{{ number_format((float) $pm->soft_skills_flat_rate, 2) }}@endif
+                                            </div>
+                                        @endif
+                                        @if($rec['status'] !== 'no_projection')
+                                            <div class="text-[10px] text-slate-500">
+                                                Al facturar: {{ number_format((float) $pm->validated_technical_hours, 2) }}h reales + {{ number_format((float) $pm->projected_technical_hours, 2) }}h proyectadas
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                @if($rec['status'] === 'conciliado')
+                                                    <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Conciliado 100% ({{ number_format($rec['reconciled_hours'], 2) }}h / {{ number_format($rec['billed_hours'], 2) }}h)</span>
+                                                @elseif($rec['status'] === 'en_curso')
+                                                    <span class="cecap-badge bg-sky-100 text-sky-900">⏳ En curso: {{ number_format($rec['reconciled_hours'], 2) }}h / {{ number_format($rec['billed_hours'], 2) }}h respaldadas</span>
+                                                @elseif($rec['status'] === 'faltante')
+                                                    <span class="cecap-badge bg-rose-100 text-rose-900">⚠ Faltante: {{ number_format($rec['missing_hours'], 2) }}h sin respaldar (reponer o ajustar)</span>
+                                                @endif
+                                                @if($rec['status'] !== 'conciliado' && auth()->user()->hasEffectivePermission('personal.payroll.manage'))
+                                                    <button type="button" wire:click="reconcilePayment({{ $pm->id }})" class="inline-flex min-h-6 items-center rounded-lg border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-900 hover:bg-sky-100 cursor-pointer">
+                                                        Conciliar
+                                                    </button>
+                                                @endif
                                             </div>
                                         @endif
                                         @if($pm->hacienda_electronic_invoice_key)

@@ -201,19 +201,32 @@ class StaffPage extends Component
 
     public string $pay_period_label = '';
 
+    public string $pay_period_start = '';
+
+    public string $pay_period_end = '';
+
     public string $pay_date = '';
 
     public float|string $pay_gross_amount = 0;
 
     public float|string $pay_technical_hours = 0;
 
+    public float|string $pay_validated_technical_hours = 0;
+
+    public float|string $pay_projected_technical_hours = 0;
+
     public float|string $pay_technical_hourly_rate = 0;
 
     public int|string $pay_soft_skills_sessions = 0;
 
+    public int|string $pay_projected_soft_skills_sessions = 0;
+
     public float|string $pay_soft_skills_flat_rate = 0;
 
     public array $pay_attendance_ids = [];
+
+    /** @var array<string, mixed>|null */
+    public ?array $projectionPreview = null;
 
     public string $pay_method = 'transferencia';
 
@@ -234,6 +247,16 @@ class StaffPage extends Component
         $this->att_date = now()->toDateString();
         $this->pay_date = now()->toDateString();
         $this->pay_period_label = now()->translatedFormat('F Y');
+
+        // Ciclo habitual CeCap (pago día 15, recepción de factura hasta día 11): 16 mes anterior -> 15 mes actual
+        $today = now();
+        if ($today->day <= 15) {
+            $this->pay_period_start = $today->copy()->subMonthNoOverflow()->day(16)->toDateString();
+            $this->pay_period_end = $today->copy()->day(15)->toDateString();
+        } else {
+            $this->pay_period_start = $today->copy()->day(16)->toDateString();
+            $this->pay_period_end = $today->copy()->addMonthNoOverflow()->day(15)->toDateString();
+        }
     }
 
     public function setTab(string $tab): void
@@ -247,7 +270,11 @@ class StaffPage extends Component
     {
         $this->pay_attendance_ids = [];
         $this->pay_technical_hours = 0;
+        $this->pay_validated_technical_hours = 0;
+        $this->pay_projected_technical_hours = 0;
         $this->pay_soft_skills_sessions = 0;
+        $this->pay_projected_soft_skills_sessions = 0;
+        $this->projectionPreview = null;
 
         if (! $value) {
             return;
@@ -318,8 +345,12 @@ class StaffPage extends Component
             return;
         }
 
+        $this->projectionPreview = null;
         $this->pay_technical_hours = $summary['technical_hours'];
+        $this->pay_validated_technical_hours = $summary['technical_hours'];
+        $this->pay_projected_technical_hours = 0;
         $this->pay_soft_skills_sessions = $summary['soft_skills_sessions'];
+        $this->pay_projected_soft_skills_sessions = 0;
         $this->pay_technical_hourly_rate = $contract->effectiveTechnicalHourlyRate();
         $this->pay_soft_skills_flat_rate = $contract->effectiveSoftSkillsFlatRate();
         $this->pay_attendance_ids = $summary['attendance_ids'];
@@ -338,6 +369,82 @@ class StaffPage extends Component
             $summary['technical_hours'],
             $summary['soft_skills_sessions'],
             number_format($calc['gross_amount'], 2)
+        );
+    }
+
+    public function projectPeriodForPayment(StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.payroll.manage'), 403);
+        if (! $this->pay_contract_id) {
+            $this->addError('pay_contract_id', 'Seleccione primero el contrato de Servicios Profesionales.');
+
+            return;
+        }
+
+        $this->validate([
+            'pay_period_start' => ['required', 'date'],
+            'pay_period_end' => ['required', 'date', 'after_or_equal:pay_period_start'],
+        ], [
+            'pay_period_start.required' => 'Indique la fecha de inicio del período de facturación.',
+            'pay_period_end.required' => 'Indique la fecha de corte / pago del período (ej. día 15).',
+            'pay_period_end.after_or_equal' => 'La fecha de corte debe ser igual o posterior al inicio del período.',
+        ]);
+
+        $contract = StaffContract::with('staffMember')->findOrFail($this->pay_contract_id);
+        if ($contract->hiring_regime !== 'servicios_profesionales') {
+            $this->addError('pay_contract_id', 'La proyección de período aplica únicamente a contratos de Servicios Profesionales.');
+
+            return;
+        }
+
+        try {
+            $proj = $payrollService->projectProfessionalPeriod(
+                contract: $contract,
+                periodStart: $this->pay_period_start,
+                periodEnd: $this->pay_period_end
+            );
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->projectionPreview = $proj;
+        $this->pay_technical_hourly_rate = $contract->effectiveTechnicalHourlyRate();
+        $this->pay_soft_skills_flat_rate = $contract->effectiveSoftSkillsFlatRate();
+        $this->pay_technical_hours = $proj['total_technical_hours'];
+        $this->pay_validated_technical_hours = $proj['validated_technical_hours'];
+        $this->pay_projected_technical_hours = $proj['projected_technical_hours'];
+        $this->pay_soft_skills_sessions = $proj['total_soft_skills_sessions'];
+        $this->pay_projected_soft_skills_sessions = 0;
+        $this->pay_attendance_ids = $proj['validated_attendance_ids'];
+        $this->pay_gross_amount = $proj['gross_amount'];
+        $this->pay_period_label = sprintf(
+            '%s al %s',
+            \Carbon\Carbon::parse($this->pay_period_start)->format('d/m/Y'),
+            \Carbon\Carbon::parse($this->pay_period_end)->format('d/m/Y')
+        );
+
+        if ($proj['total_technical_hours'] <= 0 && $proj['total_soft_skills_sessions'] <= 0) {
+            $this->feedback = sprintf(
+                'Proyección del %s al %s: no se encontraron asistencias validadas ni clases programadas en horario activo para %s.',
+                \Carbon\Carbon::parse($this->pay_period_start)->format('d/m/Y'),
+                \Carbon\Carbon::parse($this->pay_period_end)->format('d/m/Y'),
+                $contract->staffMember?->full_name ?? 'la profesora'
+            );
+
+            return;
+        }
+
+        $this->feedback = sprintf(
+            'Pre-Liquidación lista (%s): %.2f h validadas + %.2f h proyectadas hasta corte = %.2f h totales · Monto Autorizado a Facturar (c/IVA): ₡%s.',
+            $this->pay_period_label,
+            $proj['validated_technical_hours'],
+            $proj['projected_technical_hours'],
+            $proj['total_technical_hours'],
+            number_format($proj['net_amount'], 2)
         );
     }
 
@@ -927,7 +1034,7 @@ class StaffPage extends Component
         $att = StaffAttendance::with('staffMember')->findOrFail($attendanceId);
 
         try {
-            $payrollService->reviewStaffAttendance($att, 'validada', 'Validada desde módulo de Colaboradores');
+            $reviewed = $payrollService->reviewStaffAttendance($att, 'validada', 'Validada desde módulo de Colaboradores');
         } catch (ValidationException $e) {
             foreach ($e->errors() as $k => $msgs) {
                 $this->addError($k, $msgs[0]);
@@ -937,11 +1044,21 @@ class StaffPage extends Component
         }
 
         $this->rejectingAttendanceId = null;
-        $this->feedback = sprintf(
-            'Asistencia de %s (%s) VALIDADA correctamente.',
-            $att->staffMember?->full_name ?? 'Profesora',
-            $att->attendance_date?->format('d/m/Y') ?? ''
-        );
+        if ($reviewed->staff_payment_id) {
+            $linkedVoucher = $reviewed->payment?->voucher_number ?? ('#'.$reviewed->staff_payment_id);
+            $this->feedback = sprintf(
+                'Asistencia de %s (%s) VALIDADA y conciliada automáticamente contra la factura proyectada %s (sin doble pago).',
+                $att->staffMember?->full_name ?? 'Profesora',
+                $att->attendance_date?->format('d/m/Y') ?? '',
+                $linkedVoucher
+            );
+        } else {
+            $this->feedback = sprintf(
+                'Asistencia de %s (%s) VALIDADA correctamente.',
+                $att->staffMember?->full_name ?? 'Profesora',
+                $att->attendance_date?->format('d/m/Y') ?? ''
+            );
+        }
     }
 
     public function startRejectStaffAttendance(int $attendanceId): void
@@ -1037,7 +1154,12 @@ class StaffPage extends Component
                 technicalHourlyRate: $isProf && (float) $this->pay_technical_hourly_rate > 0 ? (float) $this->pay_technical_hourly_rate : null,
                 softSkillsSessions: $isProf ? max(0, (int) $this->pay_soft_skills_sessions) : 0,
                 softSkillsFlatRate: $isProf && (float) $this->pay_soft_skills_flat_rate > 0 ? (float) $this->pay_soft_skills_flat_rate : null,
-                attendanceIds: $isProf ? $this->pay_attendance_ids : []
+                attendanceIds: $isProf ? $this->pay_attendance_ids : [],
+                periodStartDate: $isProf && $this->pay_period_start !== '' ? $this->pay_period_start : null,
+                periodEndDate: $isProf && $this->pay_period_end !== '' ? $this->pay_period_end : null,
+                validatedTechnicalHours: $isProf ? max(0.0, (float) $this->pay_validated_technical_hours) : 0.0,
+                projectedTechnicalHours: $isProf ? max(0.0, (float) $this->pay_projected_technical_hours) : 0.0,
+                projectedSoftSkillsSessions: $isProf ? max(0, (int) $this->pay_projected_soft_skills_sessions) : 0
             );
         } catch (ValidationException $e) {
             foreach ($e->errors() as $k => $msgs) {
@@ -1047,10 +1169,57 @@ class StaffPage extends Component
             return;
         }
 
-        $this->reset(['pay_hacienda_key', 'pay_reference', 'pay_invoice_file', 'pay_invoice_xml_file', 'pay_technical_hours', 'pay_soft_skills_sessions', 'pay_attendance_ids']);
+        $hadProjection = $isProf && (float) $payment->projected_technical_hours > 0;
+        $this->reset([
+            'pay_hacienda_key',
+            'pay_reference',
+            'pay_invoice_file',
+            'pay_invoice_xml_file',
+            'pay_technical_hours',
+            'pay_validated_technical_hours',
+            'pay_projected_technical_hours',
+            'pay_soft_skills_sessions',
+            'pay_projected_soft_skills_sessions',
+            'pay_attendance_ids',
+            'projectionPreview',
+        ]);
         $this->feedback = $isProf
-            ? sprintf('Factura Electrónica CR validada y pago %s registrado por total ₡%s (sin duplicados).', $payment->voucher_number, number_format((float) $payment->net_amount, 2))
+            ? ($hadProjection
+                ? sprintf(
+                    'Factura Electrónica CR validada y pago proyectado %s registrado por total ₡%s (%.2f h proyectadas se conciliarán automáticamente al validar asistencias hasta el %s).',
+                    $payment->voucher_number,
+                    number_format((float) $payment->net_amount, 2),
+                    (float) $payment->projected_technical_hours,
+                    $payment->period_end_date?->format('d/m/Y') ?? 'corte'
+                )
+                : sprintf('Factura Electrónica CR validada y pago %s registrado por total ₡%s (sin duplicados).', $payment->voucher_number, number_format((float) $payment->net_amount, 2)))
             : sprintf('Comprobante de planilla %s registrado por neto ₡%s.', $payment->voucher_number, number_format((float) $payment->net_amount, 2));
+    }
+
+    public function reconcilePayment(int $paymentId, StaffPayrollService $payrollService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.payroll.manage'), 403);
+
+        $payment = StaffPayment::with('attendances')->findOrFail($paymentId);
+        $count = $payrollService->reconcilePaymentAttendances($payment);
+        $rec = $payment->fresh('attendances')->reconciliationStatus();
+
+        if ($count > 0) {
+            $this->feedback = sprintf(
+                'Pago %s: se conciliaron %d asistencia(s) validada(s) nueva(s). Estado actual: %.2f h / %.2f h respaldadas.',
+                $payment->voucher_number,
+                $count,
+                $rec['reconciled_hours'],
+                $rec['billed_hours']
+            );
+        } else {
+            $this->feedback = sprintf(
+                'Pago %s revisado: no había asistencias validadas pendientes de vincular en su período (respaldado: %.2f h / %.2f h).',
+                $payment->voucher_number,
+                $rec['reconciled_hours'],
+                $rec['billed_hours']
+            );
+        }
     }
 
     public function render()
@@ -1097,7 +1266,7 @@ class StaffPage extends Component
             'allStaffMembers' => $allStaffMembers,
             'roleTypeLabels' => StaffMember::roleTypeLabels(),
             'contracts' => StaffContract::with(['staffMember', 'attachment'])->latest()->get(),
-            'payments' => StaffPayment::with(['staffMember', 'contract', 'electronicInvoiceAttachment', 'electronicInvoiceXmlAttachment'])->latest('payment_date')->limit(50)->get(),
+            'payments' => StaffPayment::with(['staffMember', 'contract', 'attendances', 'electronicInvoiceAttachment', 'electronicInvoiceXmlAttachment'])->latest('payment_date')->limit(50)->get(),
             'staffAttendances' => $attQuery->limit(100)->get(),
             'pendingAttendanceCount' => $pendingAttendanceCount,
             'activeEditions' => CourseEdition::with('course')->whereIn('status', ['planificada', 'abierta', 'en_curso'])->orderByDesc('start_date')->get(),

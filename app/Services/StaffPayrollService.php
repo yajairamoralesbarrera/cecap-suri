@@ -136,6 +136,245 @@ class StaffPayrollService
     }
 
     /**
+     * Proyecta un período completo de Servicios Profesionales (ej. del 16 al 15 cuando la factura
+     * debe entregarse a más tardar el día 11):
+     * - Suma asistencias REALES VALIDADAS sin pagar dentro del rango [periodStart, periodEnd].
+     * - Suma las horas PROGRAMADAS según horarios vigentes (regulares + reposiciones autorizadas)
+     *   para las fechas pendientes hasta periodEnd (sin duplicar fechas ya registradas).
+     *
+     * @return array{
+     *   period_start: string,
+     *   period_end: string,
+     *   as_of_date: string,
+     *   validated_technical_hours: float,
+     *   validated_soft_skills_sessions: int,
+     *   validated_attendance_ids: list<int>,
+     *   validated_count: int,
+     *   projected_technical_hours: float,
+     *   projected_items: list<array{date: string, day: string, course: string, edition: string, slot: string, hours: float, is_makeup: bool}>,
+     *   total_technical_hours: float,
+     *   total_soft_skills_sessions: int,
+     *   gross_amount: float,
+     *   iva_amount: float,
+     *   net_amount: float
+     * }
+     */
+    public function projectProfessionalPeriod(
+        StaffContract $contract,
+        string $periodStart,
+        string $periodEnd,
+        ?string $asOfDate = null
+    ): array {
+        if ($periodEnd < $periodStart) {
+            throw ValidationException::withMessages([
+                'pay_period_end' => 'La fecha de corte del período debe ser posterior o igual a la fecha de inicio.',
+            ]);
+        }
+
+        $member = $contract->staffMember()->firstOrFail();
+        $validated = $this->summarizeValidatedUnpaidAttendance($member->id, $periodStart, $periodEnd);
+
+        // Fechas+cohorte que ya tienen alguna asistencia registrada (pendiente o validada) para no contar doble
+        $existingKeys = StaffAttendance::query()
+            ->where('staff_member_id', $member->id)
+            ->where('class_type', StaffAttendance::TYPE_TECHNICAL)
+            ->whereIn('validation_status', ['pendiente', 'validada'])
+            ->whereDate('attendance_date', '>=', $periodStart)
+            ->whereDate('attendance_date', '<=', $periodEnd)
+            ->get()
+            ->map(fn (StaffAttendance $a) => $a->attendance_date?->toDateString().'|'.(int) ($a->course_edition_id ?? 0))
+            ->flip()
+            ->all();
+
+        $asOf = $asOfDate ?: now()->toDateString();
+        $futureStart = $asOf > $periodStart ? $asOf : $periodStart;
+
+        $projectedItems = [];
+        $projectedHours = 0.0;
+
+        if ($member->user_id && $futureStart <= $periodEnd) {
+            $schedules = \App\Models\EditionSchedule::query()
+                ->with(['edition.course'])
+                ->where('is_active', true)
+                ->where(function ($q) use ($member): void {
+                    $q->where('teacher_id', $member->user_id)
+                        ->orWhere(function ($q2) use ($member): void {
+                            $q2->whereNull('teacher_id')
+                                ->whereHas('edition', fn ($e) => $e->where('teacher_id', $member->user_id));
+                        });
+                })
+                ->whereHas('edition', fn ($e) => $e->whereNotIn('status', ['cancelada']))
+                ->whereDate('start_date', '<=', $periodEnd)
+                ->whereDate('end_date', '>=', $futureStart)
+                ->get();
+
+            $cursor = \Carbon\Carbon::parse($futureStart);
+            $endCarbon = \Carbon\Carbon::parse($periodEnd);
+            $daysMap = config('cecap.days_of_week', []);
+
+            while ($cursor->lte($endCarbon)) {
+                $dateStr = $cursor->toDateString();
+                $dow = (int) $cursor->dayOfWeekIso;
+
+                foreach ($schedules as $sch) {
+                    if ((int) $sch->day_of_week !== $dow) {
+                        continue;
+                    }
+                    if ($sch->start_date && $dateStr < $sch->start_date->toDateString()) {
+                        continue;
+                    }
+                    if ($sch->end_date && $dateStr > $sch->end_date->toDateString()) {
+                        continue;
+                    }
+
+                    $dedupeKey = $dateStr.'|'.(int) $sch->course_edition_id;
+                    if (isset($existingKeys[$dedupeKey])) {
+                        continue;
+                    }
+
+                    $hrs = $sch->duration_hours;
+                    if ($hrs <= 0) {
+                        continue;
+                    }
+
+                    $projectedHours += $hrs;
+                    $projectedItems[] = [
+                        'date' => $cursor->format('d/m/Y'),
+                        'day' => $daysMap[$dow] ?? 'Día '.$dow,
+                        'course' => $sch->edition?->course?->name ?? 'Curso',
+                        'edition' => $sch->edition?->name ?? 'Cohorte',
+                        'slot' => sprintf(
+                            '%s - %s',
+                            \App\Models\EditionSchedule::minutesToTime((int) $sch->start_minute),
+                            \App\Models\EditionSchedule::minutesToTime((int) $sch->end_minute)
+                        ),
+                        'hours' => $hrs,
+                        'is_makeup' => (bool) $sch->is_makeup,
+                    ];
+                }
+
+                $cursor->addDay();
+            }
+        }
+
+        $projectedHours = round($projectedHours, 2);
+        $totalTechHours = round($validated['technical_hours'] + $projectedHours, 2);
+        $totalHbSessions = $validated['soft_skills_sessions'];
+
+        $classCalc = $this->calculateProfessionalServicesFromClasses(
+            contract: $contract,
+            technicalHours: $totalTechHours,
+            softSkillsSessions: $totalHbSessions
+        );
+        $fullCalc = $this->calculatePaymentBreakdown($contract, $classCalc['gross_amount']);
+
+        return [
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'as_of_date' => $asOf,
+            'validated_technical_hours' => $validated['technical_hours'],
+            'validated_soft_skills_sessions' => $validated['soft_skills_sessions'],
+            'validated_attendance_ids' => $validated['attendance_ids'],
+            'validated_count' => $validated['count'],
+            'projected_technical_hours' => $projectedHours,
+            'projected_items' => $projectedItems,
+            'total_technical_hours' => $totalTechHours,
+            'total_soft_skills_sessions' => $totalHbSessions,
+            'gross_amount' => $fullCalc['gross_amount'],
+            'iva_amount' => $fullCalc['iva_amount'],
+            'net_amount' => $fullCalc['net_amount'],
+        ];
+    }
+
+    /**
+     * Concilia automáticamente una asistencia recién validada contra un pago de Servicios Profesionales
+     * ya facturado con horas proyectadas cuyo rango [period_start_date, period_end_date] cubra esa fecha.
+     * Evita doble pago en el mes siguiente.
+     */
+    public function reconcileAttendanceToProjectedPayment(StaffAttendance $attendance): ?StaffPayment
+    {
+        if (
+            $attendance->staff_payment_id !== null
+            || $attendance->validation_status !== 'validada'
+            || $attendance->class_type !== StaffAttendance::TYPE_TECHNICAL
+            || ! $attendance->attendance_date
+        ) {
+            return null;
+        }
+
+        $dateStr = $attendance->attendance_date->toDateString();
+
+        $candidates = StaffPayment::query()
+            ->with('attendances')
+            ->where('staff_member_id', $attendance->staff_member_id)
+            ->where('hiring_regime', 'servicios_profesionales')
+            ->where('projected_technical_hours', '>', 0)
+            ->whereNotNull('period_start_date')
+            ->whereNotNull('period_end_date')
+            ->whereDate('period_start_date', '<=', $dateStr)
+            ->whereDate('period_end_date', '>=', $dateStr)
+            ->orderBy('period_end_date')
+            ->get();
+
+        foreach ($candidates as $payment) {
+            $rec = $payment->reconciliationStatus();
+            if ($rec['missing_hours'] >= ((float) $attendance->hours_worked - 0.01)) {
+                $noteSuffix = sprintf('Conciliada automáticamente con factura proyectada %s.', $payment->voucher_number);
+                $existingNotes = trim((string) $attendance->validation_notes);
+                $attendance->update([
+                    'staff_payment_id' => $payment->id,
+                    'validation_notes' => $existingNotes !== '' ? $existingNotes.' · '.$noteSuffix : $noteSuffix,
+                ]);
+
+                AuditService::log(
+                    event: 'staff.attendance_reconciled_to_projected_payment',
+                    module: 'personal',
+                    auditable: $attendance,
+                    newValues: [
+                        'staff_payment_id' => $payment->id,
+                        'voucher_number' => $payment->voucher_number,
+                        'hours_worked' => $attendance->hours_worked,
+                    ],
+                    reason: $noteSuffix
+                );
+
+                return $payment;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Concilia en lote asistencias validadas pendientes dentro del rango de un pago proyectado.
+     */
+    public function reconcilePaymentAttendances(StaffPayment $payment): int
+    {
+        if (! $payment->period_start_date || ! $payment->period_end_date || (float) $payment->projected_technical_hours <= 0) {
+            return 0;
+        }
+
+        $unlinked = StaffAttendance::query()
+            ->where('staff_member_id', $payment->staff_member_id)
+            ->where('class_type', StaffAttendance::TYPE_TECHNICAL)
+            ->where('validation_status', 'validada')
+            ->whereNull('staff_payment_id')
+            ->whereDate('attendance_date', '>=', $payment->period_start_date->toDateString())
+            ->whereDate('attendance_date', '<=', $payment->period_end_date->toDateString())
+            ->orderBy('attendance_date')
+            ->get();
+
+        $count = 0;
+        foreach ($unlinked as $att) {
+            if ($this->reconcileAttendanceToProjectedPayment($att)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * Registra asistencia de una profesora (clase técnica con horas o sesión de Habilidades Blandas).
      * Queda en estado 'pendiente' hasta validación de Dirección / Coordinación / Secretaría / Asistente Adm.
      */
@@ -230,7 +469,12 @@ class StaffPayrollService
             reason: $validationNotes ?: ('Asistencia docente '.$decision)
         );
 
-        return $attendance->fresh();
+        $fresh = $attendance->fresh();
+        if ($decision === 'validada') {
+            $this->reconcileAttendanceToProjectedPayment($fresh);
+        }
+
+        return $fresh->fresh();
     }
 
     /**
@@ -501,7 +745,12 @@ class StaffPayrollService
         ?float $technicalHourlyRate = null,
         int $softSkillsSessions = 0,
         ?float $softSkillsFlatRate = null,
-        array $attendanceIds = []
+        array $attendanceIds = [],
+        ?string $periodStartDate = null,
+        ?string $periodEndDate = null,
+        float $validatedTechnicalHours = 0.0,
+        float $projectedTechnicalHours = 0.0,
+        int $projectedSoftSkillsSessions = 0
     ): StaffPayment {
         $calc = $this->calculatePaymentBreakdown($contract, $grossAmount);
 
@@ -541,7 +790,12 @@ class StaffPayrollService
             $technicalHourlyRate,
             $softSkillsSessions,
             $softSkillsFlatRate,
-            $attendanceIds
+            $attendanceIds,
+            $periodStartDate,
+            $periodEndDate,
+            $validatedTechnicalHours,
+            $projectedTechnicalHours,
+            $projectedSoftSkillsSessions
         ) {
             $member = $contract->staffMember()->firstOrFail();
 
@@ -584,13 +838,18 @@ class StaffPayrollService
                 'staff_contract_id' => $contract->id,
                 'hiring_regime' => $contract->hiring_regime,
                 'period_label' => $periodLabel,
+                'period_start_date' => $periodStartDate ?: null,
+                'period_end_date' => $periodEndDate ?: null,
                 'payment_date' => $paymentDate,
                 'gross_amount' => $calc['gross_amount'],
                 'technical_hours' => $contract->hiring_regime === 'servicios_profesionales' ? round(max(0, $technicalHours), 2) : 0,
+                'validated_technical_hours' => $contract->hiring_regime === 'servicios_profesionales' ? round(max(0, $validatedTechnicalHours), 2) : 0,
+                'projected_technical_hours' => $contract->hiring_regime === 'servicios_profesionales' ? round(max(0, $projectedTechnicalHours), 2) : 0,
                 'technical_hourly_rate' => $contract->hiring_regime === 'servicios_profesionales' && $technicalHours > 0
                     ? ($technicalHourlyRate ?? $contract->effectiveTechnicalHourlyRate())
                     : null,
                 'soft_skills_sessions' => $contract->hiring_regime === 'servicios_profesionales' ? max(0, $softSkillsSessions) : 0,
+                'projected_soft_skills_sessions' => $contract->hiring_regime === 'servicios_profesionales' ? max(0, $projectedSoftSkillsSessions) : 0,
                 'soft_skills_flat_rate' => $contract->hiring_regime === 'servicios_profesionales' && $softSkillsSessions > 0
                     ? ($softSkillsFlatRate ?? $contract->effectiveSoftSkillsFlatRate())
                     : null,
