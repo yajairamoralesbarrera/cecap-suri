@@ -11,12 +11,14 @@ use App\Models\GraduationRecord;
 use App\Models\InstitutionSetting;
 use App\Models\PaymentReceipt;
 use App\Models\Picklist;
+use App\Models\ProficiencyExamSession;
 use App\Models\StaffMember;
 use App\Models\Student;
 use App\Models\User;
 use App\Rules\ValidEmailDomain;
 use App\Services\AuditService;
 use App\Services\GovernanceService;
+use App\Services\SocioeconomicAndExamService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -137,6 +139,34 @@ class DirectionPage extends Component
 
     public float|string $set_scholarship_approval_threshold = 80;
 
+    /** @var list<array{label: string, min_net_income: float|string, max_net_income: float|string|null, scholarship_percent: float|string}> */
+    public array $set_socioeconomic_brackets = [];
+
+    public float|string $set_english_exam_fee = 15000;
+
+    public float|string $set_computing_exam_fee = 15000;
+
+    // Calendario parametrizable de Exámenes de Suficiencia (Inglés / Computación)
+    public ?int $editingExamSessionId = null;
+
+    public string $exam_subject_type = 'ingles';
+
+    public string $exam_date = '';
+
+    public string $exam_start_time = '09:00';
+
+    public string $exam_end_time = '11:00';
+
+    public int|string|null $exam_teacher_id = '';
+
+    public string $exam_location = 'Laboratorio CeCap SURÍ';
+
+    public float|string $exam_fee_amount = '';
+
+    public int $exam_max_capacity = 30;
+
+    public string $exam_notes = '';
+
     public float|string $set_late_fee_percent = 10;
 
     public float|string $set_prof_technical_hourly_rate = 10000;
@@ -181,6 +211,7 @@ class DirectionPage extends Component
 
     public function mount(): void
     {
+        $this->exam_date = now()->addDays(10)->toDateString();
         $this->loadSettings();
     }
 
@@ -199,6 +230,9 @@ class DirectionPage extends Component
         $this->set_require_solvency = (bool) $s->require_financial_solvency_for_graduation;
         $this->set_soft_skills_min_attendance = (float) $s->softSkillsMinAttendancePercent();
         $this->set_scholarship_approval_threshold = (float) $s->scholarshipApprovalThreshold();
+        $this->set_socioeconomic_brackets = $s->socioeconomicScholarshipBrackets();
+        $this->set_english_exam_fee = (float) $s->englishProficiencyExamFee();
+        $this->set_computing_exam_fee = (float) $s->computingProficiencyExamFee();
         $this->set_late_fee_percent = (float) $s->lateFeePercent();
         $this->set_prof_technical_hourly_rate = (float) $s->profTechnicalHourlyRate();
         $this->set_prof_soft_skills_flat_rate = (float) $s->profSoftSkillsFlatRate();
@@ -223,6 +257,24 @@ class DirectionPage extends Component
         $this->set_soft_skills_teacher_name = (string) ($s->soft_skills_teacher_name ?? '');
         $this->set_soft_skills_teacher_title = (string) ($s->soft_skills_teacher_title ?: 'Profesora de Habilidades Blandas');
         $this->set_receipt_prefix = (string) $s->receipt_prefix;
+    }
+
+    public function addSocioeconomicBracketRow(): void
+    {
+        $this->set_socioeconomic_brackets[] = [
+            'label' => 'Nuevo Tramo',
+            'min_net_income' => 0,
+            'max_net_income' => '',
+            'scholarship_percent' => 0,
+        ];
+    }
+
+    public function removeSocioeconomicBracketRow(int $idx): void
+    {
+        if (count($this->set_socioeconomic_brackets) > 1) {
+            unset($this->set_socioeconomic_brackets[$idx]);
+            $this->set_socioeconomic_brackets = array_values($this->set_socioeconomic_brackets);
+        }
     }
 
     public function setTab(string $tab): void
@@ -721,6 +773,13 @@ class DirectionPage extends Component
             'set_receipt_prefix' => ['required', 'string', 'max:15'],
             'set_soft_skills_min_attendance' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_scholarship_approval_threshold' => ['required', 'numeric', 'min:1', 'max:100'],
+            'set_english_exam_fee' => ['required', 'numeric', 'min:0'],
+            'set_computing_exam_fee' => ['required', 'numeric', 'min:0'],
+            'set_socioeconomic_brackets' => ['required', 'array', 'min:1'],
+            'set_socioeconomic_brackets.*.label' => ['required', 'string', 'max:100'],
+            'set_socioeconomic_brackets.*.min_net_income' => ['required', 'numeric', 'min:0'],
+            'set_socioeconomic_brackets.*.max_net_income' => ['nullable', 'numeric', 'min:0'],
+            'set_socioeconomic_brackets.*.scholarship_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_late_fee_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'set_prof_technical_hourly_rate' => ['required', 'numeric', 'min:0'],
             'set_prof_soft_skills_flat_rate' => ['required', 'numeric', 'min:0'],
@@ -747,6 +806,9 @@ class DirectionPage extends Component
             'gender_policy_message',
             'soft_skills_min_attendance_percent',
             'scholarship_direction_approval_threshold',
+            'socioeconomic_scholarship_brackets',
+            'english_proficiency_exam_fee',
+            'computing_proficiency_exam_fee',
             'late_fee_percent',
             'prof_technical_hourly_rate',
             'prof_soft_skills_flat_rate',
@@ -790,10 +852,25 @@ class DirectionPage extends Component
 
         $cleanSoftSkillsMin = round((float) $this->set_soft_skills_min_attendance, 2);
         $cleanThreshold = round((float) $this->set_scholarship_approval_threshold, 2);
+        $cleanEnglishFee = round((float) $this->set_english_exam_fee, 2);
+        $cleanComputingFee = round((float) $this->set_computing_exam_fee, 2);
         $cleanLateFee = round((float) $this->set_late_fee_percent, 2);
         $cleanProfTechRate = round((float) $this->set_prof_technical_hourly_rate, 2);
         $cleanProfHbRate = round((float) $this->set_prof_soft_skills_flat_rate, 2);
         $cleanDueDay = max(1, min(28, (int) $this->set_monthly_due_day));
+
+        $cleanBrackets = collect($this->set_socioeconomic_brackets)
+            ->map(fn (array $b) => [
+                'label' => trim((string) ($b['label'] ?? 'Tramo')),
+                'min_net_income' => round(max(0.0, (float) ($b['min_net_income'] ?? 0)), 2),
+                'max_net_income' => ($b['max_net_income'] !== '' && $b['max_net_income'] !== null)
+                    ? round(max(0.0, (float) $b['max_net_income']), 2)
+                    : null,
+                'scholarship_percent' => round(max(0.0, min(100.0, (float) ($b['scholarship_percent'] ?? 0))), 2),
+            ])
+            ->sortBy('min_net_income')
+            ->values()
+            ->all();
 
         $setting->update([
             'institution_name' => trim($this->set_institution_name),
@@ -808,6 +885,9 @@ class DirectionPage extends Component
             'require_financial_solvency_for_graduation' => $this->set_require_solvency,
             'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
+            'socioeconomic_scholarship_brackets' => $cleanBrackets,
+            'english_proficiency_exam_fee' => $cleanEnglishFee,
+            'computing_proficiency_exam_fee' => $cleanComputingFee,
             'late_fee_percent' => $cleanLateFee,
             'prof_technical_hourly_rate' => $cleanProfTechRate,
             'prof_soft_skills_flat_rate' => $cleanProfHbRate,
@@ -832,11 +912,15 @@ class DirectionPage extends Component
         ]);
 
         InstitutionSetting::clearCache();
+        $this->set_socioeconomic_brackets = $cleanBrackets;
 
         AuditService::log('settings.updated', 'direccion', $setting, $old, [
             'online_enrollment_provisional_days' => $this->set_provisional_days,
             'soft_skills_min_attendance_percent' => $cleanSoftSkillsMin,
             'scholarship_direction_approval_threshold' => $cleanThreshold,
+            'socioeconomic_scholarship_brackets' => $cleanBrackets,
+            'english_proficiency_exam_fee' => $cleanEnglishFee,
+            'computing_proficiency_exam_fee' => $cleanComputingFee,
             'late_fee_percent' => $cleanLateFee,
             'prof_technical_hourly_rate' => $cleanProfTechRate,
             'prof_soft_skills_flat_rate' => $cleanProfHbRate,
@@ -854,7 +938,109 @@ class DirectionPage extends Component
             'enabled_modules' => $modulesMap,
         ]);
 
-        $this->feedback = 'Configuración institucional (Tab 5), firmantes y parámetros actualizados.';
+        $this->feedback = 'Configuración institucional (Tab 5), tabla socioeconómica, tarifas de suficiencia y firmantes actualizados.';
+    }
+
+    public function saveProficiencyExamSession(SocioeconomicAndExamService $service): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('direccion.settings.manage'), 403);
+
+        $this->validate([
+            'exam_subject_type' => ['required', 'in:ingles,computacion'],
+            'exam_date' => ['required', 'date'],
+            'exam_start_time' => ['required', 'date_format:H:i'],
+            'exam_end_time' => ['required', 'date_format:H:i'],
+            'exam_teacher_id' => ['nullable', 'integer', 'exists:users,id'],
+            'exam_location' => ['nullable', 'string', 'max:160'],
+            'exam_fee_amount' => ['nullable', 'numeric', 'min:0'],
+            'exam_max_capacity' => ['required', 'integer', 'min:1', 'max:500'],
+            'exam_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $session = $service->saveExamSession(
+                subjectType: $this->exam_subject_type,
+                examDate: $this->exam_date,
+                startTime: $this->exam_start_time,
+                endTime: $this->exam_end_time,
+                teacherId: filled($this->exam_teacher_id) ? (int) $this->exam_teacher_id : null,
+                location: $this->exam_location,
+                feeAmount: ($this->exam_fee_amount !== '' && $this->exam_fee_amount !== null) ? (float) $this->exam_fee_amount : null,
+                maxCapacity: (int) $this->exam_max_capacity,
+                notes: $this->exam_notes,
+                editingSessionId: $this->editingExamSessionId
+            );
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->cancelEditExamSession();
+        $this->feedback = sprintf(
+            'Fecha de Examen de Suficiencia de %s guardada: %s (%s–%s) sin choques.',
+            $session->subjectLabel(),
+            $session->exam_date?->format('d/m/Y') ?? '',
+            $session->start_time,
+            $session->end_time
+        );
+    }
+
+    public function startEditExamSession(int $id): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('direccion.settings.manage'), 403);
+        $s = ProficiencyExamSession::findOrFail($id);
+        $this->editingExamSessionId = $s->id;
+        $this->exam_subject_type = $s->subject_type;
+        $this->exam_date = $s->exam_date?->toDateString() ?? '';
+        $this->exam_start_time = $s->start_time;
+        $this->exam_end_time = $s->end_time;
+        $this->exam_teacher_id = $s->teacher_id ? (string) $s->teacher_id : '';
+        $this->exam_location = (string) ($s->location ?? '');
+        $this->exam_fee_amount = $s->fee_amount !== null ? (string) ((float) $s->fee_amount) : '';
+        $this->exam_max_capacity = (int) $s->max_capacity;
+        $this->exam_notes = (string) ($s->notes ?? '');
+        $this->resetValidation();
+    }
+
+    public function cancelEditExamSession(): void
+    {
+        $this->editingExamSessionId = null;
+        $this->exam_subject_type = 'ingles';
+        $this->exam_date = now()->addDays(10)->toDateString();
+        $this->exam_start_time = '09:00';
+        $this->exam_end_time = '11:00';
+        $this->exam_teacher_id = '';
+        $this->exam_location = 'Laboratorio CeCap SURÍ';
+        $this->exam_fee_amount = '';
+        $this->exam_max_capacity = 30;
+        $this->exam_notes = '';
+        $this->resetValidation();
+    }
+
+    public function toggleExamSessionActive(int $id): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('direccion.settings.manage'), 403);
+        $s = ProficiencyExamSession::findOrFail($id);
+        if (! $s->is_active) {
+            // Al reactivar, validar que no choque día con el otro tipo de examen
+            $otherType = $s->subject_type === ProficiencyExamSession::TYPE_ENGLISH
+                ? ProficiencyExamSession::TYPE_COMPUTING
+                : ProficiencyExamSession::TYPE_ENGLISH;
+            $conflict = ProficiencyExamSession::where('is_active', true)
+                ->where('subject_type', $otherType)
+                ->whereDate('exam_date', $s->exam_date?->toDateString())
+                ->exists();
+            if ($conflict) {
+                $this->addError('exam_date', 'No se puede reactivar: ya existe un examen activo de la otra materia en esa misma fecha.');
+
+                return;
+            }
+        }
+        $s->update(['is_active' => ! $s->is_active]);
+        AuditService::log('direction.proficiency_exam_session_toggled', 'direccion', $s, null, ['is_active' => $s->is_active]);
     }
 
     public function render()
@@ -874,6 +1060,8 @@ class DirectionPage extends Component
                 'graduations' => GraduationRecord::where('status', 'emitido')->count(),
             ],
             'users' => User::with(['roles', 'academicCategories'])->orderBy('id')->get(),
+            'teachers' => User::role('profesora')->where('is_active', true)->orderBy('name')->get(),
+            'examSessions' => ProficiencyExamSession::with('teacher')->orderBy('exam_date')->orderBy('start_time')->get(),
             'collaborators' => StaffMember::where('status', 'activo')->orderBy('first_name')->get(),
             'rolesCatalog' => config('cecap.roles'),
             'allPermissions' => Permission::orderBy('name')->pluck('name')->all(),

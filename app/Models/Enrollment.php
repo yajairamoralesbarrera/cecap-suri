@@ -50,6 +50,20 @@ class Enrollment extends Model
         'dropped_out_at',
         'dropped_out_by',
         'notes',
+        'requests_scholarship',
+        'socioeconomic_monthly_income',
+        'socioeconomic_monthly_expenses',
+        'socioeconomic_net_income',
+        'socioeconomic_household_size',
+        'socioeconomic_notes',
+        'suggested_scholarship_percent',
+        'suggested_scholarship_bracket',
+        'wants_english_exam',
+        'english_exam_session_id',
+        'english_exam_fee_snapshot',
+        'wants_computing_exam',
+        'computing_exam_session_id',
+        'computing_exam_fee_snapshot',
         'created_by',
         'updated_by',
     ];
@@ -71,6 +85,16 @@ class Enrollment extends Model
             'reenrollment_authorized_at' => 'datetime',
             'rejected_at' => 'datetime',
             'dropped_out_at' => 'datetime',
+            'requests_scholarship' => 'boolean',
+            'socioeconomic_monthly_income' => 'decimal:2',
+            'socioeconomic_monthly_expenses' => 'decimal:2',
+            'socioeconomic_net_income' => 'decimal:2',
+            'socioeconomic_household_size' => 'integer',
+            'suggested_scholarship_percent' => 'decimal:2',
+            'wants_english_exam' => 'boolean',
+            'english_exam_fee_snapshot' => 'decimal:2',
+            'wants_computing_exam' => 'boolean',
+            'computing_exam_fee_snapshot' => 'decimal:2',
         ];
     }
 
@@ -82,6 +106,16 @@ class Enrollment extends Model
     public function edition(): BelongsTo
     {
         return $this->belongsTo(CourseEdition::class, 'course_edition_id');
+    }
+
+    public function englishExamSession(): BelongsTo
+    {
+        return $this->belongsTo(ProficiencyExamSession::class, 'english_exam_session_id');
+    }
+
+    public function computingExamSession(): BelongsTo
+    {
+        return $this->belongsTo(ProficiencyExamSession::class, 'computing_exam_session_id');
     }
 
     public function confirmedByUser(): BelongsTo

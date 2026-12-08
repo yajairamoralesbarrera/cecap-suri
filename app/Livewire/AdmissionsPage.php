@@ -1494,7 +1494,7 @@ class AdmissionsPage extends Component
             'rechazada',
         ];
 
-        $enrollmentsQuery = Enrollment::with(['student.attachments', 'student.sponsorPayer', 'edition.course'])
+        $enrollmentsQuery = Enrollment::with(['student.attachments', 'student.sponsorPayer', 'edition.course', 'englishExamSession', 'computingExamSession'])
             ->whereIn('status', $admissionsQueueStatuses)
             ->latest();
 

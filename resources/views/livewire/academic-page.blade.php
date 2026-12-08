@@ -176,6 +176,24 @@
                         </div>
                     </div>
 
+                    <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 space-y-2">
+                        <div class="text-xs font-bold text-sky-950">Oferta en Línea y Exámenes de Suficiencia (Inglés / Computación)</div>
+                        <div class="flex flex-wrap gap-4 text-xs sm:text-sm">
+                            <label class="inline-flex items-center gap-2 font-semibold text-sky-950 cursor-pointer">
+                                <input type="checkbox" wire:model="course_is_public_enrollment_open" class="h-4 w-4 rounded text-brand-900">
+                                <span>Ofertar para Inscripción en Línea (/inscripcion)</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 font-semibold text-indigo-950 cursor-pointer">
+                                <input type="checkbox" wire:model="course_requires_english_validation" class="h-4 w-4 rounded text-indigo-700">
+                                <span>Requiere convalidación / examen de suficiencia de Inglés</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 font-semibold text-indigo-950 cursor-pointer">
+                                <input type="checkbox" wire:model="course_requires_computing_validation" class="h-4 w-4 rounded text-indigo-700">
+                                <span>Requiere convalidación / examen de suficiencia de Computación</span>
+                            </label>
+                        </div>
+                    </div>
+
                     @if(in_array($course_program_type, ['curso_tecnico', 'programa'], true))
                         @php $isPrograma = $course_program_type === 'programa'; @endphp
                         <div class="rounded-xl border {{ $isPrograma ? 'border-brand-300 bg-brand-50/70' : 'border-amber-300 bg-amber-50/70' }} p-4 space-y-3">
@@ -268,6 +286,14 @@
                                 <td class="pt-3 pb-1.5 pr-3 font-semibold text-slate-900 align-top">
                                     {{ $c->name }}
                                     <div class="text-xs text-slate-500">{{ $c->category?->name }} · {{ $courseActiveCount }} inscrita(s) activa(s)</div>
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        @if($c->requires_english_validation)
+                                            <span class="cecap-badge bg-indigo-100 text-indigo-900 !text-[10px]">Convalida Inglés</span>
+                                        @endif
+                                        @if($c->requires_computing_validation)
+                                            <span class="cecap-badge bg-sky-100 text-sky-900 !text-[10px]">Convalida Computación</span>
+                                        @endif
+                                    </div>
                                     @if($c->isClosed() && $c->closure_reason)
                                         <div class="text-[11px] text-amber-800 font-medium mt-0.5">Cierre: {{ $c->closure_reason }}</div>
                                     @endif
@@ -296,6 +322,9 @@
                                             <button type="button" wire:click="editCourse({{ $c->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs">Editar</button>
                                             <button type="button" wire:click="startDuplicateCourse({{ $c->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 cursor-pointer">Duplicar</button>
                                             <button type="button" wire:click="openCourseSubjects({{ $c->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 text-xs">{{ $cIsPrograma ? '+ Módulos' : '+ Materias' }}</button>
+                                            <button type="button" wire:click="toggleCoursePublicOpen({{ $c->id }})" class="cecap-badge cursor-pointer {{ $c->is_public_enrollment_open ? 'bg-sky-100 text-sky-900' : 'bg-slate-200 text-slate-600' }}">
+                                                {{ $c->is_public_enrollment_open ? 'En línea: Ofertado' : 'En línea: No ofertado' }}
+                                            </button>
                                             @if($c->isClosed())
                                                 <button type="button" wire:click="reopenClosedCourse({{ $c->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-emerald-400 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer">Reabrir</button>
                                             @else
@@ -414,6 +443,23 @@
                                                         <label class="block text-xs font-semibold text-slate-700 mb-1">Cargo en Firma</label>
                                                         <input wire:model="course_coordinator_title" type="text" class="cecap-input bg-white" placeholder="Coordinadora del Curso">
                                                     </div>
+                                                </div>
+                                            </div>
+                                            <div class="rounded-xl bg-sky-50/70 p-3 border border-sky-200 space-y-2">
+                                                <div class="text-xs font-bold text-sky-950">Oferta en Línea y Exámenes de Suficiencia (Inglés / Computación)</div>
+                                                <div class="flex flex-wrap gap-4 text-xs sm:text-sm">
+                                                    <label class="inline-flex items-center gap-2 font-semibold text-sky-950 cursor-pointer">
+                                                        <input type="checkbox" wire:model="course_is_public_enrollment_open" class="h-4 w-4 rounded text-brand-900">
+                                                        <span>Ofertar en Inscripción en Línea (/inscripcion)</span>
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-2 font-semibold text-indigo-950 cursor-pointer">
+                                                        <input type="checkbox" wire:model="course_requires_english_validation" class="h-4 w-4 rounded text-indigo-700">
+                                                        <span>Requiere convalidación de Inglés</span>
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-2 font-semibold text-indigo-950 cursor-pointer">
+                                                        <input type="checkbox" wire:model="course_requires_computing_validation" class="h-4 w-4 rounded text-indigo-700">
+                                                        <span>Requiere convalidación de Computación</span>
+                                                    </label>
                                                 </div>
                                             </div>
                                             <div class="flex flex-wrap gap-2">

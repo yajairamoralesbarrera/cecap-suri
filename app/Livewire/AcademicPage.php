@@ -76,6 +76,12 @@ class AcademicPage extends Component
 
     public string $course_coordinator_title = 'Coordinadora del Curso';
 
+    public bool $course_is_public_enrollment_open = true;
+
+    public bool $course_requires_english_validation = false;
+
+    public bool $course_requires_computing_validation = false;
+
     public array $technical_subjects = [
         ['code' => 'MAT-01', 'name' => '', 'hours' => 40, 'sessions_count' => 10],
     ];
@@ -458,6 +464,9 @@ class AcademicPage extends Component
         $this->course_coordinator_user_id = $course->coordinator_user_id ? (string) $course->coordinator_user_id : '';
         $this->course_coordinator_name = (string) ($course->coordinator_name ?? '');
         $this->course_coordinator_title = (string) ($course->coordinator_title ?: 'Coordinadora del Curso');
+        $this->course_is_public_enrollment_open = (bool) $course->is_public_enrollment_open;
+        $this->course_requires_english_validation = (bool) $course->requires_english_validation;
+        $this->course_requires_computing_validation = (bool) $course->requires_computing_validation;
         $this->resetValidation();
         $this->feedback = null;
     }
@@ -468,6 +477,9 @@ class AcademicPage extends Component
         $this->reset(['course_category_id', 'course_code', 'course_name', 'course_description', 'course_coordinator_user_id', 'course_coordinator_name']);
         $this->course_coordinator_user_id = '';
         $this->course_coordinator_title = 'Coordinadora del Curso';
+        $this->course_is_public_enrollment_open = true;
+        $this->course_requires_english_validation = false;
+        $this->course_requires_computing_validation = false;
         $this->course_program_type = 'curso_corto';
         $this->course_education_level = 'primaria_completa';
         $this->course_default_max_capacity = 25;
@@ -492,6 +504,22 @@ class AcademicPage extends Component
         $course->update(['is_active' => ! $course->is_active]);
         AuditService::log('academic.course_toggled', 'academico', $course, $old, ['is_active' => $course->is_active]);
         $this->feedback = $course->is_active ? 'Curso reactivado.' : 'Curso inactivado (sin borrado físico).';
+    }
+
+    public function toggleCoursePublicOpen(int $courseId): void
+    {
+        $this->authorizeManage();
+        $course = Course::findOrFail($courseId);
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $course->academic_category_id, $allowedCategoryIds, true)) {
+            return;
+        }
+        $old = ['is_public_enrollment_open' => (bool) $course->is_public_enrollment_open];
+        $course->update(['is_public_enrollment_open' => ! $course->is_public_enrollment_open]);
+        AuditService::log('academic.course_public_toggled', 'academico', $course, $old, ['is_public_enrollment_open' => (bool) $course->is_public_enrollment_open]);
+        $this->feedback = $course->is_public_enrollment_open
+            ? sprintf('Curso %s ahora se oferta en Inscripción en Línea (/inscripcion).', $course->code)
+            : sprintf('Curso %s retirado de la oferta en Inscripción en Línea (/inscripcion).', $course->code);
     }
 
     public function createCourse(): void
@@ -540,7 +568,7 @@ class AcademicPage extends Component
 
                 return;
             }
-            $old = $course->only(['academic_category_id', 'code', 'name', 'program_type', 'description', 'required_education_level', 'default_max_capacity', 'duration_hours', 'duration_months', 'base_enrollment_fee', 'base_monthly_fee', 'required_documents', 'coordinator_user_id', 'coordinator_name', 'coordinator_title']);
+            $old = $course->only(['academic_category_id', 'code', 'name', 'program_type', 'description', 'required_education_level', 'default_max_capacity', 'duration_hours', 'duration_months', 'base_enrollment_fee', 'base_monthly_fee', 'required_documents', 'coordinator_user_id', 'coordinator_name', 'coordinator_title', 'is_public_enrollment_open', 'requires_english_validation', 'requires_computing_validation']);
 
             if ($this->course_program_type === 'curso_tecnico' && $course->subjects()->count() === 0) {
                 $this->addError('course_program_type', 'Para cambiar este curso a Curso Técnico debe agregar al menos una materia usando "+ Materias".');
@@ -570,6 +598,9 @@ class AcademicPage extends Component
                 'coordinator_user_id' => $coordinatorUserId,
                 'coordinator_name' => $coordinatorName,
                 'coordinator_title' => $coordinatorTitle,
+                'is_public_enrollment_open' => (bool) $this->course_is_public_enrollment_open,
+                'requires_english_validation' => (bool) $this->course_requires_english_validation,
+                'requires_computing_validation' => (bool) $this->course_requires_computing_validation,
             ]);
 
             // Sincronizar capacidad máxima en ediciones abiertas de este curso cuando cambia default_max_capacity
@@ -629,6 +660,9 @@ class AcademicPage extends Component
                 'coordinator_user_id' => $coordinatorUserId,
                 'coordinator_name' => $coordinatorName,
                 'coordinator_title' => $coordinatorTitle,
+                'is_public_enrollment_open' => (bool) $this->course_is_public_enrollment_open,
+                'requires_english_validation' => (bool) $this->course_requires_english_validation,
+                'requires_computing_validation' => (bool) $this->course_requires_computing_validation,
                 'created_by' => Auth::id(),
             ]);
 
@@ -648,11 +682,14 @@ class AcademicPage extends Component
             return $course;
         });
 
-        AuditService::log('academic.course_created', 'academico', $course, null, $course->only(['code', 'name', 'program_type', 'default_max_capacity', 'required_documents', 'coordinator_user_id', 'coordinator_name']));
+        AuditService::log('academic.course_created', 'academico', $course, null, $course->only(['code', 'name', 'program_type', 'default_max_capacity', 'required_documents', 'is_public_enrollment_open', 'requires_english_validation', 'requires_computing_validation']));
         $createdType = $this->course_program_type;
         $this->reset(['course_code', 'course_name', 'course_description', 'course_coordinator_name']);
         $this->course_coordinator_user_id = '';
         $this->course_coordinator_title = 'Coordinadora del Curso';
+        $this->course_is_public_enrollment_open = true;
+        $this->course_requires_english_validation = false;
+        $this->course_requires_computing_validation = false;
         $this->technical_subjects = [['code' => $createdType === 'programa' ? 'MOD-01' : 'MAT-01', 'name' => '', 'hours' => 40, 'sessions_count' => 10]];
         $this->feedback = $createdType === 'programa'
             ? 'Programa por módulos registrado exitosamente.'

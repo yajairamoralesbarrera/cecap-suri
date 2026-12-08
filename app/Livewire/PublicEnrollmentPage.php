@@ -9,11 +9,13 @@ use App\Models\CrProvince;
 use App\Models\Enrollment;
 use App\Models\InstitutionSetting;
 use App\Models\Picklist;
+use App\Models\ProficiencyExamSession;
 use App\Models\Student;
 use App\Rules\ValidEmailDomain;
 use App\Rules\ValidIdentificationNumber;
 use App\Services\AttachmentService;
 use App\Services\EnrollmentService;
+use App\Services\SocioeconomicAndExamService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
@@ -76,6 +78,26 @@ class PublicEnrollmentPage extends Component
     public string $guardian_email = '';
 
     public string $notes = '';
+
+    // Estudio Socioeconómico opcional para análisis inmediato de % de beca
+    public bool $requests_scholarship = false;
+
+    public float|string $socioeconomic_monthly_income = '';
+
+    public float|string $socioeconomic_monthly_expenses = '';
+
+    public int|string $socioeconomic_household_size = '';
+
+    public string $socioeconomic_notes = '';
+
+    // Convalidación / Exámenes de Suficiencia (Inglés / Computación) cuando el curso los requiere
+    public bool $wants_english_exam = false;
+
+    public ?int $english_exam_session_id = null;
+
+    public bool $wants_computing_exam = false;
+
+    public ?int $computing_exam_session_id = null;
 
     public $file_cedula = null;
 
@@ -148,6 +170,10 @@ class PublicEnrollmentPage extends Component
 
     public function updatedCourseEditionId(): void
     {
+        $this->wants_english_exam = false;
+        $this->english_exam_session_id = null;
+        $this->wants_computing_exam = false;
+        $this->computing_exam_session_id = null;
         $this->evaluateCapacityRequirement();
         $this->evaluateEducationRequirement();
         $this->evaluateDuplicateCourseEnrollment();
@@ -419,6 +445,45 @@ class PublicEnrollmentPage extends Component
         }
 
         $edition = CourseEdition::with('course')->findOrFail($this->course_edition_id);
+
+        if (! $edition->is_public_enrollment_open || ! $edition->course?->is_public_enrollment_open) {
+            $this->addError('course_edition_id', 'Este curso o cohorte no se encuentra ofertado actualmente para inscripción en línea.');
+
+            return;
+        }
+
+        if ($this->requests_scholarship) {
+            $this->validate([
+                'socioeconomic_monthly_income' => ['required', 'numeric', 'min:0'],
+                'socioeconomic_monthly_expenses' => ['required', 'numeric', 'min:0'],
+                'socioeconomic_household_size' => ['nullable', 'integer', 'min:1', 'max:30'],
+                'socioeconomic_notes' => ['nullable', 'string', 'max:1000'],
+            ], [
+                'socioeconomic_monthly_income.required' => 'Indique los ingresos mensuales del hogar para realizar el análisis socioeconómico de beca.',
+                'socioeconomic_monthly_expenses.required' => 'Indique los gastos mensuales del hogar para realizar el análisis socioeconómico de beca.',
+            ]);
+        }
+
+        $englishSession = null;
+        $computingSession = null;
+        if ($edition->course?->requires_english_validation && $this->wants_english_exam && $this->english_exam_session_id) {
+            $englishSession = ProficiencyExamSession::where('id', $this->english_exam_session_id)
+                ->where('subject_type', ProficiencyExamSession::TYPE_ENGLISH)
+                ->where('is_active', true)
+                ->first();
+        }
+        if ($edition->course?->requires_computing_validation && $this->wants_computing_exam && $this->computing_exam_session_id) {
+            $computingSession = ProficiencyExamSession::where('id', $this->computing_exam_session_id)
+                ->where('subject_type', ProficiencyExamSession::TYPE_COMPUTING)
+                ->where('is_active', true)
+                ->first();
+        }
+        if ($englishSession && $computingSession && $englishSession->exam_date?->toDateString() === $computingSession->exam_date?->toDateString()) {
+            $this->addError('computing_exam_session_id', 'Los exámenes de suficiencia de Inglés y Computación no pueden coincidir en el mismo día ni horario. Seleccione fechas distintas.');
+
+            return;
+        }
+
         $this->evaluateCapacityRequirement();
         $this->evaluateDuplicateCourseEnrollment();
 
@@ -507,6 +572,46 @@ class PublicEnrollmentPage extends Component
             }
 
             return;
+        }
+
+        $extraUpdate = [];
+        if ($this->requests_scholarship) {
+            $socioEval = app(SocioeconomicAndExamService::class)->evaluateScholarship(
+                monthlyIncome: (float) $this->socioeconomic_monthly_income,
+                monthlyExpenses: (float) $this->socioeconomic_monthly_expenses,
+                householdSize: $this->socioeconomic_household_size !== '' ? (int) $this->socioeconomic_household_size : null,
+                settings: $settings
+            );
+            $extraUpdate = array_merge($extraUpdate, [
+                'requests_scholarship' => true,
+                'socioeconomic_monthly_income' => $socioEval['monthly_income'],
+                'socioeconomic_monthly_expenses' => $socioEval['monthly_expenses'],
+                'socioeconomic_net_income' => $socioEval['net_income'],
+                'socioeconomic_household_size' => $socioEval['household_size'],
+                'socioeconomic_notes' => trim($this->socioeconomic_notes) !== '' ? trim($this->socioeconomic_notes) : null,
+                'suggested_scholarship_percent' => $socioEval['suggested_percent'],
+                'suggested_scholarship_bracket' => $socioEval['bracket_label'],
+            ]);
+        }
+
+        if ($edition->course?->requires_english_validation && $this->wants_english_exam) {
+            $extraUpdate['wants_english_exam'] = true;
+            $extraUpdate['english_exam_session_id'] = $englishSession?->id;
+            $extraUpdate['english_exam_fee_snapshot'] = $englishSession
+                ? $englishSession->effectiveFee($settings)
+                : $settings->englishProficiencyExamFee();
+        }
+
+        if ($edition->course?->requires_computing_validation && $this->wants_computing_exam) {
+            $extraUpdate['wants_computing_exam'] = true;
+            $extraUpdate['computing_exam_session_id'] = $computingSession?->id;
+            $extraUpdate['computing_exam_fee_snapshot'] = $computingSession
+                ? $computingSession->effectiveFee($settings)
+                : $settings->computingProficiencyExamFee();
+        }
+
+        if (! empty($extraUpdate)) {
+            $enrollment->update($extraUpdate);
         }
 
         $this->createdEnrollmentId = $enrollment->id;
@@ -693,6 +798,9 @@ class PublicEnrollmentPage extends Component
             'canton_id', 'district_id', 'address_detail', 'emergency_contact_name',
             'emergency_contact_phone', 'guardian_full_name', 'guardian_identification_number',
             'guardian_phone', 'guardian_email', 'notes', 'file_cedula', 'file_atestado',
+            'requests_scholarship', 'socioeconomic_monthly_income', 'socioeconomic_monthly_expenses',
+            'socioeconomic_household_size', 'socioeconomic_notes',
+            'wants_english_exam', 'english_exam_session_id', 'wants_computing_exam', 'computing_exam_session_id',
             'createdEnrollmentId', 'successCode', 'successStatus', 'signedPlanillaUrl',
             'provisionalExpiresAt', 'missingDocumentLabels', 'missingDocumentKeys',
             'showPendingUploadForm', 'uploadFeedback', 'pending_file_cedula', 'pending_file_atestado',
@@ -728,6 +836,7 @@ class PublicEnrollmentPage extends Component
         $editions = CourseEdition::query()
             ->where('is_public_enrollment_open', true)
             ->whereIn('status', ['abierta', 'planificada'])
+            ->whereHas('course', fn ($q) => $q->whereNull('archived_at')->where('is_active', true)->where('is_public_enrollment_open', true))
             ->with(['course.category', 'shift', 'modality', 'schedules'])
             ->orderBy('start_date')
             ->get();
@@ -735,6 +844,32 @@ class PublicEnrollmentPage extends Component
         $selectedEdition = $this->course_edition_id
             ? $editions->firstWhere('id', $this->course_edition_id)
             : null;
+
+        $liveSocioeconomicEval = null;
+        if (
+            $this->requests_scholarship
+            && $this->socioeconomic_monthly_income !== ''
+            && $this->socioeconomic_monthly_expenses !== ''
+            && is_numeric($this->socioeconomic_monthly_income)
+            && is_numeric($this->socioeconomic_monthly_expenses)
+        ) {
+            $liveSocioeconomicEval = app(SocioeconomicAndExamService::class)->evaluateScholarship(
+                monthlyIncome: (float) $this->socioeconomic_monthly_income,
+                monthlyExpenses: (float) $this->socioeconomic_monthly_expenses,
+                householdSize: is_numeric($this->socioeconomic_household_size) ? (int) $this->socioeconomic_household_size : null,
+                settings: $settings
+            );
+        }
+
+        $activeExamSessions = ProficiencyExamSession::with('teacher')
+            ->where('is_active', true)
+            ->whereDate('exam_date', '>=', now()->toDateString())
+            ->orderBy('exam_date')
+            ->orderBy('start_time')
+            ->get();
+
+        $englishExamSessions = $activeExamSessions->where('subject_type', ProficiencyExamSession::TYPE_ENGLISH)->values();
+        $computingExamSessions = $activeExamSessions->where('subject_type', ProficiencyExamSession::TYPE_COMPUTING)->values();
 
         $planillaPdfDataUri = null;
         if ($this->createdEnrollmentId) {
@@ -767,6 +902,12 @@ class PublicEnrollmentPage extends Component
             'settings' => $settings,
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
+            'liveSocioeconomicEval' => $liveSocioeconomicEval,
+            'socioeconomicBrackets' => $settings->socioeconomicScholarshipBrackets(),
+            'englishExamSessions' => $englishExamSessions,
+            'computingExamSessions' => $computingExamSessions,
+            'englishExamFee' => $settings->englishProficiencyExamFee(),
+            'computingExamFee' => $settings->computingProficiencyExamFee(),
             'planillaPdfDataUri' => $planillaPdfDataUri,
             'applicantAge' => $applicantAge,
             'isMinorApplicant' => $applicantAge !== null && $applicantAge < 18,

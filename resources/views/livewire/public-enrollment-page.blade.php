@@ -288,6 +288,97 @@
                             </ul>
                         </div>
                     </div>
+
+                    @if($selectedEdition->course?->requiresAnyProficiencyValidation())
+                        <div class="rounded-xl border-2 border-indigo-300 bg-indigo-50/80 p-4 space-y-3">
+                            <div>
+                                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-950">Convalidación / Exámenes de Suficiencia Requeridos para este Curso</div>
+                                <p class="text-xs text-indigo-900 mt-0.5">
+                                    Este curso requiere convalidar
+                                    @if($selectedEdition->course->requires_english_validation && $selectedEdition->course->requires_computing_validation)
+                                        <strong>Inglés</strong> y <strong>Computación</strong>.
+                                    @elseif($selectedEdition->course->requires_english_validation)
+                                        <strong>Inglés</strong>.
+                                    @else
+                                        <strong>Computación</strong>.
+                                    @endif
+                                    Las fechas de ambos exámenes son fijadas previamente con las profesoras y <strong>nunca coinciden en día ni horario</strong>.
+                                </p>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                @if($selectedEdition->course->requires_english_validation)
+                                    <div class="rounded-xl border border-indigo-200 bg-white p-3 space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-indigo-950">Examen de Suficiencia — Inglés</span>
+                                            <span class="cecap-badge bg-indigo-100 text-indigo-900 font-bold">Costo: ₡{{ number_format($englishExamFee, 0) }}</span>
+                                        </div>
+                                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" wire:model.live="wants_english_exam" class="h-4 w-4 rounded text-indigo-700">
+                                            <span>Deseo realizar el examen de suficiencia de Inglés</span>
+                                        </label>
+                                        @if($englishExamSessions->isNotEmpty())
+                                            <div class="text-[11px] text-slate-600">
+                                                <strong>Fechas programadas:</strong>
+                                                @foreach($englishExamSessions as $es)
+                                                    <div>• {{ $es->formatted_slot }} (₡{{ number_format($es->effectiveFee($settings), 0) }})</div>
+                                                @endforeach
+                                            </div>
+                                            @if($wants_english_exam)
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Seleccione fecha de examen de Inglés</label>
+                                                    <select wire:model="english_exam_session_id" class="cecap-input text-xs">
+                                                        <option value="">-- Por confirmar con Secretaría --</option>
+                                                        @foreach($englishExamSessions as $es)
+                                                            <option value="{{ $es->id }}">{{ $es->formatted_slot }} — ₡{{ number_format($es->effectiveFee($settings), 0) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    @error('english_exam_session_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                </div>
+                                            @endif
+                                        @else
+                                            <div class="text-[11px] text-amber-800">Fecha próxima por confirmar con la profesora de Inglés (se coordinará en Admisiones).</div>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                @if($selectedEdition->course->requires_computing_validation)
+                                    <div class="rounded-xl border border-sky-200 bg-white p-3 space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-sky-950">Examen de Suficiencia — Computación</span>
+                                            <span class="cecap-badge bg-sky-100 text-sky-900 font-bold">Costo: ₡{{ number_format($computingExamFee, 0) }}</span>
+                                        </div>
+                                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                                            <input type="checkbox" wire:model.live="wants_computing_exam" class="h-4 w-4 rounded text-sky-700">
+                                            <span>Deseo realizar el examen de suficiencia de Computación</span>
+                                        </label>
+                                        @if($computingExamSessions->isNotEmpty())
+                                            <div class="text-[11px] text-slate-600">
+                                                <strong>Fechas programadas:</strong>
+                                                @foreach($computingExamSessions as $es)
+                                                    <div>• {{ $es->formatted_slot }} (₡{{ number_format($es->effectiveFee($settings), 0) }})</div>
+                                                @endforeach
+                                            </div>
+                                            @if($wants_computing_exam)
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Seleccione fecha de examen de Computación</label>
+                                                    <select wire:model="computing_exam_session_id" class="cecap-input text-xs">
+                                                        <option value="">-- Por confirmar con Secretaría --</option>
+                                                        @foreach($computingExamSessions as $es)
+                                                            <option value="{{ $es->id }}">{{ $es->formatted_slot }} — ₡{{ number_format($es->effectiveFee($settings), 0) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    @error('computing_exam_session_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                </div>
+                                            @endif
+                                        @else
+                                            <div class="text-[11px] text-amber-800">Fecha próxima por confirmar con la profesora de Computación (se coordinará en Admisiones).</div>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 @endif
 
                 @if($isWaitlistMode)
@@ -473,9 +564,103 @@
                 @endif
             </div>
 
-            {{-- 3. Adjuntos Privados (PDF/JPG/PNG/WebP máx 250MB) --}}
+            {{-- 3. Estudio Socioeconómico (Opcional — Análisis Inmediato de % de Beca) --}}
             <div class="space-y-3">
-                <h2 class="text-base font-bold text-brand-950 border-b border-slate-200 pb-2">3. Documentos de Respaldo (Adjuntos Privados — Máx. 250 MB)</h2>
+                <h2 class="text-base font-bold text-brand-950 border-b border-slate-200 pb-2">3. Estudio Socioeconómico para Solicitud de Beca (Opcional)</h2>
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+                    <label class="inline-flex items-center gap-2 text-sm font-bold text-emerald-950 cursor-pointer">
+                        <input type="checkbox" wire:model.live="requests_scholarship" class="h-4 w-4 rounded text-emerald-700">
+                        <span>¿Requiere solicitar beca? Completar Estudio Socioeconómico para análisis inmediato</span>
+                    </label>
+                    <p class="text-xs text-emerald-900">
+                        Indique sus ingresos y gastos mensuales del hogar para conocer de inmediato a qué porcentaje de beca podría optar según la tabla vigente de CeCap SURÍ (sujeto a validación final en Admisiones).
+                    </p>
+
+                    @if($requests_scholarship)
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <div>
+                                <label for="pub_socio_income" class="block text-xs font-bold text-slate-700 mb-1">Ingresos Mensuales del Hogar (₡) *</label>
+                                <input id="pub_socio_income" wire:model.live="socioeconomic_monthly_income" type="number" step="100" min="0" required class="cecap-input bg-white" placeholder="Ej. 350000">
+                                @error('socioeconomic_monthly_income') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                            <div>
+                                <label for="pub_socio_expenses" class="block text-xs font-bold text-slate-700 mb-1">Gastos Mensuales del Hogar (₡) *</label>
+                                <input id="pub_socio_expenses" wire:model.live="socioeconomic_monthly_expenses" type="number" step="100" min="0" required class="cecap-input bg-white" placeholder="Ej. 220000">
+                                @error('socioeconomic_monthly_expenses') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                            <div>
+                                <label for="pub_socio_household" class="block text-xs font-bold text-slate-700 mb-1">Personas en el Hogar (opcional)</label>
+                                <input id="pub_socio_household" wire:model.live="socioeconomic_household_size" type="number" min="1" max="30" class="cecap-input bg-white" placeholder="Ej. 4">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label for="pub_socio_notes" class="block text-xs font-semibold text-slate-700 mb-1">Situación socioeconómica / detalle breve (opcional)</label>
+                                <input id="pub_socio_notes" wire:model="socioeconomic_notes" type="text" class="cecap-input bg-white" placeholder="Ej. Jefa de hogar, alquiler, dependientes escolares">
+                            </div>
+                        </div>
+
+                        @if($liveSocioeconomicEval)
+                            <div class="rounded-xl border-2 border-emerald-500 bg-white p-4 space-y-2 shadow-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-xs font-extrabold uppercase tracking-wide text-emerald-950">Análisis Socioeconómico Inmediato</div>
+                                    <span class="cecap-badge bg-emerald-700 text-white text-sm font-extrabold px-3 py-1">
+                                        Beca Estimada: {{ rtrim(rtrim(number_format($liveSocioeconomicEval['suggested_percent'], 2), '0'), '.') }}%
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                    <div class="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+                                        <div class="text-[10px] uppercase text-slate-500">Ingresos</div>
+                                        <div class="font-bold">₡{{ number_format($liveSocioeconomicEval['monthly_income'], 0) }}</div>
+                                    </div>
+                                    <div class="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+                                        <div class="text-[10px] uppercase text-slate-500">Gastos</div>
+                                        <div class="font-bold">₡{{ number_format($liveSocioeconomicEval['monthly_expenses'], 0) }}</div>
+                                    </div>
+                                    <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5">
+                                        <div class="text-[10px] uppercase text-emerald-800">Ingreso Neto Disp.</div>
+                                        <div class="font-bold text-emerald-950">₡{{ number_format($liveSocioeconomicEval['net_income'], 0) }}</div>
+                                    </div>
+                                    <div class="rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1.5">
+                                        <div class="text-[10px] uppercase text-indigo-800">Tramo Aplicable</div>
+                                        <div class="font-bold text-indigo-950">{{ $liveSocioeconomicEval['bracket_label'] }}</div>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-600">
+                                    * Resultado preliminar automático basado en la tabla vigente (Ingresos − Gastos). El porcentaje definitivo se confirma en Admisiones al validar sus documentos.
+                                </p>
+                            </div>
+                        @endif
+
+                        @if(!empty($socioeconomicBrackets))
+                            <details class="text-xs text-slate-700">
+                                <summary class="cursor-pointer font-semibold text-emerald-900">Ver tabla vigente de referencia de becas (Ingreso Neto = Ingresos − Gastos)</summary>
+                                <div class="mt-2 overflow-x-auto rounded-lg border border-emerald-200 bg-white">
+                                    <table class="w-full text-left text-xs">
+                                        <thead class="bg-emerald-50 text-[11px] uppercase text-emerald-900">
+                                            <tr><th class="px-2.5 py-1.5">Tramo</th><th class="px-2.5 py-1.5">Ingreso Neto Mensual</th><th class="px-2.5 py-1.5">% Beca</th></tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            @foreach($socioeconomicBrackets as $br)
+                                                <tr>
+                                                    <td class="px-2.5 py-1.5 font-semibold">{{ $br['label'] }}</td>
+                                                    <td class="px-2.5 py-1.5 font-mono">
+                                                        ₡{{ number_format($br['min_net_income'], 0) }}
+                                                        @if($br['max_net_income'] !== null) – ₡{{ number_format($br['max_net_income'], 0) }} @else en adelante @endif
+                                                    </td>
+                                                    <td class="px-2.5 py-1.5 font-bold text-emerald-800">{{ rtrim(rtrim(number_format($br['scholarship_percent'], 2), '0'), '.') }}%</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        @endif
+                    @endif
+                </div>
+            </div>
+
+            {{-- 4. Adjuntos Privados (PDF/JPG/PNG/WebP máx 250MB) --}}
+            <div class="space-y-3">
+                <h2 class="text-base font-bold text-brand-950 border-b border-slate-200 pb-2">4. Documentos de Respaldo (Adjuntos Privados — Máx. 250 MB)</h2>
                 <p class="text-xs text-slate-600">Formatos permitidos: PDF, JPG, PNG o WebP. Si aún no cuenta con todos los documentos, su solicitud ingresará como <strong>Documentación Pendiente</strong> y podrá entregarlos presencialmente.</p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>

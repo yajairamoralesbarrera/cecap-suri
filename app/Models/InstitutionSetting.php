@@ -30,6 +30,9 @@ class InstitutionSetting extends Model
         'require_financial_solvency_for_graduation',
         'soft_skills_min_attendance_percent',
         'scholarship_direction_approval_threshold',
+        'socioeconomic_scholarship_brackets',
+        'english_proficiency_exam_fee',
+        'computing_proficiency_exam_fee',
         'late_fee_percent',
         'prof_technical_hourly_rate',
         'prof_soft_skills_flat_rate',
@@ -66,6 +69,9 @@ class InstitutionSetting extends Model
             'require_financial_solvency_for_graduation' => 'boolean',
             'soft_skills_min_attendance_percent' => 'decimal:2',
             'scholarship_direction_approval_threshold' => 'decimal:2',
+            'socioeconomic_scholarship_brackets' => 'array',
+            'english_proficiency_exam_fee' => 'decimal:2',
+            'computing_proficiency_exam_fee' => 'decimal:2',
             'late_fee_percent' => 'decimal:2',
             'prof_technical_hourly_rate' => 'decimal:2',
             'prof_soft_skills_flat_rate' => 'decimal:2',
@@ -506,5 +512,62 @@ class InstitutionSetting extends Model
         }
 
         return self::DEFAULT_MFA_REQUIRED_ROLES;
+    }
+
+    /**
+     * @return list<array{label: string, min_net_income: float, max_net_income: ?float, scholarship_percent: float}>
+     */
+    public static function defaultSocioeconomicScholarshipBrackets(): array
+    {
+        return [
+            ['label' => 'Vulnerabilidad Alta', 'min_net_income' => 0.0, 'max_net_income' => 100000.0, 'scholarship_percent' => 75.0],
+            ['label' => 'Vulnerabilidad Media', 'min_net_income' => 100000.01, 'max_net_income' => 200000.0, 'scholarship_percent' => 50.0],
+            ['label' => 'Apoyo Parcial', 'min_net_income' => 200000.01, 'max_net_income' => 300000.0, 'scholarship_percent' => 25.0],
+            ['label' => 'Sin Beca Socioeconómica', 'min_net_income' => 300000.01, 'max_net_income' => null, 'scholarship_percent' => 0.0],
+        ];
+    }
+
+    /**
+     * @return list<array{label: string, min_net_income: float, max_net_income: ?float, scholarship_percent: float}>
+     */
+    public function socioeconomicScholarshipBrackets(): array
+    {
+        $raw = $this->socioeconomic_scholarship_brackets;
+        if (! is_array($raw) || empty($raw)) {
+            return self::defaultSocioeconomicScholarshipBrackets();
+        }
+
+        $normalized = [];
+        foreach ($raw as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $normalized[] = [
+                'label' => trim((string) ($row['label'] ?? 'Tramo')),
+                'min_net_income' => round(max(0.0, (float) ($row['min_net_income'] ?? 0)), 2),
+                'max_net_income' => (isset($row['max_net_income']) && $row['max_net_income'] !== '' && $row['max_net_income'] !== null)
+                    ? round(max(0.0, (float) $row['max_net_income']), 2)
+                    : null,
+                'scholarship_percent' => round(max(0.0, min(100.0, (float) ($row['scholarship_percent'] ?? 0))), 2),
+            ];
+        }
+
+        usort($normalized, fn (array $a, array $b) => $a['min_net_income'] <=> $b['min_net_income']);
+
+        return $normalized ?: self::defaultSocioeconomicScholarshipBrackets();
+    }
+
+    public function englishProficiencyExamFee(): float
+    {
+        $val = $this->english_proficiency_exam_fee;
+
+        return is_numeric($val) ? round(max(0.0, (float) $val), 2) : 15000.00;
+    }
+
+    public function computingProficiencyExamFee(): float
+    {
+        $val = $this->computing_proficiency_exam_fee;
+
+        return is_numeric($val) ? round(max(0.0, (float) $val), 2) : 15000.00;
     }
 }

@@ -76,13 +76,28 @@
                             <td class="pt-2.5 pb-1.5 pr-3 font-semibold text-slate-900">
                                 {{ $enr->student?->full_name }}
                                 <div class="text-xs font-normal text-slate-500">{{ $enr->student?->identification_number }} · {{ $enr->student?->email }}</div>
-                                @if($enr->student?->sponsorPayer || (float) ($enr->student?->scholarship_percent ?? 0) > 0)
+                                @if($enr->student?->sponsorPayer || (float) ($enr->student?->scholarship_percent ?? 0) > 0 || $enr->requests_scholarship || $enr->wants_english_exam || $enr->wants_computing_exam)
                                     <div class="mt-1 flex flex-wrap gap-1">
                                         @if($enr->student?->sponsorPayer)
                                             <span class="inline-flex items-center rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-900">Patrocinante: {{ $enr->student->sponsorPayer->full_name }}</span>
                                         @endif
                                         @if((float) ($enr->student?->scholarship_percent ?? 0) > 0)
                                             <span class="inline-flex items-center rounded-md bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-900">Beca: {{ rtrim(rtrim(number_format((float) $enr->student->scholarship_percent, 2), '0'), '.') }}%</span>
+                                        @endif
+                                        @if($enr->requests_scholarship)
+                                            <span class="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                                                Estudio Socioec.: Sugiere {{ rtrim(rtrim(number_format((float) ($enr->suggested_scholarship_percent ?? 0), 2), '0'), '.') }}% (Neto ₡{{ number_format((float) ($enr->socioeconomic_net_income ?? 0), 0) }})
+                                            </span>
+                                        @endif
+                                        @if($enr->wants_english_exam)
+                                            <span class="inline-flex items-center rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-900">
+                                                Suf. Inglés ₡{{ number_format((float) ($enr->english_exam_fee_snapshot ?? 0), 0) }}@if($enr->englishExamSession) · {{ $enr->englishExamSession->exam_date?->format('d/m/Y') }}@endif
+                                            </span>
+                                        @endif
+                                        @if($enr->wants_computing_exam)
+                                            <span class="inline-flex items-center rounded-md bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[11px] font-semibold text-sky-900">
+                                                Suf. Comp. ₡{{ number_format((float) ($enr->computing_exam_fee_snapshot ?? 0), 0) }}@if($enr->computingExamSession) · {{ $enr->computingExamSession->exam_date?->format('d/m/Y') }}@endif
+                                            </span>
                                         @endif
                                     </div>
                                 @endif
@@ -230,6 +245,33 @@
                                                 <div class="text-xs font-bold text-emerald-950">Pagador / Patrocinante y % de Beca Otorgado</div>
                                                 <p class="text-[11px] text-emerald-900">Se guarda en el expediente de la alumna y se sincroniza automáticamente con <strong>Finanzas</strong> (cargos y becas) y <strong>Actividades / Talleres</strong> (ej. método de cancelación IMAS). Para crear nuevos patrocinantes use <em>Finanzas → Pagadores</em>.</p>
                                             </div>
+                                            @if($enr->requests_scholarship)
+                                                <div class="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                                    <div class="text-teal-950">
+                                                        <strong>Estudio Socioeconómico (En Línea):</strong>
+                                                        Ingresos ₡{{ number_format((float) $enr->socioeconomic_monthly_income, 2) }} ·
+                                                        Gastos ₡{{ number_format((float) $enr->socioeconomic_monthly_expenses, 2) }} ·
+                                                        Disponible <strong>₡{{ number_format((float) $enr->socioeconomic_net_income, 2) }}</strong>
+                                                        @if($enr->socioeconomic_household_size)
+                                                            · Hogar: {{ $enr->socioeconomic_household_size }} pers.
+                                                        @endif
+                                                        · Beca sugerida: <strong>{{ number_format((float) $enr->suggested_scholarship_percent, 0) }}%</strong>
+                                                        @if($enr->suggested_scholarship_bracket)
+                                                            ({{ $enr->suggested_scholarship_bracket }})
+                                                        @endif
+                                                        @if($enr->socioeconomic_notes)
+                                                            <div class="text-[11px] text-teal-800 mt-0.5">Obs.: {{ $enr->socioeconomic_notes }}</div>
+                                                        @endif
+                                                    </div>
+                                                    @if((float) ($enr->suggested_scholarship_percent ?? 0) > 0)
+                                                        <button type="button"
+                                                                wire:click="$set('edit_enr_scholarship_percent', {{ (float) $enr->suggested_scholarship_percent }})"
+                                                                class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold">
+                                                            Aplicar {{ number_format((float) $enr->suggested_scholarship_percent, 0) }}% Sugerido
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Pagador / Patrocinante</label>

@@ -442,6 +442,54 @@
                             <p class="mt-1 text-[11px] text-amber-900">Tarifa única parametrizable por cada sesión de Habilidades Blandas impartida por Servicios Profesionales.</p>
                         </div>
                     </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-amber-200 pt-3">
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">Costo Examen de Suficiencia — Inglés (CRC) *</label>
+                            <input wire:model="set_english_exam_fee" type="number" step="0.01" min="0" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-amber-900">Monto parametrizable mostrado en inscripción en línea para cursos que requieren convalidar Inglés.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1">Costo Examen de Suficiencia — Computación (CRC) *</label>
+                            <input wire:model="set_computing_exam_fee" type="number" step="0.01" min="0" required class="cecap-input bg-white">
+                            <p class="mt-1 text-[11px] text-amber-900">Monto parametrizable mostrado en inscripción en línea para cursos que requieren convalidar Computación.</p>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-amber-200 pt-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-extrabold uppercase tracking-wide text-amber-950">Tabla Parametrizable de Estudio Socioeconómico (% de Beca Inmediato)</div>
+                                <p class="text-[11px] text-amber-900">Evalúa el <strong>Ingreso Neto Mensual Disponible (Ingresos − Gastos)</strong> en `/inscripcion` para sugerir de inmediato el porcentaje de beca al que podría optar la aspirante.</p>
+                            </div>
+                            <button type="button" wire:click="addSocioeconomicBracketRow" class="cecap-btn-secondary !min-h-8 !px-3 text-xs bg-white">+ Agregar Tramo</button>
+                        </div>
+                        <div class="space-y-2">
+                            @foreach($set_socioeconomic_brackets as $idx => $br)
+                                <div wire:key="socio-br-{{ $idx }}" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end rounded-lg border border-amber-200 bg-white p-2.5">
+                                    <div class="sm:col-span-4">
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Nombre del Tramo *</label>
+                                        <input wire:model="set_socioeconomic_brackets.{{ $idx }}.label" type="text" required class="cecap-input text-xs">
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Ingreso Neto Desde (₡) *</label>
+                                        <input wire:model="set_socioeconomic_brackets.{{ $idx }}.min_net_income" type="number" step="0.01" min="0" required class="cecap-input text-xs">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Hasta (₡, vacío = sin tope)</label>
+                                        <input wire:model="set_socioeconomic_brackets.{{ $idx }}.max_net_income" type="number" step="0.01" min="0" class="cecap-input text-xs" placeholder="Sin tope">
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[11px] font-semibold text-emerald-900 mb-0.5">% Beca Sugerido *</label>
+                                        <input wire:model="set_socioeconomic_brackets.{{ $idx }}.scholarship_percent" type="number" step="0.5" min="0" max="100" required class="cecap-input text-xs font-bold">
+                                    </div>
+                                    <div class="sm:col-span-1 flex justify-end">
+                                        <button type="button" wire:click="removeSocioeconomicBracketRow({{ $idx }})" class="cecap-btn-secondary !min-h-9 !px-2.5 text-xs" title="Quitar tramo">✕</button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
                 <div class="md:col-span-3 rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-4">
                     <div class="text-xs font-bold uppercase tracking-wide text-emerald-950">Graduación, Carta de Habilidades Blandas y Firmantes Oficiales (Directora / Coordinadora)</div>
@@ -580,5 +628,123 @@
 
             <button type="submit" class="cecap-btn-primary">Guardar Configuración Institucional</button>
         </form>
+
+        <div class="cecap-card space-y-4">
+            <div>
+                <h2 class="text-base font-bold text-brand-950">Calendario Parametrizable — Exámenes de Suficiencia (Inglés y Computación)</h2>
+                <p class="text-xs text-slate-600">
+                    Fije previamente con la profesora la fecha, horario y aula de cada examen. <strong>Regla anti-choque estricta:</strong> los exámenes de <strong>Inglés</strong> y <strong>Computación</strong> nunca pueden coincidir en el mismo día ni horario.
+                </p>
+            </div>
+
+            <form wire:submit="saveProficiencyExamSession" class="rounded-xl border border-sky-200 bg-sky-50/60 p-4 space-y-3">
+                <div class="text-xs font-bold uppercase tracking-wide text-sky-950">
+                    {{ $editingExamSessionId ? 'Editar Fecha de Examen de Suficiencia' : '+ Programar Nueva Fecha de Examen de Suficiencia' }}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Materia a Convalidar *</label>
+                        <select wire:model="exam_subject_type" class="cecap-input bg-white">
+                            <option value="ingles">Inglés</option>
+                            <option value="computacion">Computación</option>
+                        </select>
+                        @error('exam_subject_type') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha Fijada con Profesora *</label>
+                        <input wire:model="exam_date" type="date" required class="cecap-input bg-white">
+                        @error('exam_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio *</label>
+                        <input wire:model="exam_start_time" type="time" required class="cecap-input bg-white">
+                        @error('exam_start_time') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin *</label>
+                        <input wire:model="exam_end_time" type="time" required class="cecap-input bg-white">
+                        @error('exam_end_time') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora Aplicadora</label>
+                        <select wire:model="exam_teacher_id" class="cecap-input bg-white">
+                            <option value="">-- Por asignar --</option>
+                            @foreach($teachers as $t)
+                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Aula / Lugar</label>
+                        <input wire:model="exam_location" type="text" class="cecap-input bg-white" placeholder="Laboratorio 1">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Costo Especial ₡ (vacío = tarifa global)</label>
+                        <input wire:model="exam_fee_amount" type="number" step="0.01" min="0" class="cecap-input bg-white" placeholder="Usa tarifa global">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cupo Máximo *</label>
+                        <input wire:model="exam_max_capacity" type="number" min="1" max="500" required class="cecap-input bg-white">
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-sky-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-sky-800 cursor-pointer">
+                        {{ $editingExamSessionId ? 'Actualizar Fecha de Examen' : 'Guardar Fecha de Examen' }}
+                    </button>
+                    @if($editingExamSessionId)
+                        <button type="button" wire:click="cancelEditExamSession" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
+                    @endif
+                </div>
+            </form>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left">
+                    <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr>
+                            <th class="py-2 pr-3">Materia</th>
+                            <th class="py-2 pr-3">Fecha y Horario</th>
+                            <th class="py-2 pr-3">Profesora / Lugar</th>
+                            <th class="py-2 pr-3">Costo</th>
+                            <th class="py-2 pr-3">Estado</th>
+                            <th class="py-2">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($examSessions as $es)
+                            <tr wire:key="exam-sess-{{ $es->id }}">
+                                <td class="py-2 pr-3">
+                                    <span class="cecap-badge {{ $es->subject_type === 'ingles' ? 'bg-indigo-100 text-indigo-900' : 'bg-sky-100 text-sky-900' }}">
+                                        {{ $es->subjectLabel() }}
+                                    </span>
+                                </td>
+                                <td class="py-2 pr-3 font-mono text-xs font-bold">
+                                    {{ $es->exam_date?->format('d/m/Y') }} · {{ $es->start_time }}–{{ $es->end_time }}
+                                </td>
+                                <td class="py-2 pr-3 text-xs">
+                                    <div class="font-semibold">{{ $es->effectiveTeacherName() }}</div>
+                                    <div class="text-slate-500">{{ $es->location ?: 'Sede CeCap' }}</div>
+                                </td>
+                                <td class="py-2 pr-3 text-xs font-bold">₡{{ number_format($es->effectiveFee(), 2) }}</td>
+                                <td class="py-2 pr-3">
+                                    <span class="cecap-badge {{ $es->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600' }}">
+                                        {{ $es->is_active ? 'Activa' : 'Inactiva' }}
+                                    </span>
+                                </td>
+                                <td class="py-2">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <button type="button" wire:click="startEditExamSession({{ $es->id }})" class="cecap-btn-secondary !min-h-7 !px-2 text-[11px]">Editar</button>
+                                        <button type="button" wire:click="toggleExamSessionActive({{ $es->id }})" class="cecap-btn-secondary !min-h-7 !px-2 text-[11px]">
+                                            {{ $es->is_active ? 'Desactivar' : 'Activar' }}
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="py-4 text-center text-slate-500">Sin fechas de exámenes de suficiencia programadas todavía.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
     @endif
 </div>

@@ -30,6 +30,9 @@ class Course extends Model
         'coordinator_name',
         'coordinator_title',
         'is_active',
+        'is_public_enrollment_open',
+        'requires_english_validation',
+        'requires_computing_validation',
         'closed_at',
         'closed_by',
         'closure_reason',
@@ -48,9 +51,17 @@ class Course extends Model
             'min_passing_grade' => 'decimal:2',
             'min_attendance_percent' => 'decimal:2',
             'is_active' => 'boolean',
+            'is_public_enrollment_open' => 'boolean',
+            'requires_english_validation' => 'boolean',
+            'requires_computing_validation' => 'boolean',
             'closed_at' => 'datetime',
             'archived_at' => 'datetime',
         ];
+    }
+
+    public function requiresAnyProficiencyValidation(): bool
+    {
+        return (bool) $this->requires_english_validation || (bool) $this->requires_computing_validation;
     }
 
     public static function defaultRequiredDocumentsFor(string $programType): array
