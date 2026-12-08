@@ -113,7 +113,7 @@ Este manual describe la operación completa de **EMGB Campus**, recorriendo paso
 ---
 
 ## Módulo 12 — Repositorio Documental (`/documentos`)
-- **Manuales Oficiales EMGB Campus v3.0:** descargue los 10 manuales en **PDF**, **Word Editable (`.docx`)** o paquete completo **`.zip`**.
+- **Manuales Oficiales EMGB Campus v3.0:** descargue los **7 manuales oficiales de usuario** (Manual General + 6 Manuales por Rol) en **PDF**, **Word Editable (`.docx`)** o paquete completo **`.zip`**. *(Los 3 manuales técnicos/despliegue/pruebas están reservados exclusivamente para Super Administrador como protección de propiedad intelectual; las alumnas ven únicamente su manual estudiantil).*
 - **Documentos Institucionales:** biblioteca privada de documentos institucionales y reglamentos con versionado, huella criptográfica SHA-256 y descarga protegida por sesión.
 
 ---

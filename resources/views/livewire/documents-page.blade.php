@@ -28,14 +28,16 @@
                     data-download-filename="{{ $isStudentOnly ? 'EMGB_Campus_Manual_Alumnas_PDF_y_Word_v3.zip' : 'EMGB_Campus_Manuales_Oficiales_PDF_y_Word_v3.zip' }}"
                     class="cecap-btn-primary !min-h-10 !px-4 text-xs"
                 >
-                    Descargar {{ $isStudentOnly ? 'Manual (.zip · PDF + Word)' : 'Todos los Manuales (.zip · 10 PDF + 10 Word)' }}
+                    Descargar {{ $isStudentOnly ? 'Manual (.zip · PDF + Word)' : "Todos los Manuales (.zip · {$totalManualsCount} PDF + {$totalManualsCount} Word)" }}
                 </a>
             </div>
         </div>
 
         @if(count($systemManuals) > 0)
             <div class="space-y-3">
-                <h3 class="text-sm font-extrabold uppercase tracking-wide text-brand-900">1. Manuales Técnicos, Despliegue, Pruebas y Usuario General ({{ count($systemManuals) }})</h3>
+                <h3 class="text-sm font-extrabold uppercase tracking-wide text-brand-900">
+                    {{ count($systemManuals) > 1 ? '1. Manuales Técnicos, Despliegue, Pruebas y Usuario General ('.count($systemManuals).')' : '1. Manual General de Usuario ('.count($systemManuals).')' }}
+                </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     @foreach($systemManuals as $manual)
                         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3">

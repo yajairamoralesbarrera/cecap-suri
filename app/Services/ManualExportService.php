@@ -26,10 +26,11 @@ class ManualExportService
                 'group' => 'sistema',
                 'group_label' => 'Manuales del Sistema',
                 'description' => 'Arquitectura Laravel 13 + Livewire 4 + PostgreSQL 16, triggers de integridad, matriz RBAC (8 roles × 42 permisos), MFA parametrizable, servicios de dominio, correo @proyectosuri.org, recuperación dual, IMAS y pruebas.',
-                'roles_hint' => 'Super Admin · TI · Desarrollo',
+                'roles_hint' => 'Exclusivo Super Admin (Soluciones EMGB)',
                 'relative_path' => 'docs/01_MANUAL_TECNICO.md',
                 'filename_base' => '01_EMGB_Campus_Manual_Tecnico_v3',
                 'student_visible' => false,
+                'super_admin_only' => true,
             ],
             [
                 'slug' => 'manual-despliegue-produccion',
@@ -38,10 +39,11 @@ class ManualExportService
                 'group' => 'sistema',
                 'group_label' => 'Manuales del Sistema',
                 'description' => 'Instalación en servidor VPS Ubuntu + Nginx + HTTPS, configuración de correo @proyectosuri.org y SMTP, puesta en marcha Día 1 en SURÍ, backups PostgreSQL y actualizaciones seguras.',
-                'roles_hint' => 'Super Admin · TI · Infraestructura',
+                'roles_hint' => 'Exclusivo Super Admin (Soluciones EMGB)',
                 'relative_path' => 'docs/02_GUIA_DESPLIEGUE_Y_MANTENIMIENTO.md',
                 'filename_base' => '02_EMGB_Campus_Manual_Despliegue_Produccion_v3',
                 'student_visible' => false,
+                'super_admin_only' => true,
             ],
             [
                 'slug' => 'manual-pruebas-sistema',
@@ -50,10 +52,11 @@ class ManualExportService
                 'group' => 'sistema',
                 'group_label' => 'Manuales del Sistema',
                 'description' => 'Estrategia de pruebas automatizadas (17 suites Pest aisladas en cecap_testing), checklist UAT módulo por módulo, seguridad, MFA, IMAS, finanzas, solvencia en oficina y graduación.',
-                'roles_hint' => 'Super Admin · QA · Dirección',
+                'roles_hint' => 'Exclusivo Super Admin (Soluciones EMGB)',
                 'relative_path' => 'docs/03_PLAN_DE_PRUEBAS_SISTEMA.md',
                 'filename_base' => '03_EMGB_Campus_Manual_Pruebas_Sistema_v3',
                 'student_visible' => false,
+                'super_admin_only' => true,
             ],
             [
                 'slug' => 'manual-general-usuario-modulos',
@@ -66,6 +69,7 @@ class ManualExportService
                 'relative_path' => 'docs/04_MANUAL_GENERAL_DE_USUARIO_POR_MODULO.md',
                 'filename_base' => '04_EMGB_Campus_Manual_General_Usuario_Por_Modulo_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-superadmin-direccion',
@@ -78,6 +82,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/01_MANUAL_SUPERADMIN_Y_DIRECCION.md',
                 'filename_base' => '05_EMGB_Campus_Manual_Rol_SuperAdmin_y_Direccion_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-secretaria-admisiones',
@@ -90,6 +95,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/02_MANUAL_SECRETARIA_Y_ADMISIONES.md',
                 'filename_base' => '06_EMGB_Campus_Manual_Rol_Secretaria_y_Admisiones_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-administracion-caja',
@@ -102,6 +108,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/03_MANUAL_ADMINISTRACION_Y_CAJA.md',
                 'filename_base' => '07_EMGB_Campus_Manual_Rol_Administracion_y_Caja_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-coordinacion-academica',
@@ -114,6 +121,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/04_MANUAL_COORDINACION_ACADEMICA_Y_CATEGORIA.md',
                 'filename_base' => '08_EMGB_Campus_Manual_Rol_Coordinacion_Academica_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-profesoras-personal',
@@ -126,6 +134,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/05_MANUAL_PROFESORAS_Y_PERSONAL.md',
                 'filename_base' => '09_EMGB_Campus_Manual_Rol_Profesoras_y_Personal_v3',
                 'student_visible' => false,
+                'super_admin_only' => false,
             ],
             [
                 'slug' => 'manual-alumnas',
@@ -138,6 +147,7 @@ class ManualExportService
                 'relative_path' => 'docs/manuales_usuario/06_MANUAL_ALUMNAS_E_INSCRIPCION_EN_LINEA.md',
                 'filename_base' => '10_EMGB_Campus_Manual_Rol_Alumnas_y_Portal_v3',
                 'student_visible' => true,
+                'super_admin_only' => false,
             ],
         ];
     }
@@ -161,10 +171,14 @@ class ManualExportService
     public function visibleForUser(User $user): array
     {
         if ($this->isStudentOnly($user)) {
-            return array_values(array_filter($this->catalog(), fn (array $m) => (bool) $m['student_visible']));
+            return array_values(array_filter($this->catalog(), fn (array $m) => (bool) ($m['student_visible'] ?? false)));
         }
 
-        return $this->catalog();
+        if ($user->isSuperAdmin()) {
+            return $this->catalog();
+        }
+
+        return array_values(array_filter($this->catalog(), fn (array $m) => ! (bool) ($m['super_admin_only'] ?? false)));
     }
 
     /**
@@ -189,6 +203,10 @@ class ManualExportService
 
         if ($this->isStudentOnly($user)) {
             return (bool) ($manual['student_visible'] ?? false);
+        }
+
+        if ((bool) ($manual['super_admin_only'] ?? false) && ! $user->isSuperAdmin()) {
+            return false;
         }
 
         return true;

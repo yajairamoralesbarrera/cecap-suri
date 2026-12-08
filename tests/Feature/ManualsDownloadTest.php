@@ -8,6 +8,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(\Database\Seeders\DatabaseSeeder::class);
+    $this->superAdmin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
     $this->director = User::factory()->create([
         'email' => 'direccion.manuales@proyectosuri.org',
         'is_active' => true,
@@ -16,10 +17,12 @@ beforeEach(function () {
     $this->director->assignRole('direccion');
 });
 
-it('displays all 10 official EMGB Campus v3.0 manuals on /documentos for staff and restricts alumna to student manual', function () {
+it('displays all 10 manuals for super_admin, restricts technical manuals (01-03) from non-super_admin staff, and limits alumna to student manual', function () {
+    $superAdmin = $this->superAdmin;
     $director = $this->director;
 
-    $this->actingAs($director)
+    // 1. Super Admin ve los 10 manuales (3 técnicos + 7 operativos)
+    $this->actingAs($superAdmin)
         ->get('/documentos')
         ->assertOk()
         ->assertSee('Manuales Oficiales del Sistema (PDF y Word Editable .docx)')
@@ -29,8 +32,39 @@ it('displays all 10 official EMGB Campus v3.0 manuals on /documentos for staff a
         ->assertSee('MAN-USR-04')
         ->assertSee('MAN-ROL-01')
         ->assertSee('MAN-ROL-06')
-        ->assertSee('Descargar Todos los Manuales');
+        ->assertSee('10 PDF + 10 Word');
 
+    // 2. Dirección / personal interno ve únicamente los 7 manuales de usuario (NO los 3 técnicos)
+    $this->actingAs($director)
+        ->get('/documentos')
+        ->assertOk()
+        ->assertSee('MAN-USR-04')
+        ->assertSee('MAN-ROL-01')
+        ->assertSee('MAN-ROL-06')
+        ->assertSee('7 PDF + 7 Word')
+        ->assertDontSee('MAN-TEC-01')
+        ->assertDontSee('MAN-DES-02')
+        ->assertDontSee('MAN-PRU-03');
+
+    // Dirección NO puede descargar directamente ninguno de los 3 manuales técnicos
+    foreach (['manual-tecnico', 'manual-despliegue-produccion', 'manual-pruebas-sistema'] as $techSlug) {
+        $this->actingAs($director)
+            ->get("/documentos/manuales/{$techSlug}/pdf")
+            ->assertForbidden();
+
+        $this->actingAs($director)
+            ->get("/documentos/manuales/{$techSlug}/docx")
+            ->assertForbidden();
+    }
+
+    // Dirección SÍ puede descargar el Manual General de Usuario y Manuales de Rol
+    $dirPdf = $this->actingAs($director)
+        ->get('/documentos/manuales/manual-general-usuario-modulos/pdf?descargar=1')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+    expect(str_starts_with($dirPdf->getContent(), '%PDF-'))->toBeTrue();
+
+    // 3. Alumna solo ve y descarga su manual estudiantil
     $studentUser = User::factory()->create([
         'email' => 'alumna.manuales@ejemplo.cr',
         'is_active' => true,
@@ -43,18 +77,12 @@ it('displays all 10 official EMGB Campus v3.0 manuals on /documentos for staff a
         ->assertOk()
         ->assertSee('MAN-ROL-06')
         ->assertDontSee('MAN-TEC-01')
-        ->assertDontSee('MAN-DES-02');
-
-    // Alumna cannot download internal technical/admin manuals directly
-    $this->actingAs($studentUser)
-        ->get('/documentos/manuales/manual-tecnico/pdf')
-        ->assertForbidden();
+        ->assertDontSee('MAN-USR-04');
 
     $this->actingAs($studentUser)
-        ->get('/documentos/manuales/manual-tecnico/docx')
+        ->get('/documentos/manuales/manual-general-usuario-modulos/pdf')
         ->assertForbidden();
 
-    // Alumna CAN download her own manual in both PDF and editable Word (.docx)
     $pdfRes = $this->actingAs($studentUser)
         ->get('/documentos/manuales/manual-alumnas/pdf?descargar=1')
         ->assertOk()
@@ -67,14 +95,14 @@ it('displays all 10 official EMGB Campus v3.0 manuals on /documentos for staff a
     expect(str_starts_with($docxRes->getContent(), 'PK'))->toBeTrue();
 });
 
-it('generates valid branded PDF and valid well-formed editable Word (.docx) for all 10 manuals', function () {
-    $director = $this->director;
+it('generates valid branded PDF and valid well-formed editable Word (.docx) for all 10 manuals as super_admin', function () {
+    $superAdmin = $this->superAdmin;
     $catalog = app(ManualExportService::class)->catalog();
 
     expect($catalog)->toHaveCount(10);
 
     // Verify PDF HTML preview toolbar includes both PDF and editable Word buttons
-    $this->actingAs($director)
+    $this->actingAs($superAdmin)
         ->get('/documentos/manuales/manual-despliegue-produccion/pdf?vista=html')
         ->assertOk()
         ->assertSee('Descargar PDF')
@@ -83,7 +111,7 @@ it('generates valid branded PDF and valid well-formed editable Word (.docx) for 
 
     // Verify valid PDF for key manuals (Technical, Deployment, Test Plan, General User)
     foreach (['manual-tecnico', 'manual-despliegue-produccion', 'manual-pruebas-sistema', 'manual-general-usuario-modulos'] as $slug) {
-        $resp = $this->actingAs($director)
+        $resp = $this->actingAs($superAdmin)
             ->get("/documentos/manuales/{$slug}/pdf?descargar=1")
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
@@ -95,7 +123,7 @@ it('generates valid branded PDF and valid well-formed editable Word (.docx) for 
 
     // Verify ALL 10 manuals produce valid OOXML .docx with well-formed XML parts
     foreach ($catalog as $manual) {
-        $resp = $this->actingAs($director)
+        $resp = $this->actingAs($superAdmin)
             ->get("/documentos/manuales/{$manual['slug']}/docx")
             ->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
@@ -124,41 +152,56 @@ it('generates valid branded PDF and valid well-formed editable Word (.docx) for 
     }
 });
 
-it('builds a complete ZIP package containing all 10 PDF manuals and all 10 editable Word (.docx) manuals', function () {
-    $director = $this->director;
-
-    $resp = $this->actingAs($director)
+it('builds role-scoped ZIP packages (10 PDF+DOCX for super_admin, 7 user PDF+DOCX for staff)', function () {
+    // Super Admin recibe los 10 PDF + 10 DOCX + 1 LEEME = 21 archivos
+    $respSuper = $this->actingAs($this->superAdmin)
         ->get('/documentos/manuales/paquete/zip')
         ->assertOk()
         ->assertHeader('Content-Type', 'application/zip');
 
-    $tmp = tempnam(sys_get_temp_dir(), 'test_manuals_zip_');
-    file_put_contents($tmp, $resp->getContent());
+    $tmpSuper = tempnam(sys_get_temp_dir(), 'test_manuals_zip_sa_');
+    file_put_contents($tmpSuper, $respSuper->getContent());
 
-    $zip = new ZipArchive;
-    expect($zip->open($tmp))->toBeTrue();
+    $zipSuper = new ZipArchive;
+    expect($zipSuper->open($tmpSuper))->toBeTrue();
+    expect($zipSuper->numFiles)->toBe(21);
+    expect($zipSuper->getFromName('LEEME_MANUALES_EMGB_CAMPUS.txt'))->toContain('EMGB Campus v3.0');
+    $zipSuper->close();
+    @unlink($tmpSuper);
 
-    // 10 PDF + 10 DOCX + 1 LEEME_MANUALES_EMGB_CAMPUS.txt = 21 entries
-    expect($zip->numFiles)->toBe(21);
-    expect($zip->getFromName('LEEME_MANUALES_EMGB_CAMPUS.txt'))->toContain('EMGB Campus v3.0');
+    // Dirección recibe únicamente los 7 manuales de usuario (7 PDF + 7 DOCX + 1 LEEME = 15 archivos)
+    $respDir = $this->actingAs($this->director)
+        ->get('/documentos/manuales/paquete/zip')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/zip');
+
+    $tmpDir = tempnam(sys_get_temp_dir(), 'test_manuals_zip_dir_');
+    file_put_contents($tmpDir, $respDir->getContent());
+
+    $zipDir = new ZipArchive;
+    expect($zipDir->open($tmpDir))->toBeTrue();
+    expect($zipDir->numFiles)->toBe(15);
 
     $pdfCount = 0;
     $docxCount = 0;
-    for ($i = 0; $i < $zip->numFiles; $i++) {
-        $name = $zip->getNameIndex($i);
+    for ($i = 0; $i < $zipDir->numFiles; $i++) {
+        $name = $zipDir->getNameIndex($i);
+        expect($name)->not->toContain('01_EMGB_Campus_Manual_Tecnico');
+        expect($name)->not->toContain('02_EMGB_Campus_Manual_Despliegue');
+        expect($name)->not->toContain('03_EMGB_Campus_Manual_Pruebas');
         if (str_starts_with($name, 'pdf/') && str_ends_with($name, '.pdf')) {
             $pdfCount++;
-            expect(str_starts_with((string) $zip->getFromIndex($i), '%PDF-'))->toBeTrue();
+            expect(str_starts_with((string) $zipDir->getFromIndex($i), '%PDF-'))->toBeTrue();
         }
         if (str_starts_with($name, 'word_editable/') && str_ends_with($name, '.docx')) {
             $docxCount++;
-            expect(str_starts_with((string) $zip->getFromIndex($i), 'PK'))->toBeTrue();
+            expect(str_starts_with((string) $zipDir->getFromIndex($i), 'PK'))->toBeTrue();
         }
     }
 
-    expect($pdfCount)->toBe(10);
-    expect($docxCount)->toBe(10);
+    expect($pdfCount)->toBe(7);
+    expect($docxCount)->toBe(7);
 
-    $zip->close();
-    @unlink($tmp);
+    $zipDir->close();
+    @unlink($tmpDir);
 });

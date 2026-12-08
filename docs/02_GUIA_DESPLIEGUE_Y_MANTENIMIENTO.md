@@ -51,8 +51,10 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 ---
 
 ## 3. Instalación y Despliegue Limpio (Día 1)
+> **Confidencialidad y Propiedad Intelectual:** Este documento y el acceso al repositorio privado de código fuente son de uso exclusivo del **Super Administrador (Soluciones EMGB, Ltda.)** y no están visibles para usuarios operativos en `/documentos`.
+
 ```bash
-git clone https://github.com/yajairamoralesbarrera/cecap-suri.git /var/www/emgb-campus
+git clone <REPOSITORIO_PRIVADO_SOLUCIONES_EMGB> /var/www/emgb-campus
 cd /var/www/emgb-campus
 
 composer install --no-dev --optimize-autoloader
