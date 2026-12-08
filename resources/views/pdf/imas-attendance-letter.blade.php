@@ -177,7 +177,7 @@
     </table>
 
     <div class="footer-note">
-        Documento emitido por SIGECAP · {{ $settings->institution_name }} · {{ $settings->email }} · {{ $settings->phone }}
+        Documento emitido por EMGB Campus · {{ $settings->institution_name }} · {{ $settings->email }} · {{ $settings->phone }}
     </div>
 </body>
 </html>

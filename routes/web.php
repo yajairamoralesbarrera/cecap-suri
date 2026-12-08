@@ -95,7 +95,7 @@ Route::middleware(['auth'])->group(function () {
             ->middleware(['module.enabled:imas', 'cecap.perm:imas.view'])
             ->name('imas.export.excel');
 
-        // Manuales Oficiales SIGECAP v3.0 (PDF, Word Editable .docx y Paquete ZIP)
+        // Manuales Oficiales EMGB Campus v3.0 (PDF, Word Editable .docx y Paquete ZIP)
         Route::get('/documentos/manuales/paquete/zip', [ManualDownloadController::class, 'downloadZip'])
             ->middleware(['module.enabled:documentos', 'cecap.perm:documentos.view'])
             ->name('documentos.manuales.zip');

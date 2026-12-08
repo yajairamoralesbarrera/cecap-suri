@@ -187,7 +187,7 @@
 <body>
     @if(empty($isHtmlPreview))
         <div class="pdf-footer">
-            <span class="pdf-footer-left">SIGECAP v3.0 · {{ $manual['code'] }} · © 2026 Soluciones EMGB, Ltda. — Todos los derechos reservados.</span>
+            <span class="pdf-footer-left">EMGB Campus v3.0 · {{ $manual['code'] }} · © 2026 Soluciones EMGB, Ltda. — Todos los derechos reservados.</span>
             <span class="pdf-footer-right">Página <span class="page-num"></span></span>
         </div>
     @endif
@@ -196,17 +196,17 @@
         <div class="cover-top">
             <table class="cover-logos-table">
                 <tr>
-                    <td style="width: 34%; text-align: left;">
+                    <td style="width: 30%; text-align: left;">
                         @if(!empty($logoSuriUri))
                             <img src="{{ $logoSuriUri }}" alt="SURÍ" style="height: 36px; background: #ffffff; padding: 3px 6px; border-radius: 4px;">
                         @endif
                     </td>
-                    <td style="width: 32%; text-align: center;">
-                        @if(!empty($logoSigecapUri))
-                            <img src="{{ $logoSigecapUri }}" alt="SIGECAP" style="height: 34px; background: #ffffff; padding: 3px 8px; border-radius: 4px;">
+                    <td style="width: 40%; text-align: center;">
+                        @if(!empty($logoEmgbCampusUri))
+                            <img src="{{ $logoEmgbCampusUri }}" alt="EMGB Campus" style="height: 34px; background: #ffffff; padding: 4px 10px; border-radius: 4px;">
                         @endif
                     </td>
-                    <td style="width: 34%; text-align: right;">
+                    <td style="width: 30%; text-align: right;">
                         @if(!empty($logoEmgbUri))
                             <img src="{{ $logoEmgbUri }}" alt="Soluciones EMGB, Ltda." style="height: 28px; background: #ffffff; padding: 3px 6px; border-radius: 4px;">
                         @endif
@@ -218,7 +218,7 @@
             <div class="cover-meta">{{ $settings->institution_name }} · Dirigido a: {{ $manual['roles_hint'] }} · Generado: {{ $generatedAt }} (CR)</div>
         </div>
         <div class="cover-copyright">
-            <strong>Propiedad Intelectual:</strong> © 2026 <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados. Sistema Integral de Gestión Educativa y Capacitación (<strong>SIGECAP</strong>) — Edición CeCap SURÍ, Costa Rica.
+            <strong>Propiedad Intelectual:</strong> © 2026 <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados. <strong>EMGB Campus</strong> — <em>Excelencia, Método, Gestión y Bienestar</em> (Edición CeCap SURÍ, Costa Rica).
         </div>
     </div>
 

@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="../public/images/logo-sigecap.png" alt="SIGECAP" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="44">
 </p>
 
-# 01 — Manual Técnico de SIGECAP (v3.0)
-### Sistema Integral de Gestión Educativa y Capacitación · Edición CeCap SURÍ (Costa Rica)
+# 01 — Manual Técnico de EMGB Campus (v3.0)
+### Excelencia, Método, Gestión y Bienestar · Edición CeCap SURÍ (Costa Rica)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados. Propiedad intelectual exclusiva de Soluciones EMGB, Ltda. Ver [`LICENSE`](../LICENSE).
 
 ---
 
 ## 1. Arquitectura General y Stack Tecnológico
-**SIGECAP** está diseñado como un monolito reactivo moderno de alta confiabilidad, seguridad reforzada y bajo costo operativo:
+**EMGB Campus** está diseñado como un monolito reactivo moderno de alta confiabilidad, seguridad reforzada y bajo costo operativo:
 
 | Capa | Tecnología / Implementación |
 |---|---|
@@ -93,7 +93,7 @@
 | [`AttachmentService`](../app/Services/AttachmentService.php) | Almacenamiento privado en `storage/app/private/attachments` (PDF, imágenes y XML Hacienda CR), huella SHA-256, versionado y archivado lógico |
 | [`GovernanceService`](../app/Services/GovernanceService.php) | Guardas de roles críticos, clonación segura de permisos, política de dominio `@proyectosuri.org` y reseteo de clave a `CeCap1234*` |
 | [`SimpleXlsxWriter`](../app/Services/SimpleXlsxWriter.php) | Generador nativo de libros Excel `.xlsx` multi-hoja (Asistencias, Habilidades Blandas, Pagadores/Patrocinantes y Control IMAS) |
-| [`ManualExportService`](../app/Services/ManualExportService.php) | Exportación de los 10 manuales SIGECAP v3.0 a PDF membretado, Word editable (`.docx`) nativo OOXML y paquete `.zip` |
+| [`ManualExportService`](../app/Services/ManualExportService.php) | Exportación de los 10 manuales EMGB Campus v3.0 a PDF membretado, Word editable (`.docx`) nativo OOXML y paquete `.zip` |
 | [`AuditService`](../app/Services/AuditService.php) | Bitácora centralizada inmutable en `audit_logs` |
 
 ---

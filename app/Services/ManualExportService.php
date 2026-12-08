@@ -12,7 +12,7 @@ use ZipArchive;
 class ManualExportService
 {
     /**
-     * Catálogo oficial de los 10 manuales de SIGECAP v3.0.
+     * Catálogo oficial de los 10 manuales de EMGB Campus v3.0.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -22,13 +22,13 @@ class ManualExportService
             [
                 'slug' => 'manual-tecnico',
                 'code' => 'MAN-TEC-01',
-                'title' => 'Manual Técnico de SIGECAP v3.0',
+                'title' => 'Manual Técnico de EMGB Campus v3.0',
                 'group' => 'sistema',
                 'group_label' => 'Manuales del Sistema',
                 'description' => 'Arquitectura Laravel 13 + Livewire 4 + PostgreSQL 16, triggers de integridad, matriz RBAC (8 roles × 42 permisos), MFA parametrizable, servicios de dominio, correo @proyectosuri.org, recuperación dual, IMAS y pruebas.',
                 'roles_hint' => 'Super Admin · TI · Desarrollo',
                 'relative_path' => 'docs/01_MANUAL_TECNICO.md',
-                'filename_base' => '01_SIGECAP_Manual_Tecnico_v3',
+                'filename_base' => '01_EMGB_Campus_Manual_Tecnico_v3',
                 'student_visible' => false,
             ],
             [
@@ -40,7 +40,7 @@ class ManualExportService
                 'description' => 'Instalación en servidor VPS Ubuntu + Nginx + HTTPS, configuración de correo @proyectosuri.org y SMTP, puesta en marcha Día 1 en SURÍ, backups PostgreSQL y actualizaciones seguras.',
                 'roles_hint' => 'Super Admin · TI · Infraestructura',
                 'relative_path' => 'docs/02_GUIA_DESPLIEGUE_Y_MANTENIMIENTO.md',
-                'filename_base' => '02_SIGECAP_Manual_Despliegue_Produccion_v3',
+                'filename_base' => '02_EMGB_Campus_Manual_Despliegue_Produccion_v3',
                 'student_visible' => false,
             ],
             [
@@ -52,7 +52,7 @@ class ManualExportService
                 'description' => 'Estrategia de pruebas automatizadas (17 suites Pest aisladas en cecap_testing), checklist UAT módulo por módulo, seguridad, MFA, IMAS, finanzas, solvencia en oficina y graduación.',
                 'roles_hint' => 'Super Admin · QA · Dirección',
                 'relative_path' => 'docs/03_PLAN_DE_PRUEBAS_SISTEMA.md',
-                'filename_base' => '03_SIGECAP_Manual_Pruebas_Sistema_v3',
+                'filename_base' => '03_EMGB_Campus_Manual_Pruebas_Sistema_v3',
                 'student_visible' => false,
             ],
             [
@@ -61,10 +61,10 @@ class ManualExportService
                 'title' => 'Manual General de Usuario (Módulo por Módulo)',
                 'group' => 'sistema',
                 'group_label' => 'Manuales del Sistema',
-                'description' => 'Guía operativa paso a paso de los 14 módulos de SIGECAP: acceso, primer ingreso, inscripción, admisiones, oferta académica, seguimiento, finanzas, IMAS, graduación, personal, documentos y gobierno.',
+                'description' => 'Guía operativa paso a paso de los 14 módulos de EMGB Campus: acceso, MFA, inscripción, admisiones, oferta académica, seguimiento, finanzas, IMAS, graduación, personal, documentos y gobierno.',
                 'roles_hint' => 'Todos los colaboradores y administración',
                 'relative_path' => 'docs/04_MANUAL_GENERAL_DE_USUARIO_POR_MODULO.md',
-                'filename_base' => '04_SIGECAP_Manual_General_Usuario_Por_Modulo_v3',
+                'filename_base' => '04_EMGB_Campus_Manual_General_Usuario_Por_Modulo_v3',
                 'student_visible' => false,
             ],
             [
@@ -73,10 +73,10 @@ class ManualExportService
                 'title' => 'Manual de Rol: Super Admin y Dirección',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Gobierno institucional, gestión de usuarios (@proyectosuri.org), reseteo a clave temporal CeCap1234*, firmante de cartas IMAS, auditoría, Xero y reportería ejecutiva.',
+                'description' => 'Gobierno institucional, gestión de usuarios (@proyectosuri.org), MFA parametrizable por rol/usuario, reseteo a clave temporal CeCap1234*, firmante de cartas IMAS, auditoría, Xero y reportería ejecutiva.',
                 'roles_hint' => 'Super Admin · Dirección',
                 'relative_path' => 'docs/manuales_usuario/01_MANUAL_SUPERADMIN_Y_DIRECCION.md',
-                'filename_base' => '05_SIGECAP_Manual_Rol_SuperAdmin_y_Direccion_v3',
+                'filename_base' => '05_EMGB_Campus_Manual_Rol_SuperAdmin_y_Direccion_v3',
                 'student_visible' => false,
             ],
             [
@@ -85,10 +85,10 @@ class ManualExportService
                 'title' => 'Manual de Rol: Secretaría y Admisiones (Asistente Administrativo)',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Registro y aprobación de matrículas, planillas PDF, lista de espera, reseteo de clave a CeCap1234*, cartas IMAS firmadas como Asistente Administrativo y repositorio documental.',
+                'description' => 'Registro y aprobación de matrículas, planillas PDF, lista de espera, solvencia en oficina, reseteo de clave a CeCap1234*, cartas IMAS firmadas como Asistente Administrativo y repositorio documental.',
                 'roles_hint' => 'Secretaría · Asistente Administrativo',
                 'relative_path' => 'docs/manuales_usuario/02_MANUAL_SECRETARIA_Y_ADMISIONES.md',
-                'filename_base' => '06_SIGECAP_Manual_Rol_Secretaria_y_Admisiones_v3',
+                'filename_base' => '06_EMGB_Campus_Manual_Rol_Secretaria_y_Admisiones_v3',
                 'student_visible' => false,
             ],
             [
@@ -97,10 +97,10 @@ class ManualExportService
                 'title' => 'Manual de Rol: Administración y Caja',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Cobros en caja, recibos PDF, pagadores y saldos, Control IMAS (9 rubros, Excel 3 hojas y cartas mensuales), planilla de personal, Xero y apoyo de reseteo de contraseña.',
+                'description' => 'Cobros en caja, recibos PDF, pagadores y saldos, Control IMAS (9 rubros, Excel 3 hojas y cartas mensuales), planilla/facturas electrónicas CR, Xero y apoyo de reseteo de contraseña.',
                 'roles_hint' => 'Administración y Caja',
                 'relative_path' => 'docs/manuales_usuario/03_MANUAL_ADMINISTRACION_Y_CAJA.md',
-                'filename_base' => '07_SIGECAP_Manual_Rol_Administracion_y_Caja_v3',
+                'filename_base' => '07_EMGB_Campus_Manual_Rol_Administracion_y_Caja_v3',
                 'student_visible' => false,
             ],
             [
@@ -109,10 +109,10 @@ class ManualExportService
                 'title' => 'Manual de Rol: Coordinación Académica y de Categoría',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Categorías, cursos, ediciones, control anti-choque de horarios, seguimiento de asistencia, graduación y diplomas QR, gestión completa de Control IMAS (9 rubros, Excel y cartas) y reseteo de clave CeCap1234*.',
+                'description' => 'Categorías, cursos, ediciones, control anti-choque de horarios, seguimiento de asistencia, graduación al culminar cursos y diplomas QR, gestión completa de Control IMAS (9 rubros, Excel y cartas) y reseteo de clave CeCap1234*.',
                 'roles_hint' => 'Coordinación Académica · Coord. Categoría',
                 'relative_path' => 'docs/manuales_usuario/04_MANUAL_COORDINACION_ACADEMICA_Y_CATEGORIA.md',
-                'filename_base' => '08_SIGECAP_Manual_Rol_Coordinacion_Academica_v3',
+                'filename_base' => '08_EMGB_Campus_Manual_Rol_Coordinacion_Academica_v3',
                 'student_visible' => false,
             ],
             [
@@ -121,10 +121,10 @@ class ManualExportService
                 'title' => 'Manual de Rol: Profesoras y Personal Docente',
                 'group' => 'roles',
                 'group_label' => 'Manuales por Rol',
-                'description' => 'Primer ingreso con @proyectosuri.org y correo de recuperación, toma de asistencia, registro de notas, habilidades blandas, actividades docentes y consulta de expediente propio.',
+                'description' => 'Primer ingreso con @proyectosuri.org, MFA y correo de recuperación, toma de asistencia desde cualquier dispositivo, asistencia docente, notas, habilidades blandas y Factura Electrónica CR.',
                 'roles_hint' => 'Profesoras · Personal Docente',
                 'relative_path' => 'docs/manuales_usuario/05_MANUAL_PROFESORAS_Y_PERSONAL.md',
-                'filename_base' => '09_SIGECAP_Manual_Rol_Profesoras_y_Personal_v3',
+                'filename_base' => '09_EMGB_Campus_Manual_Rol_Profesoras_y_Personal_v3',
                 'student_visible' => false,
             ],
             [
@@ -136,7 +136,7 @@ class ManualExportService
                 'description' => 'Inscripción en línea sin registro, creación de cuenta con correo personal y de recuperación, descarga de planilla, recibos, diplomas con QR y recuperación dual de contraseña.',
                 'roles_hint' => 'Alumnas · Postulantes',
                 'relative_path' => 'docs/manuales_usuario/06_MANUAL_ALUMNAS_E_INSCRIPCION_EN_LINEA.md',
-                'filename_base' => '10_SIGECAP_Manual_Rol_Alumnas_y_Portal_v3',
+                'filename_base' => '10_EMGB_Campus_Manual_Rol_Alumnas_y_Portal_v3',
                 'student_visible' => true,
             ],
         ];
@@ -231,7 +231,7 @@ class ManualExportService
             'bodyHtml' => $bodyHtml,
             'settings' => $settings,
             'logoSuriUri' => $settings->logoDataUri(),
-            'logoSigecapUri' => $this->imageToDataUri(public_path('images/logo-sigecap.png')),
+            'logoEmgbCampusUri' => $this->imageToDataUri(public_path('images/logo-emgb-campus.png')),
             'logoEmgbUri' => $this->imageToDataUri(public_path('images/logo-emgb.png')),
             'generatedAt' => now('America/Costa_Rica')->format('d/m/Y H:i'),
         ];
@@ -256,7 +256,7 @@ class ManualExportService
         $settings = InstitutionSetting::current();
         $generatedAt = now('America/Costa_Rica')->format('d/m/Y H:i');
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'sigecap_docx_');
+        $tmpPath = tempnam(sys_get_temp_dir(), 'emgb_campus_docx_');
         if ($tmpPath === false) {
             throw new RuntimeException('No se pudo crear archivo temporal para generar Word (.docx).');
         }
@@ -289,7 +289,7 @@ class ManualExportService
     public function buildAllZipBinary(User $user): string
     {
         $manuals = $this->visibleForUser($user);
-        $tmpPath = tempnam(sys_get_temp_dir(), 'sigecap_manuals_zip_');
+        $tmpPath = tempnam(sys_get_temp_dir(), 'emgb_campus_manuals_zip_');
         if ($tmpPath === false) {
             throw new RuntimeException('No se pudo crear archivo temporal para el paquete ZIP.');
         }
@@ -301,8 +301,8 @@ class ManualExportService
         }
 
         $indexLines = [
-            'SIGECAP v3.0 — Paquete Oficial de Manuales (PDF + Word Editable .docx)',
-            'Sistema Integral de Gestión Educativa y Capacitación · Edición CeCap SURÍ (Costa Rica)',
+            'EMGB Campus v3.0 — Paquete Oficial de Manuales (PDF + Word Editable .docx)',
+            'Excelencia, Método, Gestión y Bienestar · Edición CeCap SURÍ (Costa Rica)',
             '© 2026 Soluciones EMGB, Ltda. Todos los derechos reservados.',
             'Generado: '.now('America/Costa_Rica')->format('d/m/Y H:i').' (CR)',
             str_repeat('=', 78),
@@ -319,7 +319,7 @@ class ManualExportService
             $indexLines[] = sprintf('    Word Editable: word_editable/%s.docx', $base);
         }
 
-        $zip->addFromString('LEEME_MANUALES_SIGECAP.txt', implode("\r\n", $indexLines)."\r\n");
+        $zip->addFromString('LEEME_MANUALES_EMGB_CAMPUS.txt', implode("\r\n", $indexLines)."\r\n");
         $zip->close();
 
         $binary = (string) file_get_contents($tmpPath);
@@ -468,7 +468,7 @@ XML;
 
     protected function docxHeaderXml(array $manual): string
     {
-        $text = $this->xmlEscape(sprintf('SIGECAP v3.0 · Edición CeCap SURÍ (Costa Rica)   |   %s — %s', $manual['code'], $manual['title']));
+        $text = $this->xmlEscape(sprintf('EMGB Campus v3.0 · Edición CeCap SURÍ (Costa Rica)   |   %s — %s', $manual['code'], $manual['title']));
 
         return <<<XML
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -489,7 +489,7 @@ XML;
 
     protected function docxFooterXml(): string
     {
-        $left = $this->xmlEscape('© 2026 Soluciones EMGB, Ltda. — Todos los derechos reservados · Documento oficial editable SIGECAP v3.0 · Página ');
+        $left = $this->xmlEscape('© 2026 Soluciones EMGB, Ltda. — Todos los derechos reservados · Documento oficial editable EMGB Campus v3.0 · Página ');
 
         return <<<XML
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -581,7 +581,7 @@ XML;
       <w:tcPr><w:tcW w:w="9972" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0F4C4C"/></w:tcPr>
       <w:p>
         <w:pPr><w:spacing w:after="40"/></w:pPr>
-        <w:r><w:rPr><w:b/><w:color w:val="A7F3D0"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr><w:t>SIGECAP v3.0 — DOCUMENTO OFICIAL EDITABLE · {$code}</w:t></w:r>
+        <w:r><w:rPr><w:b/><w:color w:val="A7F3D0"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr><w:t>EMGB CAMPUS v3.0 — DOCUMENTO OFICIAL EDITABLE · {$code}</w:t></w:r>
       </w:p>
       <w:p>
         <w:pPr><w:spacing w:after="40"/></w:pPr>
@@ -599,7 +599,7 @@ XML;
       <w:p>
         <w:pPr><w:spacing w:after="0"/></w:pPr>
         <w:r><w:rPr><w:b/><w:color w:val="0F4C4C"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t>Propiedad Intelectual: </w:t></w:r>
-        <w:r><w:rPr><w:color w:val="334155"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t>© 2026 Soluciones EMGB, Ltda. Todos los derechos reservados. Sistema Integral de Gestión Educativa y Capacitación (SIGECAP).</w:t></w:r>
+        <w:r><w:rPr><w:color w:val="334155"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t>© 2026 Soluciones EMGB, Ltda. Todos los derechos reservados. EMGB Campus — Excelencia, Método, Gestión y Bienestar.</w:t></w:r>
       </w:p>
     </w:tc>
   </w:tr>

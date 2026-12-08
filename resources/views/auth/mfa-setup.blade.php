@@ -29,7 +29,7 @@
                     @endforeach
                 </div>
             </div>
-            <a href="{{ route('panel') }}" class="cecap-btn-primary w-full text-center">Continuar al Panel de SIGECAP</a>
+            <a href="{{ route('panel') }}" class="cecap-btn-primary w-full text-center">Continuar al Panel de EMGB Campus</a>
         @else
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-center">
                 <p class="text-xs text-slate-700 leading-relaxed">

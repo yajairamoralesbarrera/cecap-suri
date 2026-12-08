@@ -8,12 +8,12 @@
         </div>
     @endif
 
-    {{-- Centro Oficial de Descarga de Manuales SIGECAP v3.0 (PDF + Word Editable .docx) --}}
+    {{-- Centro Oficial de Descarga de Manuales EMGB Campus v3.0 (PDF + Word Editable .docx) --}}
     <div class="cecap-card space-y-5 border-2 border-brand-200 bg-gradient-to-b from-white to-brand-50/30">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div class="space-y-1">
                 <div class="inline-flex items-center gap-2">
-                    <span class="cecap-badge bg-brand-900 text-white">SIGECAP v3.0</span>
+                    <span class="cecap-badge bg-brand-900 text-white">EMGB Campus v3.0</span>
                     <span class="cecap-badge bg-emerald-100 text-emerald-900">{{ $totalManualsCount }} {{ $totalManualsCount === 1 ? 'manual disponible' : 'manuales disponibles' }}</span>
                 </div>
                 <h2 class="text-lg font-extrabold text-brand-950">Manuales Oficiales del Sistema (PDF y Word Editable .docx)</h2>
@@ -25,7 +25,7 @@
                 <a
                     href="{{ route('documentos.manuales.zip', [], false) }}"
                     data-blob-download="{{ route('documentos.manuales.zip', [], false) }}"
-                    data-download-filename="{{ $isStudentOnly ? 'SIGECAP_Manual_Alumnas_PDF_y_Word_v3.zip' : 'SIGECAP_Manuales_Oficiales_PDF_y_Word_v3.zip' }}"
+                    data-download-filename="{{ $isStudentOnly ? 'EMGB_Campus_Manual_Alumnas_PDF_y_Word_v3.zip' : 'EMGB_Campus_Manuales_Oficiales_PDF_y_Word_v3.zip' }}"
                     class="cecap-btn-primary !min-h-10 !px-4 text-xs"
                 >
                     Descargar {{ $isStudentOnly ? 'Manual (.zip · PDF + Word)' : 'Todos los Manuales (.zip · 10 PDF + 10 Word)' }}

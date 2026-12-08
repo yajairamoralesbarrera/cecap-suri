@@ -102,7 +102,7 @@ class MfaService
 
     public function provisioningUri(User $user, string $plainSecret): string
     {
-        $issuer = 'SIGECAP CeCap SURI';
+        $issuer = 'EMGB Campus CeCap SURI';
         $label = rawurlencode($issuer.':'.$user->email);
 
         return sprintf(

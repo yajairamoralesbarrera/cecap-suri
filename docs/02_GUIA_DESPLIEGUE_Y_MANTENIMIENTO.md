@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="../public/images/logo-sigecap.png" alt="SIGECAP" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="44">
 </p>
 
 # 02 — Guía de Despliegue a Producción, Operación Xero/IMAS y Mantenimiento
-### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ v3.0)
+### EMGB Campus · Excelencia, Método, Gestión y Bienestar (Edición CeCap SURÍ v3.0)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---
@@ -15,7 +15,7 @@
 - **Servidor VPS (Linux Ubuntu 24.04 LTS):**
   - Mínimo recomendado: **2 vCPU, 4 GB RAM, 40–80 GB SSD** (DigitalOcean, Hetzner, AWS Lightsail o servidor institucional).
 - **Subdominio + Certificado HTTPS (Obligatorio):**
-  - Ej.: `sigecap.proyectosuri.org` o `cecap.proyectosuri.org` apuntando a la IP del servidor.
+  - Ej.: `campus.proyectosuri.org` o `cecap.proyectosuri.org` apuntando a la IP del servidor.
   - Certificado SSL gratuito con **Let's Encrypt (`certbot`)** con renovación automática — obligatorio para instalación PWA en celulares/PC y verificación QR pública de diplomas.
 - **Software Base:**
   - Nginx + PHP 8.3 / 8.4-FPM con extensiones: `pgsql`, `pdo_pgsql`, `mbstring`, `xml`, `dom`, `gd`, `curl`, `zip`, `bcmath`, `intl`.
@@ -42,9 +42,9 @@
 
 ## 2. Preparación de Base de Datos PostgreSQL 16
 ```sql
-CREATE USER sigecap WITH PASSWORD 'CLAVE_SEGURA_PRODUCCION';
-CREATE DATABASE sigecap OWNER sigecap ENCODING 'UTF8';
-\c sigecap
+CREATE USER emgb_campus WITH PASSWORD 'CLAVE_SEGURA_PRODUCCION';
+CREATE DATABASE emgb_campus OWNER emgb_campus ENCODING 'UTF8';
+\c emgb_campus
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 ```
@@ -53,23 +53,23 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 ## 3. Instalación y Despliegue Limpio (Día 1)
 ```bash
-git clone https://github.com/yajairamoralesbarrera/cecap-suri.git /var/www/sigecap
-cd /var/www/sigecap
+git clone https://github.com/yajairamoralesbarrera/cecap-suri.git /var/www/emgb-campus
+cd /var/www/emgb-campus
 
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 
 cp .env.example .env
 # Configurar en .env:
-#   APP_NAME="SIGECAP"
+#   APP_NAME="EMGB Campus"
 #   APP_ENV=production
 #   APP_DEBUG=false
-#   APP_URL=https://sigecap.proyectosuri.org
+#   APP_URL=https://campus.proyectosuri.org
 #   DB_CONNECTION=pgsql
 #   DB_HOST=127.0.0.1
 #   DB_PORT=5432
-#   DB_DATABASE=sigecap
-#   DB_USERNAME=sigecap
+#   DB_DATABASE=emgb_campus
+#   DB_USERNAME=emgb_campus
 #   DB_PASSWORD=CLAVE_SEGURA_PRODUCCION
 #   MAIL_MAILER=smtp
 #   MAIL_HOST=...
@@ -77,7 +77,7 @@ cp .env.example .env
 #   MAIL_USERNAME=...
 #   MAIL_PASSWORD=...
 #   MAIL_FROM_ADDRESS="notificaciones@proyectosuri.org"
-#   MAIL_FROM_NAME="SIGECAP — CeCap SURÍ"
+#   MAIL_FROM_NAME="EMGB Campus — CeCap SURÍ"
 
 php artisan key:generate
 php artisan storage:link
@@ -122,14 +122,14 @@ php artisan optimize
 ## 5. Respaldos, Actualizaciones y Salud del Sistema
 1. **Respaldo diario PostgreSQL (`cron` 2:00 a.m.):**
    ```bash
-   pg_dump -Fc -U sigecap -h 127.0.0.1 sigecap > /backups/sigecap_$(date +%Y%m%d).dump
+   pg_dump -Fc -U emgb_campus -h 127.0.0.1 emgb_campus > /backups/emgb_campus_$(date +%Y%m%d).dump
    ```
 2. **Respaldo diario de almacenamiento privado y plantillas:**
    - `storage/app/private/attachments` (expedientes y contratos verificados con SHA-256).
    - `storage/app/public/diploma-templates` (fondos gráficos de diplomas por curso).
 3. **Procedimiento seguro de actualización de código:**
    ```bash
-   cd /var/www/sigecap
+   cd /var/www/emgb-campus
    git pull origin main
    composer install --no-dev --optimize-autoloader
    npm ci && npm run build

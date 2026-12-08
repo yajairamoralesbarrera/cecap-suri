@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="../../public/images/logo-sigecap.png" alt="SIGECAP" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
 </p>
 
 # Manual de Rol 01 — Super Administrador y Dirección
-### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ v3.0)
+### EMGB Campus · Excelencia, Método, Gestión y Bienestar (Edición CeCap SURÍ v3.0)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---

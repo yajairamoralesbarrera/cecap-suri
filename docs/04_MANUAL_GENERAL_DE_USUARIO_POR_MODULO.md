@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="../public/images/logo-sigecap.png" alt="SIGECAP" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="44">
 </p>
 
-# 04 — Manual General de Usuario de SIGECAP (Módulo por Módulo)
-### Sistema Integral de Gestión Educativa y Capacitación · Edición CeCap SURÍ (Costa Rica) v3.0
+# 04 — Manual General de Usuario de EMGB Campus (Módulo por Módulo)
+### Excelencia, Método, Gestión y Bienestar · Edición CeCap SURÍ (Costa Rica) v3.0
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
-Este manual describe la operación completa de **SIGECAP**, recorriendo paso a paso cada uno de los **14 módulos** del sistema. Para guías enfocadas exclusivamente en un cargo específico, consulte la carpeta [`manuales_usuario/`](manuales_usuario/).
+Este manual describe la operación completa de **EMGB Campus**, recorriendo paso a paso cada uno de los **14 módulos** del sistema. Para guías enfocadas exclusivamente en un cargo específico, consulte la carpeta [`manuales_usuario/`](manuales_usuario/).
 
 ---
 
@@ -66,7 +66,7 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 7 — Finanzas y Caja (`/finanzas`)
-- **Caja y Abonos (Prelación Estricta):** al cobrar, SIGECAP aplica siempre **`1.º Matrícula completa → 2.º Mensualidad más antigua`**. Use **`Distribuir por Prelación`** para repartir cualquier monto parcial o total y emitir el recibo oficial **`REC-YYYY-NNNNN`** en PDF.
+- **Caja y Abonos (Prelación Estricta):** al cobrar, EMGB Campus aplica siempre **`1.º Matrícula completa → 2.º Mensualidad más antigua`**. Use **`Distribuir por Prelación`** para repartir cualquier monto parcial o total y emitir el recibo oficial **`REC-YYYY-NNNNN`** en PDF.
 - **Importar Informe de Xero (`Importar Xero`):** cargue archivos **`.xlsx`** o **`.csv`** exportados desde **Xero** (`Account Transactions` o `Paid Invoices`), revise la vista previa conciliada (con asignación manual para filas sin nombre y bloqueo automático de duplicados) y confirme para emitir todos los recibos en lote.
 - **Becas con Umbral de Dirección:** las becas nunca alteran el Monto Bruto; si superan el umbral parametrizado (defecto `≥ 80%`), quedan pendientes de autorización inline de **Dirección**.
 - **Pagadores / Patrocinantes:** gestione IMAS, empresas o terceros y exporte el **Excel de 3 hojas**.
@@ -114,7 +114,7 @@ Este manual describe la operación completa de **SIGECAP**, recorriendo paso a p
 ---
 
 ## Módulo 12 — Repositorio Documental (`/documentos`)
-- **Manuales Oficiales SIGECAP v3.0:** descargue los 10 manuales en **PDF**, **Word Editable (`.docx`)** o paquete completo **`.zip`**.
+- **Manuales Oficiales EMGB Campus v3.0:** descargue los 10 manuales en **PDF**, **Word Editable (`.docx`)** o paquete completo **`.zip`**.
 - **Documentos Institucionales:** biblioteca privada de documentos institucionales y reglamentos con versionado, huella criptográfica SHA-256 y descarga protegida por sesión.
 
 ---

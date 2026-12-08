@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="../public/images/logo-sigecap.png" alt="SIGECAP" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="44">
 </p>
 
-# 03 — Plan de Pruebas y Matriz de Verificación de SIGECAP (v3.0)
-### Sistema Integral de Gestión Educativa y Capacitación · Edición CeCap SURÍ (Costa Rica)
+# 03 — Plan de Pruebas y Matriz de Verificación de EMGB Campus (v3.0)
+### Excelencia, Método, Gestión y Bienestar · Edición CeCap SURÍ (Costa Rica)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---
@@ -27,7 +27,7 @@ php artisan test
 | 8 | `SoftSkillsWeeklyAttendanceAndWorkshopsTest` | Control semanal transversal de Habilidades Blandas y créditos de talleres institucionales |
 | 9 | `FinanceCashierAndScholarshipApprovalTest` | Cambio limpio de alumna en Caja, umbral parametrizable de beca (Dirección ≥80%), Excel 3 hojas de Pagadores, **recargo único de morosidad parametrizable** (defecto día 15 / 10%) y prelación estricta Matrícula → Mensualidad más antigua |
 | 10 | `XeroPaymentImportTest` | Lectura nativa de reportes Xero `.csv` (`Account Transactions`) y `.xlsx` (`Paid Invoices`), conciliación automática/manual, prelación estricta y bloqueo anti-duplicados por `external_reference` |
-| 11 | `ImasControlModuleTest` | RBAC en `/imas` (incluyendo **gestión completa para Coordinación Académica**), registro multi-rubro mensual (9 rubros incluyendo Otros con detalle obligatorio), matriz por alumna, integración opcional con Caja, anulación auditada sin borrado físico, **Cartas Mensuales de Asistencia IMAS** con los 3 firmantes seleccionables (Directora / Coordinadora Académica / Asistente Administrativo), descarga PDF individual/lote, Excel general/por alumna y branding de SIGECAP en footer |
+| 11 | `ImasControlModuleTest` | RBAC en `/imas` (incluyendo **gestión completa para Coordinación Académica**), registro multi-rubro mensual (9 rubros incluyendo Otros con detalle obligatorio), matriz por alumna, integración opcional con Caja, anulación auditada sin borrado físico, **Cartas Mensuales de Asistencia IMAS** con los 3 firmantes seleccionables (Directora / Coordinadora Académica / Asistente Administrativo), descarga PDF individual/lote, Excel general/por alumna y branding de EMGB Campus en footer |
 | 12 | `GraduationRosterAndConsecutivesTest` | Consecutivos históricos, flujo 2 pasos **al culminar cada curso (no mensual)**, 1 Acta por curso, Diploma de Excelencia SURÍ, plantillas gráficas por curso, **Diplomas del Curso PDF** (lote 1 hoja/alumna), **Carta de Habilidades Blandas** (mínimo parametrizable, firmas Directora + Coordinadora Académica y lote por curso) |
 | 13 | `PanelMetricDrilldownTest` | 8 tarjetas KPI clicables en `/panel` con detalle en vivo por módulo y control de permisos |
 | 14 | `TrackingFinanceGraduationAndStaffCrTest` | Integración Finanzas/Becas/Recibos/Reversos, Personal CR (dominio `@proyectosuri.org`, correo de recuperación, atestados obligatorios, Planilla vs Servicios Profesionales 50 dígitos `506...`), PWA manifest/SW y CSV UTF-8 BOM |

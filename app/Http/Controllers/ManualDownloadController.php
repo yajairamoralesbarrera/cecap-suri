@@ -52,7 +52,7 @@ class ManualDownloadController extends Controller
     .cecap-doc-btn-secondary { background: #ffffff; color: #0F4C4C; border-color: #ffffff; }
 </style>
 <div class="cecap-doc-toolbar">
-    <div><strong>Manual Oficial SIGECAP v3.0</strong> · {$safeFilename}</div>
+    <div><strong>Manual Oficial EMGB Campus v3.0</strong> · {$safeFilename}</div>
     <div class="cecap-doc-toolbar-actions">
         <button type="button" id="cecap-doc-print-btn" class="cecap-doc-btn cecap-doc-btn-secondary">Imprimir</button>
         <a href="{$pdfDataUri}" download="{$safeFilename}" class="cecap-doc-btn cecap-doc-btn-primary">Descargar PDF</a>
@@ -115,8 +115,8 @@ HTML;
 
         $isStudent = $service->isStudentOnly($user);
         $filename = $isStudent
-            ? 'SIGECAP_Manual_Alumnas_PDF_y_Word_v3.zip'
-            : 'SIGECAP_Manuales_Oficiales_PDF_y_Word_v3.zip';
+            ? 'EMGB_Campus_Manual_Alumnas_PDF_y_Word_v3.zip'
+            : 'EMGB_Campus_Manuales_Oficiales_PDF_y_Word_v3.zip';
 
         $zipBinary = $service->buildAllZipBinary($user);
 

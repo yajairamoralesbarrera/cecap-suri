@@ -759,8 +759,8 @@ class ExportController extends Controller
 
         $singleCode = $studentId ? ($matrix['rows']->first()['student']?->student_code ?? ('alumna_'.$studentId)) : null;
         $filename = $singleCode
-            ? sprintf('sigecap_imas_%s_%04d_%02d.xlsx', $singleCode, $year, $month)
-            : sprintf('sigecap_control_imas_%04d_%02d.xlsx', $year, $month);
+            ? sprintf('emgb_campus_imas_%s_%04d_%02d.xlsx', $singleCode, $year, $month)
+            : sprintf('emgb_campus_control_imas_%04d_%02d.xlsx', $year, $month);
 
         return response($binary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

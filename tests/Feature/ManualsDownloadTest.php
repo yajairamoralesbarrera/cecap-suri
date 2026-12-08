@@ -16,7 +16,7 @@ beforeEach(function () {
     $this->director->assignRole('direccion');
 });
 
-it('displays all 10 official SIGECAP v3.0 manuals on /documentos for staff and restricts alumna to student manual', function () {
+it('displays all 10 official EMGB Campus v3.0 manuals on /documentos for staff and restricts alumna to student manual', function () {
     $director = $this->director;
 
     $this->actingAs($director)
@@ -138,9 +138,9 @@ it('builds a complete ZIP package containing all 10 PDF manuals and all 10 edita
     $zip = new ZipArchive;
     expect($zip->open($tmp))->toBeTrue();
 
-    // 10 PDF + 10 DOCX + 1 LEEME_MANUALES_SIGECAP.txt = 21 entries
+    // 10 PDF + 10 DOCX + 1 LEEME_MANUALES_EMGB_CAMPUS.txt = 21 entries
     expect($zip->numFiles)->toBe(21);
-    expect($zip->getFromName('LEEME_MANUALES_SIGECAP.txt'))->toContain('SIGECAP v3.0');
+    expect($zip->getFromName('LEEME_MANUALES_EMGB_CAMPUS.txt'))->toContain('EMGB Campus v3.0');
 
     $pdfCount = 0;
     $docxCount = 0;

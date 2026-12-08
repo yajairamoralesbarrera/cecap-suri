@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="../../public/images/logo-sigecap.png" alt="SIGECAP" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
 </p>
 
 # Manual de Rol 02 — Secretaría / Asistente Administrativo y Admisiones
-### SIGECAP · Sistema Integral de Gestión Educativa y Capacitación (Edición CeCap SURÍ v3.0)
+### EMGB Campus · Excelencia, Método, Gestión y Bienestar (Edición CeCap SURÍ v3.0)
 > © 2026 **Soluciones EMGB, Ltda.** Todos los derechos reservados.
 
 ---
@@ -54,7 +54,7 @@ Secretaría / Asistente Administrativo cuenta con gestión completa en **Control
 - **Recepción de Solvencia Física en Oficina (`/graduacion`):** cuando el módulo de Finanzas y Caja esté apagado, las alumnas a graduarse presentan su constancia de solvencia en oficina; Secretaría puede ingresar a `/graduacion`, pulsar **`Marcar Solvencia Entregada`**, anotar una referencia opcional y habilitar a la estudiante para graduación (con trazabilidad en auditoría).
 - **Validación de Asistencia de Profesoras (`/personal` → `Asistencia Docente`):** revise las asistencias técnicas (por hora) y de Habilidades Blandas (tarifa única) registradas por las profesoras y pulse **`✓ Validar`** o **`Rechazar`** (con motivo auditado) para habilitarlas al pago.
 - **Talleres (`/actividades`):** inscriba alumnas o externas (detecta automáticamente cobertura IMAS) y registre asistencia.
-- **Documentos (`/documentos`):** suba y versione reglamentos y documentos institucionales, y descargue los **Manuales Oficiales SIGECAP** en PDF o Word editable (`.docx`).
+- **Documentos (`/documentos`):** suba y versione reglamentos y documentos institucionales, y descargue los **Manuales Oficiales EMGB Campus** en PDF o Word editable (`.docx`).
 - **Expediente 360° (`/consultas`):** consulte en una sola pantalla toda la información académica, financiera, IMAS y documental de cualquier alumna.
 
 ---

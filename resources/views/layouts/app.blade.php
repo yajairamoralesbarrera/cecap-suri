@@ -53,7 +53,7 @@
                 <img src="{{ $settings->logoUrl() }}" alt="SURÍ Proyecto Educativo" class="h-16 w-16 max-h-16 shrink-0 rounded-xl bg-white p-1 object-contain shadow-xs">
                 <div class="sidebar-label truncate">
                     <div class="text-sm font-bold tracking-tight text-white truncate">{{ $settings->short_name }}</div>
-                    <div class="text-[11px] text-accent-400 truncate">SIGECAP · Costa Rica</div>
+                    <div class="text-[11px] text-accent-400 truncate">EMGB Campus · Costa Rica</div>
                 </div>
             </a>
             <button type="button"
@@ -193,7 +193,7 @@
         <footer class="mx-auto max-w-7xl px-4 pb-20 pt-2 sm:px-6 md:pb-6">
             <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200/80 pt-4 text-xs text-slate-500">
                 <div class="flex flex-wrap items-center gap-3">
-                    <img src="/images/logo-sigecap.png" alt="SIGECAP" class="h-11 w-auto rounded-md object-contain">
+                    <img src="/images/logo-emgb-campus.png" alt="EMGB Campus" class="h-11 w-auto rounded-md object-contain">
                     <span class="hidden sm:inline-block h-7 w-px bg-slate-200"></span>
                     <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-9 w-auto object-contain">
                 </div>
