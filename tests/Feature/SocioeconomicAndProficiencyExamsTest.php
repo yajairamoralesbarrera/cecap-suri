@@ -250,6 +250,8 @@ it('filters online courses by is_public_enrollment_open, shows validation exam f
         ->set('socioeconomic_notes', 'Madre soltera con dos hijos')
         ->assertSee('40%')
         ->assertSee('Prioridad media')
+        ->assertDontSee('Ver tabla vigente de referencia de becas')
+        ->assertDontSee('Alta prioridad')
         ->set('wants_english_exam', true)
         ->set('english_exam_session_id', $engSession->id)
         ->set('wants_computing_exam', true)

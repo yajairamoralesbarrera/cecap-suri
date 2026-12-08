@@ -903,7 +903,6 @@ class PublicEnrollmentPage extends Component
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
             'liveSocioeconomicEval' => $liveSocioeconomicEval,
-            'socioeconomicBrackets' => $settings->socioeconomicScholarshipBrackets(),
             'englishExamSessions' => $englishExamSessions,
             'computingExamSessions' => $computingExamSessions,
             'englishExamFee' => $settings->englishProficiencyExamFee(),

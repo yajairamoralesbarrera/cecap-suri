@@ -629,31 +629,6 @@
                                 </p>
                             </div>
                         @endif
-
-                        @if(!empty($socioeconomicBrackets))
-                            <details class="text-xs text-slate-700">
-                                <summary class="cursor-pointer font-semibold text-emerald-900">Ver tabla vigente de referencia de becas (Ingreso Neto = Ingresos − Gastos)</summary>
-                                <div class="mt-2 overflow-x-auto rounded-lg border border-emerald-200 bg-white">
-                                    <table class="w-full text-left text-xs">
-                                        <thead class="bg-emerald-50 text-[11px] uppercase text-emerald-900">
-                                            <tr><th class="px-2.5 py-1.5">Tramo</th><th class="px-2.5 py-1.5">Ingreso Neto Mensual</th><th class="px-2.5 py-1.5">% Beca</th></tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100">
-                                            @foreach($socioeconomicBrackets as $br)
-                                                <tr>
-                                                    <td class="px-2.5 py-1.5 font-semibold">{{ $br['label'] }}</td>
-                                                    <td class="px-2.5 py-1.5 font-mono">
-                                                        ₡{{ number_format($br['min_net_income'], 0) }}
-                                                        @if($br['max_net_income'] !== null) – ₡{{ number_format($br['max_net_income'], 0) }} @else en adelante @endif
-                                                    </td>
-                                                    <td class="px-2.5 py-1.5 font-bold text-emerald-800">{{ rtrim(rtrim(number_format($br['scholarship_percent'], 2), '0'), '.') }}%</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </details>
-                        @endif
                     @endif
                 </div>
             </div>
