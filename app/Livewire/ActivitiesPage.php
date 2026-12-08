@@ -62,6 +62,8 @@ class ActivitiesPage extends Component
 
     public bool $participant_is_imas = false;
 
+    public string $attendance_filter = 'all';
+
     public function mount(): void
     {
         $this->event_date = now()->addDays(5)->toDateString();
@@ -152,6 +154,7 @@ class ActivitiesPage extends Component
     public function selectWorkshop(int $id): void
     {
         $this->selected_workshop_id = $id;
+        $this->attendance_filter = 'all';
         $w = Workshop::find($id);
         $this->edit_workshop_credits = (int) ($w?->soft_skills_absence_credits ?? 0);
         $this->edit_workshop_cost = (float) ($w?->cost ?? 0);
@@ -215,6 +218,31 @@ class ActivitiesPage extends Component
 
         $workshop = Workshop::findOrFail($this->selected_workshop_id);
         $student = $this->participant_student_id ? Student::find($this->participant_student_id) : null;
+        $cleanIdNum = trim($this->participant_id_num);
+
+        // Evitar inscripción duplicada en el mismo taller
+        if ($student) {
+            $exists = WorkshopParticipant::query()
+                ->where('workshop_id', $workshop->id)
+                ->where('student_id', $student->id)
+                ->exists();
+            if ($exists) {
+                $this->addError('participant_student_id', 'Esta alumna ya está inscrita en este taller.');
+
+                return;
+            }
+        } elseif ($cleanIdNum !== '') {
+            $exists = WorkshopParticipant::query()
+                ->where('workshop_id', $workshop->id)
+                ->where('identification_number', $cleanIdNum)
+                ->exists();
+            if ($exists) {
+                $this->addError('participant_id_num', 'Ya existe una participante inscrita con esa identificación en este taller.');
+
+                return;
+            }
+        }
+
         $isImasStudent = $student && $student->hasImasSponsor();
 
         $workshopCost = round((float) $workshop->cost, 2);
@@ -231,13 +259,15 @@ class ActivitiesPage extends Component
             default => 'pagado',
         };
 
+        // Al inscribirse inicia como 'inscrita' (attended = false); solo al confirmar asistencia en la lista se habilita certificado.
         $participant = WorkshopParticipant::create([
             'workshop_id' => $workshop->id,
             'student_id' => $student?->id,
             'participant_name' => trim($this->participant_name),
-            'identification_number' => $this->participant_id_num ?: null,
+            'identification_number' => $cleanIdNum !== '' ? $cleanIdNum : null,
             'email' => $this->participant_email ?: null,
-            'attended' => true,
+            'attended' => false,
+            'attendance_status' => WorkshopParticipant::STATUS_REGISTERED,
             'amount_charged' => $workshopCost,
             'payment_method' => $paymentMethod,
             'payment_status' => $paymentStatus,
@@ -246,21 +276,116 @@ class ActivitiesPage extends Component
         ]);
 
         AuditService::log('activities.participant_registered', 'actividades', $participant, null, $participant->only([
-            'workshop_id', 'student_id', 'participant_name', 'amount_charged', 'payment_method', 'payment_status',
+            'workshop_id', 'student_id', 'participant_name', 'attendance_status', 'amount_charged', 'payment_method', 'payment_status',
         ]));
 
         $this->reset(['participant_student_id', 'participant_name', 'participant_id_num', 'participant_email', 'participant_payment_reference', 'participant_is_imas']);
         $this->participant_payment_method = $workshopCost > 0 ? 'sinpe_movil' : 'exento_gratuito';
         $this->feedback = $isImasStudent
-            ? 'Participante con patrocinador IMAS registrada automáticamente con método de cancelación IMAS.'
-            : 'Participante registrada en el taller.';
+            ? 'Alumna IMAS inscrita en lista (pendiente confirmar asistencia para emitir certificado).'
+            : 'Participante inscrita en lista (marque "Asistió" en la lista de asistencia para habilitar su certificado).';
+    }
+
+    public function markAttendance(int $participantId, string $status): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('actividades.manage'), 403);
+
+        if (! in_array($status, [
+            WorkshopParticipant::STATUS_REGISTERED,
+            WorkshopParticipant::STATUS_ATTENDED,
+            WorkshopParticipant::STATUS_ABSENT,
+        ], true)) {
+            return;
+        }
+
+        $p = WorkshopParticipant::findOrFail($participantId);
+        $old = ['attendance_status' => $p->attendance_status, 'attended' => (bool) $p->attended];
+        $isAttended = $status === WorkshopParticipant::STATUS_ATTENDED;
+
+        $p->update([
+            'attendance_status' => $status,
+            'attended' => $isAttended,
+            'attendance_marked_at' => $status === WorkshopParticipant::STATUS_REGISTERED ? null : now(),
+            'attendance_marked_by' => $status === WorkshopParticipant::STATUS_REGISTERED ? null : Auth::id(),
+        ]);
+
+        AuditService::log(
+            event: 'activities.attendance_marked',
+            module: 'actividades',
+            auditable: $p,
+            oldValues: $old,
+            newValues: ['attendance_status' => $status, 'attended' => $isAttended]
+        );
     }
 
     public function toggleAttendance(int $participantId): void
     {
         abort_unless(Auth::user()->hasEffectivePermission('actividades.manage'), 403);
         $p = WorkshopParticipant::findOrFail($participantId);
-        $p->update(['attended' => ! $p->attended]);
+        $nextStatus = $p->isAttended()
+            ? WorkshopParticipant::STATUS_REGISTERED
+            : WorkshopParticipant::STATUS_ATTENDED;
+        $this->markAttendance($participantId, $nextStatus);
+    }
+
+    public function markAllAsAttended(): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('actividades.manage'), 403);
+        if (! $this->selected_workshop_id) {
+            return;
+        }
+
+        $workshop = Workshop::findOrFail($this->selected_workshop_id);
+        $updated = WorkshopParticipant::query()
+            ->where('workshop_id', $workshop->id)
+            ->where('attendance_status', '!=', WorkshopParticipant::STATUS_ATTENDED)
+            ->update([
+                'attendance_status' => WorkshopParticipant::STATUS_ATTENDED,
+                'attended' => true,
+                'attendance_marked_at' => now(),
+                'attendance_marked_by' => Auth::id(),
+            ]);
+
+        if ($updated > 0) {
+            AuditService::log(
+                event: 'activities.attendance_bulk_attended',
+                module: 'actividades',
+                auditable: $workshop,
+                newValues: ['marked_attended_count' => $updated]
+            );
+        }
+
+        $this->feedback = sprintf('Se confirmaron %d asistente(s) en la lista del taller "%s".', $updated, $workshop->title);
+    }
+
+    public function markPendingAsAbsent(): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('actividades.manage'), 403);
+        if (! $this->selected_workshop_id) {
+            return;
+        }
+
+        $workshop = Workshop::findOrFail($this->selected_workshop_id);
+        $updated = WorkshopParticipant::query()
+            ->where('workshop_id', $workshop->id)
+            ->where('attendance_status', WorkshopParticipant::STATUS_REGISTERED)
+            ->update([
+                'attendance_status' => WorkshopParticipant::STATUS_ABSENT,
+                'attended' => false,
+                'attendance_marked_at' => now(),
+                'attendance_marked_by' => Auth::id(),
+            ]);
+
+        if ($updated > 0) {
+            AuditService::log(
+                event: 'activities.attendance_bulk_absent',
+                module: 'actividades',
+                auditable: $workshop,
+                newValues: ['marked_absent_count' => $updated]
+            );
+        }
+
+        $this->feedback = sprintf('Se marcaron %d inscrita(s) sin asistencia como Ausente (no elegibles para certificado).', $updated);
     }
 
     public function render()
@@ -270,9 +395,30 @@ class ActivitiesPage extends Component
             $paymentMethods['imas'] = 'IMAS (Patrocinador)';
         }
 
+        $selectedWorkshop = $this->selected_workshop_id
+            ? Workshop::with(['participants.student', 'participants.attendanceMarker'])->find($this->selected_workshop_id)
+            : null;
+
+        $allParticipants = $selectedWorkshop?->participants ?? collect();
+        $attendanceSummary = [
+            'registered' => $allParticipants->count(),
+            'attended' => $allParticipants->filter(fn (WorkshopParticipant $p) => $p->isAttended())->count(),
+            'absent' => $allParticipants->where('attendance_status', WorkshopParticipant::STATUS_ABSENT)->count(),
+            'pending' => $allParticipants->where('attendance_status', WorkshopParticipant::STATUS_REGISTERED)->count(),
+        ];
+
+        $filteredParticipants = match ($this->attendance_filter) {
+            WorkshopParticipant::STATUS_ATTENDED => $allParticipants->filter(fn (WorkshopParticipant $p) => $p->isAttended())->values(),
+            WorkshopParticipant::STATUS_ABSENT => $allParticipants->where('attendance_status', WorkshopParticipant::STATUS_ABSENT)->values(),
+            WorkshopParticipant::STATUS_REGISTERED => $allParticipants->where('attendance_status', WorkshopParticipant::STATUS_REGISTERED)->values(),
+            default => $allParticipants,
+        };
+
         return view('livewire.activities-page', [
-            'workshops' => Workshop::withCount('participants')->latest('event_date')->get(),
-            'selectedWorkshop' => $this->selected_workshop_id ? Workshop::with('participants.student')->find($this->selected_workshop_id) : null,
+            'workshops' => Workshop::withCount(['participants', 'attendees'])->latest('event_date')->get(),
+            'selectedWorkshop' => $selectedWorkshop,
+            'attendanceSummary' => $attendanceSummary,
+            'filteredParticipants' => $filteredParticipants,
             'students' => Student::orderBy('first_name')->orderBy('last_name')->limit(200)->get(),
             'workshopTypes' => Picklist::optionsFor('workshop_type'),
             'paymentMethods' => $paymentMethods,

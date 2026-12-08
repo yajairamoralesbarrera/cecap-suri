@@ -125,5 +125,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pdf/diplomas-curso/{graduation}', [DocumentPdfController::class, 'courseDiplomas'])->name('pdf.diplomas-curso');
         Route::get('/pdf/contrato/{contract}', [DocumentPdfController::class, 'staffContract'])->name('pdf.contrato');
         Route::get('/pdf/comprobante-personal/{payment}', [DocumentPdfController::class, 'staffPaymentVoucher'])->name('pdf.comprobante-personal');
+        Route::get('/pdf/taller-asistencia/{workshop}', [DocumentPdfController::class, 'workshopAttendanceSheet'])->name('pdf.taller-asistencia');
+        Route::get('/pdf/taller-certificado/{participant}', [DocumentPdfController::class, 'workshopCertificate'])->name('pdf.taller-certificado');
+        Route::get('/pdf/taller-certificados/{workshop}', [DocumentPdfController::class, 'workshopCertificatesBatch'])->name('pdf.taller-certificados');
     });
 });

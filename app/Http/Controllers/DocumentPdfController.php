@@ -6,9 +6,12 @@ use App\Models\Enrollment;
 use App\Models\GraduationRecord;
 use App\Models\InstitutionSetting;
 use App\Models\PaymentReceipt;
+use App\Models\Picklist;
 use App\Models\StaffContract;
 use App\Models\StaffPayment;
 use App\Models\Student;
+use App\Models\Workshop;
+use App\Models\WorkshopParticipant;
 use App\Services\GraduationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -446,6 +449,112 @@ class DocumentPdfController extends Controller
             'signatory' => $signatory,
             'settings' => $settings,
         ], sprintf('Cartas-Asistencia-IMAS-%04d-%02d.pdf', $year, $month));
+    }
+
+    public function workshopAttendanceSheet(Request $request, Workshop $workshop): Response|View
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->hasEffectivePermission('actividades.view') || $user->hasEffectivePermission('actividades.manage'),
+            403
+        );
+
+        $participants = $workshop->participants()
+            ->with('student')
+            ->orderBy('participant_name')
+            ->get();
+
+        $totals = [
+            'registered' => $participants->count(),
+            'attended' => $participants->filter(fn (WorkshopParticipant $p) => $p->isAttended())->count(),
+            'absent' => $participants->where('attendance_status', WorkshopParticipant::STATUS_ABSENT)->count(),
+            'pending' => $participants->where('attendance_status', WorkshopParticipant::STATUS_REGISTERED)->count(),
+        ];
+
+        $workshopTypes = Picklist::optionsFor('workshop_type');
+        $settings = InstitutionSetting::current();
+
+        return $this->outputDocument($request, 'pdf.workshop-attendance-sheet', [
+            'workshop' => $workshop,
+            'workshopTypeLabel' => $workshopTypes[$workshop->workshop_type] ?? ucfirst((string) $workshop->workshop_type),
+            'durationHours' => $workshop->durationHours(),
+            'participants' => $participants,
+            'totals' => $totals,
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'settings' => $settings,
+        ], 'Lista-Asistencia-'.$workshop->code.'.pdf');
+    }
+
+    public function workshopCertificate(Request $request, WorkshopParticipant $participant): Response|View
+    {
+        $user = $request->user();
+        $participant->loadMissing(['workshop', 'student']);
+        $isOwner = $participant->student && $participant->student->user_id === $user->id;
+
+        abort_unless(
+            $isOwner
+            || $user->hasEffectivePermission('actividades.view')
+            || $user->hasEffectivePermission('actividades.manage'),
+            403
+        );
+
+        // Regla estricta: solo asistentes confirmadas (Asistió) reciben certificado; nunca inscritas ni ausentes.
+        abort_unless(
+            $participant->isAttended(),
+            422,
+            'Solo se puede emitir certificado de participación a personas con asistencia confirmada (Asistió). Las personas únicamente inscritas o ausentes no son elegibles.'
+        );
+
+        $participant->ensureCertificateCode($user->id);
+        $participant->refresh();
+
+        $workshop = $participant->workshop;
+        $workshopTypes = Picklist::optionsFor('workshop_type');
+        $settings = InstitutionSetting::current();
+
+        return $this->outputDocument($request, 'pdf.workshop-certificate', [
+            'workshop' => $workshop,
+            'participant' => $participant,
+            'workshopTypeLabel' => $workshopTypes[$workshop->workshop_type] ?? ucfirst((string) $workshop->workshop_type),
+            'durationHours' => $workshop->durationHours(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'settings' => $settings,
+        ], 'Certificado-'.$participant->certificate_code.'.pdf', 'landscape');
+    }
+
+    public function workshopCertificatesBatch(Request $request, Workshop $workshop): Response|View
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->hasEffectivePermission('actividades.view') || $user->hasEffectivePermission('actividades.manage'),
+            403
+        );
+
+        // Regla estricta: emitir certificados UNICAMENTE a las asistentes confirmadas, nunca a las inscritas o ausentes.
+        $attendees = $workshop->attendees()->with('student')->get();
+
+        abort_unless(
+            $attendees->isNotEmpty(),
+            422,
+            'No hay asistentes confirmadas en la lista de asistencia de este taller. Marque primero quiénes asistieron antes de emitir certificados.'
+        );
+
+        foreach ($attendees as $attendee) {
+            $attendee->ensureCertificateCode($user->id);
+        }
+        $attendees = $workshop->attendees()->with('student')->get();
+
+        $workshopTypes = Picklist::optionsFor('workshop_type');
+        $settings = InstitutionSetting::current();
+
+        return $this->outputDocument($request, 'pdf.workshop-certificates-batch', [
+            'workshop' => $workshop,
+            'attendees' => $attendees,
+            'workshopTypeLabel' => $workshopTypes[$workshop->workshop_type] ?? ucfirst((string) $workshop->workshop_type),
+            'durationHours' => $workshop->durationHours(),
+            'directorSignatory' => $settings->resolveDirectorSignatory(),
+            'settings' => $settings,
+        ], 'Certificados-Asistentes-'.$workshop->code.'.pdf', 'landscape');
     }
 
     protected function outputDocument(

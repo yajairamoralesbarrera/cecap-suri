@@ -258,7 +258,12 @@ it('tracks weekly Soft Skills attendance across all enrolled students with cours
     expect($pRegular->payment_method)->toBe('sinpe_movil');
     expect($pRegular->payment_status)->toBe('pagado');
 
-    // 3. Verificar que el seminario compensó automáticamente las 2 ausencias en Habilidades Blandas de Yajaira
+    // Mientras solo esté inscrita (sin confirmar asistencia), todavía no compensa ausencias
+    expect($stImas->fresh()->softSkillsAttendanceSummary()['workshop_credits'])->toBe(0);
+
+    // 3. Confirmar asistencia real de Yajaira en la lista del taller -> ahora compensa las 2 ausencias en Habilidades Blandas
+    $activities->call('markAttendance', $pImas->id, 'asistio')->assertHasNoErrors();
+
     $summaryAfterWorkshop = $stImas->fresh()->softSkillsAttendanceSummary();
     expect($summaryAfterWorkshop['gross_absences'])->toBe(2);
     expect($summaryAfterWorkshop['workshop_credits'])->toBe(2);
