@@ -70,7 +70,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($enrollments as $enr)
-                        @php $enrPanelOpen = $confirmingEnrollmentId === $enr->id || $rejectingEnrollmentId === $enr->id || $attachingEnrollmentId === $enr->id || $reopeningEnrollmentId === $enr->id || $editingEnrollmentId === $enr->id; @endphp
+                        @php $enrPanelOpen = $confirmingEnrollmentId === $enr->id || $rejectingEnrollmentId === $enr->id || $annullingEnrollmentId === $enr->id || $attachingEnrollmentId === $enr->id || $reopeningEnrollmentId === $enr->id || $editingEnrollmentId === $enr->id; @endphp
                         <tr wire:key="enr-row-{{ $enr->id }}" class="{{ $enrPanelOpen ? 'bg-slate-50/80' : '' }} border-b-0">
                             <td class="pt-2.5 pb-1.5 pr-3 font-mono text-xs font-bold">{{ $enr->enrollment_code }}<div class="text-[11px] font-normal text-slate-400">{{ $enr->source }}</div></td>
                             <td class="pt-2.5 pb-1.5 pr-3 font-semibold text-slate-900">
@@ -111,8 +111,8 @@
                             </td>
                             <td class="pt-2.5 pb-1.5 pr-3 text-xs">{{ $enr->edition?->course?->name }}<div class="text-slate-500">{{ $enr->edition?->name }}</div></td>
                             <td class="pt-2.5 pb-1.5 pr-3">
-                                <span class="cecap-badge {{ $enr->status === 'confirmada' ? 'bg-emerald-100 text-emerald-900' : (in_array($enr->status, ['rechazada', 'reprobada'], true) ? 'bg-rose-100 text-rose-900' : ($enr->status === 'lista_espera' ? 'bg-indigo-100 text-indigo-900' : ($enr->status === 'documentacion_pendiente' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-800'))) }}">
-                                    {{ strtoupper(str_replace('_', ' ', $enr->status)) }}
+                                <span class="cecap-badge {{ $enr->status === 'confirmada' || $enr->status === 'en_curso' ? 'bg-emerald-100 text-emerald-900' : (in_array($enr->status, ['rechazada', 'reprobada', 'desertora'], true) ? 'bg-rose-100 text-rose-900' : ($enr->status === 'anulada' ? 'bg-slate-200 text-slate-800 border border-slate-300' : ($enr->status === 'lista_espera' ? 'bg-indigo-100 text-indigo-900' : ($enr->status === 'documentacion_pendiente' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-800')))) }}">
+                                    {{ $enr->status === 'anulada' ? 'ANULADA (ERROR)' : ($enr->status === 'desertora' ? 'DESERCIÓN' : strtoupper(str_replace('_', ' ', $enr->status))) }}
                                 </span>
                                 @if($enr->exception_authorized)
                                     @if($enr->documents_complete)
@@ -124,7 +124,13 @@
                                 @if($enr->status === 'rechazada' && $enr->rejection_reason_label)
                                     <div class="text-[11px] text-rose-700 font-medium mt-0.5">Motivo: {{ $enr->rejection_reason_label }}</div>
                                 @endif
-                                @if($enr->capacity_decision_label && $enr->status !== 'rechazada')
+                                @if($enr->status === 'anulada' && $enr->annulment_reason)
+                                    <div class="text-[11px] text-slate-700 font-medium mt-0.5">Anulada por error: {{ $enr->annulment_reason }}</div>
+                                @endif
+                                @if($enr->status === 'desertora' && $enr->dropout_reason_label)
+                                    <div class="text-[11px] text-rose-700 font-medium mt-0.5">Deserción: {{ $enr->dropout_reason_label }}</div>
+                                @endif
+                                @if($enr->capacity_decision_label && ! in_array($enr->status, ['rechazada', 'anulada'], true))
                                     <div class="text-[11px] text-indigo-700 font-medium mt-0.5">Cupo: {{ $enr->capacity_decision_label }}</div>
                                 @endif
                                 @if($enr->reenrollment_authorized)
@@ -148,10 +154,13 @@
                                         <button type="button" wire:click="startConfirmEnrollment({{ $enr->id }})" class="cecap-btn-primary !min-h-8 !px-3 !py-1 text-xs">Confirmar</button>
                                         <button type="button" wire:click="startRejectEnrollment({{ $enr->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Rechazar</button>
                                     @endif
+                                    @if(in_array($enr->status, ['confirmada', 'en_curso'], true) && auth()->user()->hasEffectivePermission('admisiones.manage'))
+                                        <button type="button" wire:click="startAnnulEnrollment({{ $enr->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer">Anular por Error</button>
+                                    @endif
                                     @if($enr->status === 'rechazada' && auth()->user()->hasEffectivePermission('admisiones.manage'))
                                         <button type="button" wire:click="startReopenEnrollment({{ $enr->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-emerald-400 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer">Reabrir</button>
                                     @endif
-                                    @if(auth()->user()->hasEffectivePermission('admisiones.manage'))
+                                    @if(auth()->user()->hasEffectivePermission('admisiones.manage') && $enr->status !== 'anulada')
                                         <button type="button" wire:click="startEditEnrollment({{ $enr->id }})" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Editar</button>
                                         <button type="button" wire:click="startAttachEnrollment({{ $enr->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer">Adjuntos</button>
                                     @endif
@@ -493,6 +502,51 @@
                                                 Confirmar Rechazo y Enviar Correo
                                             </button>
                                             <button type="button" wire:click="cancelRejectEnrollment" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endif
+
+                        @if($annullingEnrollment && $annullingEnrollment->id === $enr->id)
+                            <tr wire:key="enr-annul-{{ $enr->id }}">
+                                <td colspan="5" class="py-3 px-1">
+                                    <div class="rounded-2xl border-2 border-rose-500 bg-rose-50/90 p-4 space-y-4">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <h3 class="text-sm sm:text-base font-bold text-rose-950">Anular Matrícula por Error {{ $annullingEnrollment->enrollment_code }} — {{ $annullingEnrollment->student?->full_name }}</h3>
+                                            <button type="button" wire:click="cancelAnnulEnrollment" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cancelar</button>
+                                        </div>
+
+                                        @if($errors->any())
+                                            <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-800">
+                                                <ul class="list-disc pl-4 space-y-0.5">
+                                                    @foreach($errors->all() as $error)
+                                                        <li>{{ $error }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            </div>
+                                        @endif
+
+                                        <div class="rounded-xl border border-rose-200 bg-white p-3 text-xs text-slate-700 space-y-1">
+                                            <p><strong>Uso exclusivo por error administrativo</strong> (cohorte equivocada, error de digitación o prueba):</p>
+                                            <ul class="list-disc pl-5 space-y-0.5">
+                                                <li>Libera el cupo de la cohorte y anula automáticamente los cargos pendientes sin pagos.</li>
+                                                <li><strong>No cuenta como deserción</strong> en reportes y permite volver a inscribir a la alumna en el curso.</li>
+                                                <li>Si la alumna ya asistió, tiene notas o pagos aplicados, corresponde registrar <strong>Deserción</strong> en <em>Seguimiento Académico</em> (o reversar los recibos en Finanzas primero).</li>
+                                            </ul>
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de Anulación por Error (Obligatorio para auditoría) *</label>
+                                            <input wire:model="annulment_reason" type="text" required class="cecap-input bg-white" placeholder="Ej. Error de digitación: se matriculó en la cohorte equivocada">
+                                            @error('annulment_reason') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                        </div>
+
+                                        <div class="flex flex-wrap gap-2">
+                                            <button type="button" wire:click="submitAnnulment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer">
+                                                Confirmar Anulación por Error
+                                            </button>
+                                            <button type="button" wire:click="cancelAnnulEnrollment" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
                                         </div>
                                     </div>
                                 </td>

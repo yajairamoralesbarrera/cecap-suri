@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\EnrollmentRejectedMail;
 use App\Models\CourseEdition;
 use App\Models\Enrollment;
+use App\Models\FeeCharge;
 use App\Models\InstitutionSetting;
 use App\Models\Picklist;
 use App\Models\Student;
@@ -944,6 +945,106 @@ class EnrollmentService
             );
 
             return $enrollment->fresh(['student.attachments', 'edition.course']);
+        });
+    }
+
+    /**
+     * Anula una matrícula ya confirmada o en curso por error administrativo (sin afectar
+     * indicadores de deserción), liberando el cupo y anulando cargos pendientes sin pagos.
+     *
+     * @return array{enrollment: Enrollment, annulled_charges_count: int}
+     */
+    public function annulEnrollment(Enrollment $enrollment, string $reason): array
+    {
+        if (! in_array($enrollment->status, ['confirmada', 'en_curso'], true)) {
+            throw ValidationException::withMessages([
+                'annulment_reason' => 'Solo se pueden anular por error matrículas en estado Confirmada o En Curso. Para solicitudes sin confirmar utilice Rechazar.',
+            ]);
+        }
+
+        $cleanReason = trim($reason);
+        if (mb_strlen($cleanReason) < 5) {
+            throw ValidationException::withMessages([
+                'annulment_reason' => 'Debe indicar el motivo detallado de la anulación (mínimo 5 caracteres) para la bitácora de auditoría.',
+            ]);
+        }
+
+        $hasPaidCharges = FeeCharge::query()
+            ->where('enrollment_id', $enrollment->id)
+            ->where('paid_amount', '>', 0)
+            ->exists();
+
+        if ($hasPaidCharges) {
+            throw ValidationException::withMessages([
+                'annulment_reason' => 'Esta matrícula tiene pagos/recibos aplicados en Finanzas. Primero debe reversar los recibos correspondientes antes de anularla por error (o registrar Deserción si la alumna cursó y se retiró).',
+            ]);
+        }
+
+        $hasAcademicActivity = $enrollment->attendanceRecords()->exists()
+            || $enrollment->gradeRecords()->exists();
+
+        if ($hasAcademicActivity) {
+            throw ValidationException::withMessages([
+                'annulment_reason' => 'Esta matrícula ya tiene registros de asistencia o calificaciones; no puede anularse por error. Debe registrarse como Deserción en Seguimiento Académico.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($enrollment, $cleanReason): array {
+            $oldStatus = $enrollment->status;
+
+            $annulledChargesCount = FeeCharge::query()
+                ->where('enrollment_id', $enrollment->id)
+                ->whereIn('status', ['pendiente', 'parcial'])
+                ->where('paid_amount', '<=', 0)
+                ->update([
+                    'status' => 'anulado',
+                    'updated_at' => now(),
+                ]);
+
+            $enrollment->update([
+                'status' => 'anulada',
+                'annulment_reason' => $cleanReason,
+                'annulled_at' => now(),
+                'annulled_by' => Auth::id(),
+                'updated_by' => Auth::id(),
+            ]);
+
+            StudentLifecycleEvent::create([
+                'student_id' => $enrollment->student_id,
+                'enrollment_id' => $enrollment->id,
+                'event_type' => 'matricula_anulada',
+                'from_status' => $oldStatus,
+                'to_status' => 'anulada',
+                'description' => sprintf(
+                    'Matrícula anulada por error administrativo. Motivo: %s.%s',
+                    $cleanReason,
+                    $annulledChargesCount > 0 ? sprintf(' Cargos pendientes anulados: %d.', $annulledChargesCount) : ''
+                ),
+                'metadata' => [
+                    'annulment_reason' => $cleanReason,
+                    'annulled_charges_count' => $annulledChargesCount,
+                ],
+                'recorded_by' => Auth::id(),
+                'created_at' => now(),
+            ]);
+
+            AuditService::log(
+                event: 'enrollment.annulled',
+                module: 'admisiones',
+                auditable: $enrollment,
+                oldValues: ['status' => $oldStatus],
+                newValues: [
+                    'status' => 'anulada',
+                    'annulment_reason' => $cleanReason,
+                    'annulled_charges_count' => $annulledChargesCount,
+                ],
+                reason: $cleanReason
+            );
+
+            return [
+                'enrollment' => $enrollment->fresh(['student', 'edition.course', 'annulledByUser']),
+                'annulled_charges_count' => $annulledChargesCount,
+            ];
         });
     }
 

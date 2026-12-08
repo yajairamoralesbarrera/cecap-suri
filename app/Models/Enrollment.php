@@ -49,6 +49,9 @@ class Enrollment extends Model
         'dropout_notes',
         'dropped_out_at',
         'dropped_out_by',
+        'annulment_reason',
+        'annulled_at',
+        'annulled_by',
         'notes',
         'requests_scholarship',
         'socioeconomic_monthly_income',
@@ -89,6 +92,7 @@ class Enrollment extends Model
             'reenrollment_authorized_at' => 'datetime',
             'rejected_at' => 'datetime',
             'dropped_out_at' => 'datetime',
+            'annulled_at' => 'datetime',
             'requests_scholarship' => 'boolean',
             'socioeconomic_monthly_income' => 'decimal:2',
             'socioeconomic_monthly_expenses' => 'decimal:2',
@@ -111,6 +115,11 @@ class Enrollment extends Model
     public function edition(): BelongsTo
     {
         return $this->belongsTo(CourseEdition::class, 'course_edition_id');
+    }
+
+    public function annulledByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'annulled_by');
     }
 
     public function englishExamSession(): BelongsTo
@@ -280,7 +289,7 @@ class Enrollment extends Model
             return true;
         }
 
-        if (in_array($this->status, ['graduada', 'rechazada', 'preinscrita', 'documentacion_pendiente', 'lista_espera'], true)) {
+        if (in_array($this->status, ['graduada', 'rechazada', 'anulada', 'preinscrita', 'documentacion_pendiente', 'lista_espera'], true)) {
             return false;
         }
 

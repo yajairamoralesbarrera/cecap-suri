@@ -334,7 +334,7 @@ class Student extends Model
     public function priorUnapprovedEnrollmentInCourse(int $courseId, ?int $ignoreEnrollmentId = null): ?Enrollment
     {
         $candidates = $this->enrollments()
-            ->whereNotIn('status', ['graduada', 'rechazada'])
+            ->whereNotIn('status', ['graduada', 'rechazada', 'anulada'])
             ->when($ignoreEnrollmentId, fn ($q) => $q->where('id', '!=', $ignoreEnrollmentId))
             ->whereHas('edition', fn ($q) => $q->where('course_id', $courseId))
             ->with(['edition.course', 'gradeRecords.subject', 'attendanceRecords'])

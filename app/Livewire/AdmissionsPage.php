@@ -149,6 +149,11 @@ class AdmissionsPage extends Component
 
     public string $rejection_notes = '';
 
+    // Anulación por error de una matrícula ya confirmada/en curso (sin contar como deserción)
+    public ?int $annullingEnrollmentId = null;
+
+    public string $annulment_reason = '';
+
     // Carga inline de adjuntos faltantes sobre una solicitud en Cola de Admisiones
     public ?int $attachingEnrollmentId = null;
 
@@ -875,6 +880,7 @@ class AdmissionsPage extends Component
         $this->attachingEnrollmentId = null;
         $this->reopeningEnrollmentId = null;
         $this->editingEnrollmentId = null;
+        $this->annullingEnrollmentId = null;
         $this->rejectingEnrollmentId = $enr->id;
         $this->rejection_reason_code = '';
         $this->rejection_notes = '';
@@ -925,6 +931,68 @@ class AdmissionsPage extends Component
         $this->feedback = $result['mail_sent']
             ? sprintf('Solicitud %s rechazada (%s). Se envió notificación por correo a %s y el cupo quedó liberado.', $result['enrollment']->enrollment_code, $result['reason_label'], $email)
             : sprintf('Solicitud %s rechazada (%s) y cupo liberado (no se pudo entregar correo a %s).', $result['enrollment']->enrollment_code, $result['reason_label'], $email ?: 'sin correo');
+    }
+
+    public function startAnnulEnrollment(int $enrollmentId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('admisiones.manage'), 403);
+        $enr = Enrollment::findOrFail($enrollmentId);
+        $this->confirmingEnrollmentId = null;
+        $this->rejectingEnrollmentId = null;
+        $this->attachingEnrollmentId = null;
+        $this->reopeningEnrollmentId = null;
+        $this->editingEnrollmentId = null;
+        $this->annullingEnrollmentId = $enr->id;
+        $this->annulment_reason = '';
+        $this->resetValidation();
+        $this->feedback = null;
+    }
+
+    public function cancelAnnulEnrollment(): void
+    {
+        $this->annullingEnrollmentId = null;
+        $this->annulment_reason = '';
+        $this->resetValidation();
+    }
+
+    public function submitAnnulment(EnrollmentService $enrollmentService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('admisiones.manage'), 403);
+        if (! $this->annullingEnrollmentId) {
+            return;
+        }
+
+        $this->validate([
+            'annulment_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'annulment_reason.required' => 'Debe indicar el motivo de la anulación por error para auditoría.',
+            'annulment_reason.min' => 'El motivo de la anulación debe tener al menos 5 caracteres.',
+        ]);
+
+        $enrollment = Enrollment::with(['student', 'edition.course'])->findOrFail($this->annullingEnrollmentId);
+
+        try {
+            $result = $enrollmentService->annulEnrollment(
+                enrollment: $enrollment,
+                reason: $this->annulment_reason
+            );
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $k => $msgs) {
+                $this->addError($k, $msgs[0]);
+            }
+
+            return;
+        }
+
+        $this->cancelAnnulEnrollment();
+        $chargesMsg = $result['annulled_charges_count'] > 0
+            ? sprintf(' Se anularon %d cargo(s) pendiente(s) sin pagos.', $result['annulled_charges_count'])
+            : '';
+        $this->feedback = sprintf(
+            'Matrícula %s anulada por error administrativo y cupo liberado (no cuenta como deserción).%s',
+            $result['enrollment']->enrollment_code,
+            $chargesMsg
+        );
     }
 
     public function submitConfirmation(EnrollmentService $enrollmentService): void
@@ -1491,7 +1559,10 @@ class AdmissionsPage extends Component
             'documentacion_pendiente',
             'lista_espera',
             'confirmada',
+            'en_curso',
             'rechazada',
+            'anulada',
+            'desertora',
         ];
 
         $enrollmentsQuery = Enrollment::with(['student.attachments', 'student.sponsorPayer', 'edition.course', 'englishExamSession', 'computingExamSession'])
@@ -1535,7 +1606,10 @@ class AdmissionsPage extends Component
             'lista_espera' => 'Lista de Espera',
             'pendiente_autorizacion' => 'Pendiente de Autorización (Curso sin aprobar)',
             'confirmada' => 'Confirmada',
+            'en_curso' => 'En Curso',
             'rechazada' => 'Rechazada',
+            'anulada' => 'Anulada (Error)',
+            'desertora' => 'Deserción',
         ];
 
         return view('livewire.admissions-page', [
@@ -1560,6 +1634,7 @@ class AdmissionsPage extends Component
             'existingStudentAttachments' => $existingStudentAttachments,
             'confirmingEnrollment' => $this->confirmingEnrollmentId ? Enrollment::with(['student', 'edition.course'])->find($this->confirmingEnrollmentId) : null,
             'rejectingEnrollment' => $this->rejectingEnrollmentId ? Enrollment::with(['student', 'edition.course'])->find($this->rejectingEnrollmentId) : null,
+            'annullingEnrollment' => $this->annullingEnrollmentId ? Enrollment::with(['student', 'edition.course'])->find($this->annullingEnrollmentId) : null,
             'attachingEnrollment' => $this->attachingEnrollmentId ? Enrollment::with(['student.attachments', 'edition.course'])->find($this->attachingEnrollmentId) : null,
             'reopeningEnrollment' => $this->reopeningEnrollmentId ? Enrollment::with(['student.attachments', 'edition.course'])->find($this->reopeningEnrollmentId) : null,
             'editingEnrollment' => $this->editingEnrollmentId ? Enrollment::with(['student', 'edition.course'])->find($this->editingEnrollmentId) : null,
