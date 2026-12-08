@@ -99,10 +99,123 @@ class ScheduleConflictService
         }
     }
 
+    /**
+     * Valida una Clase de Reposición puntual (1 sola fecha):
+     * 1. No extiende el calendario de la cohorte (start_date <= fecha <= end_date).
+     * 2. Debe ubicarse FUERA del horario habitual semanal del mismo grupo.
+     * 3. No choca con ninguna aula ni profesora en esa fecha exacta (sin importar turno/modalidad).
+     */
+    public function assertMakeupClassHasNoConflicts(
+        CourseEdition $edition,
+        string $makeupDate,
+        int $startMinute,
+        int $endMinute,
+        ?int $classroomId,
+        ?int $teacherId,
+        ?int $ignoreScheduleId = null
+    ): void {
+        if ($endMinute <= $startMinute) {
+            throw ValidationException::withMessages([
+                'schedule' => 'La hora de finalización debe ser posterior a la hora de inicio.',
+            ]);
+        }
+
+        if ($edition->start_date && $makeupDate < $edition->start_date->toDateString()) {
+            throw ValidationException::withMessages([
+                'schedule' => sprintf(
+                    'La fecha de reposición no puede ser anterior al inicio de la cohorte (%s).',
+                    $edition->start_date->format('d/m/Y')
+                ),
+            ]);
+        }
+
+        if ($edition->end_date && $makeupDate > $edition->end_date->toDateString()) {
+            throw ValidationException::withMessages([
+                'schedule' => sprintf(
+                    'La clase de reposición debe realizarse dentro del período vigente del curso (hasta %s) para no extender la planificación.',
+                    $edition->end_date->format('d/m/Y')
+                ),
+            ]);
+        }
+
+        $dayOfWeek = (int) \Carbon\Carbon::parse($makeupDate)->dayOfWeekIso;
+
+        // Regla institucional: la reposición debe ser fuera del horario habitual del grupo
+        $habitualOverlap = EditionSchedule::query()
+            ->where('course_edition_id', $edition->id)
+            ->where('is_active', true)
+            ->where('is_makeup', false)
+            ->where('day_of_week', $dayOfWeek)
+            ->where('start_date', '<=', $makeupDate)
+            ->where('end_date', '>=', $makeupDate)
+            ->where('start_minute', '<', $endMinute)
+            ->where('end_minute', '>', $startMinute)
+            ->first();
+
+        if ($habitualOverlap) {
+            throw ValidationException::withMessages([
+                'schedule' => sprintf(
+                    'La reposición coincide con el horario habitual del grupo (%s). Prográmela fuera del horario habitual para no alterar la planificación regular.',
+                    $habitualOverlap->formatted_slot
+                ),
+            ]);
+        }
+
+        // Validación física de aula en esa fecha exacta (entre todos los turnos/modalidades)
+        if ($classroomId) {
+            $classroomConflict = EditionSchedule::query()
+                ->where('is_active', true)
+                ->where('classroom_id', $classroomId)
+                ->where('day_of_week', $dayOfWeek)
+                ->when($ignoreScheduleId, fn ($q) => $q->where('id', '!=', $ignoreScheduleId))
+                ->where('start_date', '<=', $makeupDate)
+                ->where('end_date', '>=', $makeupDate)
+                ->where('start_minute', '<', $endMinute)
+                ->where('end_minute', '>', $startMinute)
+                ->with(['edition.course', 'edition.shift', 'edition.modality'])
+                ->first();
+
+            if ($classroomConflict) {
+                throw ValidationException::withMessages([
+                    'schedule' => sprintf(
+                        'Choque de aula en esa fecha con "%s" (%s). Seleccione otra aula u otra franja horaria libre.',
+                        $classroomConflict->edition?->name ?? 'otra cohorte',
+                        $classroomConflict->formatted_slot
+                    ),
+                ]);
+            }
+        }
+
+        // Validación física de profesora en esa fecha exacta (entre todos los turnos/modalidades)
+        if ($teacherId) {
+            $teacherConflict = EditionSchedule::query()
+                ->where('is_active', true)
+                ->where('teacher_id', $teacherId)
+                ->where('day_of_week', $dayOfWeek)
+                ->when($ignoreScheduleId, fn ($q) => $q->where('id', '!=', $ignoreScheduleId))
+                ->where('start_date', '<=', $makeupDate)
+                ->where('end_date', '>=', $makeupDate)
+                ->where('start_minute', '<', $endMinute)
+                ->where('end_minute', '>', $startMinute)
+                ->with(['edition.course', 'edition.shift', 'edition.modality'])
+                ->first();
+
+            if ($teacherConflict) {
+                throw ValidationException::withMessages([
+                    'schedule' => sprintf(
+                        'Choque de profesora en esa fecha con "%s" (%s). Seleccione otra franja horaria libre.',
+                        $teacherConflict->edition?->name ?? 'otra cohorte',
+                        $teacherConflict->formatted_slot
+                    ),
+                ]);
+            }
+        }
+    }
+
     public function assertStudentHasNoScheduleConflict(Student $student, CourseEdition $targetEdition): void
     {
         $targetEdition->loadMissing(['shift', 'modality']);
-        $targetSchedules = $targetEdition->schedules()->get();
+        $targetSchedules = $targetEdition->schedules()->where('is_makeup', false)->get();
         if ($targetSchedules->isEmpty()) {
             return;
         }
@@ -120,6 +233,7 @@ class ScheduleConflictService
         $existingSchedules = EditionSchedule::query()
             ->whereIn('course_edition_id', $activeEditionIds)
             ->where('is_active', true)
+            ->where('is_makeup', false)
             ->with(['edition.shift', 'edition.modality'])
             ->get();
 

@@ -22,6 +22,10 @@ class EditionSchedule extends Model
         'start_date',
         'end_date',
         'is_active',
+        'is_makeup',
+        'replaces_date',
+        'makeup_reason',
+        'created_by',
     ];
 
     protected static function booted(): void
@@ -45,7 +49,9 @@ class EditionSchedule extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'replaces_date' => 'date',
             'is_active' => 'boolean',
+            'is_makeup' => 'boolean',
         ];
     }
 
@@ -74,6 +80,11 @@ class EditionSchedule extends Model
         return $this->belongsTo(User::class, 'teacher_id');
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public static function timeToMinutes(string $hhmm): int
     {
         [$hours, $minutes] = array_map('intval', explode(':', $hhmm));
@@ -86,10 +97,20 @@ class EditionSchedule extends Model
         return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
     }
 
+    public function getDurationHoursAttribute(): float
+    {
+        return round(max(0, ((int) $this->end_minute - (int) $this->start_minute)) / 60, 2);
+    }
+
     public function getFormattedSlotAttribute(): string
     {
         $day = config('cecap.days_of_week.'.$this->day_of_week, 'Día '.$this->day_of_week);
+        $timeRange = sprintf('%s - %s', self::minutesToTime($this->start_minute), self::minutesToTime($this->end_minute));
 
-        return sprintf('%s %s - %s', $day, self::minutesToTime($this->start_minute), self::minutesToTime($this->end_minute));
+        if ($this->is_makeup && $this->start_date) {
+            return sprintf('Reposición %s %s · %s', $day, $this->start_date->format('d/m/Y'), $timeRange);
+        }
+
+        return sprintf('%s %s', $day, $timeRange);
     }
 }

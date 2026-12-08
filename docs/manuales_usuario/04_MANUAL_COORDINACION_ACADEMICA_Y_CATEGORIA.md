@@ -21,9 +21,10 @@
    - Cree cursos indicando tipo (`Curso Corto`, `Programa`, `Curso Técnico`), nota mínima de aprobación, `%` mínimo de asistencia, escolaridad mínima, documentos obligatorios y materias/módulos.
    - **Coordinadora del Curso:** asigne la coordinadora firmante de Actas y Diplomas por curso (si se deja vacía, el sistema resuelve automáticamente la Coordinadora de Área o la Coordinadora Académica).
    - **Edición inline, Duplicación incremental y Cierre institucional:** edite datos manteniendo el código inmutable, duplique cursos con código consecutivo automático o cierre un curso/cohorte enviando notificación institucional por correo.
-3. **Cohortes / Ediciones y Horarios Anti-Choque:**
+3. **Cohortes / Ediciones, Horarios Anti-Choque y Clases de Reposición (1 Fecha):**
    - Defina fechas, turno, modalidad, aula, profesora, cupo máximo, matrícula, mensualidad y número de cuotas.
-   - Al cargar horarios, PostgreSQL `EXCLUDE USING gist` bloquea automáticamente cualquier choque de aula o profesora en el mismo día y franja horaria.
+   - Al cargar horarios regulares, PostgreSQL `EXCLUDE USING gist` bloquea automáticamente cualquier choque de aula o profesora en el mismo día y franja horaria.
+   - **Clase de Reposición (1 Fecha):** cuando una profesora falta, utilice el botón **`Clase Reposición (1 Fecha)`** en `/academico → Horarios Anti-Choque` para reservar aula y profesora en una **única fecha puntual fuera del horario habitual**, sin extender ni modificar las fechas del curso (con bloqueo anti-choque físico contra todos los turnos y aviso inmediato en `/seguimiento` para la docente).
 
 ---
 

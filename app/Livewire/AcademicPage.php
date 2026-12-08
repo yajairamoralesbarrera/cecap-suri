@@ -223,7 +223,9 @@ class AcademicPage extends Component
 
     public bool $edition_closure_notify_students = true;
 
-    // Horario anti-choque
+    // Horario anti-choque (regular semanal o clase de reposición de 1 fecha)
+    public string $sch_mode = 'regular';
+
     public ?int $sch_edition_id = null;
 
     public ?int $sch_classroom_id = null;
@@ -235,6 +237,12 @@ class AcademicPage extends Component
     public string $sch_start_time = '08:00';
 
     public string $sch_end_time = '11:00';
+
+    public string $sch_replaces_date = '';
+
+    public string $sch_makeup_date = '';
+
+    public string $sch_makeup_reason = '';
 
     // Modificación y eliminación lógica inline de horarios
     public ?int $editingScheduleId = null;
@@ -1432,9 +1440,11 @@ class AcademicPage extends Component
             || $edition->start_date?->toDateString() !== $this->edit_ed_start_date
             || $edition->end_date?->toDateString() !== $this->edit_ed_end_date;
 
-        if ($scheduleSyncNeeded && $edition->schedules->isNotEmpty()) {
+        $regularSchedules = $edition->schedules->where('is_makeup', false);
+
+        if ($scheduleSyncNeeded && $regularSchedules->isNotEmpty()) {
             try {
-                foreach ($edition->schedules as $sch) {
+                foreach ($regularSchedules as $sch) {
                     $conflictService->assertScheduleHasNoConflicts(
                         dayOfWeek: (int) $sch->day_of_week,
                         startMinute: (int) $sch->start_minute,
@@ -1458,7 +1468,7 @@ class AcademicPage extends Component
         $old = $edition->only(['code', 'name', 'shift_id', 'modality_id', 'classroom_id', 'teacher_id', 'start_date', 'end_date', 'max_capacity', 'enrollment_fee', 'monthly_fee', 'installments_count', 'is_public_enrollment_open']);
 
         try {
-            DB::transaction(function () use ($edition, $scheduleSyncNeeded): void {
+            DB::transaction(function () use ($edition, $scheduleSyncNeeded, $regularSchedules): void {
                 // El código de la cohorte permanece inmutable al editar
                 $edition->update([
                     'name' => trim($this->edit_ed_name),
@@ -1476,7 +1486,7 @@ class AcademicPage extends Component
                 ]);
 
                 if ($scheduleSyncNeeded) {
-                    foreach ($edition->schedules as $sch) {
+                    foreach ($regularSchedules as $sch) {
                         $sch->update([
                             'shift_id' => $this->edit_ed_shift_id,
                             'modality_id' => $this->edit_ed_modality_id,
@@ -1795,6 +1805,103 @@ class AcademicPage extends Component
         $this->feedback = 'Horario asignado sin choques de aula ni profesora.';
     }
 
+    public function setScheduleMode(string $mode): void
+    {
+        $this->sch_mode = in_array($mode, ['regular', 'makeup'], true) ? $mode : 'regular';
+        $this->resetValidation();
+        $this->feedback = null;
+    }
+
+    public function createMakeupSchedule(ScheduleConflictService $conflictService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.schedules.manage'), 403);
+
+        $this->validate([
+            'sch_edition_id' => ['required', 'integer', 'exists:course_editions,id'],
+            'sch_classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'sch_teacher_id' => ['nullable', 'integer', 'exists:users,id'],
+            'sch_replaces_date' => ['required', 'date'],
+            'sch_makeup_date' => ['required', 'date', 'different:sch_replaces_date'],
+            'sch_start_time' => ['required', 'date_format:H:i'],
+            'sch_end_time' => ['required', 'date_format:H:i'],
+            'sch_makeup_reason' => ['required', 'string', 'min:4', 'max:255'],
+        ], [
+            'sch_makeup_date.different' => 'La fecha de reposición debe ser distinta a la fecha de la clase ausente.',
+        ]);
+
+        $edition = CourseEdition::with('course')->findOrFail($this->sch_edition_id);
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $edition->course->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('sch_edition_id', 'No tiene autorización sobre la categoría de esta cohorte.');
+
+            return;
+        }
+
+        $startMin = EditionSchedule::timeToMinutes($this->sch_start_time);
+        $endMin = EditionSchedule::timeToMinutes($this->sch_end_time);
+        $dayOfWeek = (int) \Carbon\Carbon::parse($this->sch_makeup_date)->dayOfWeekIso;
+        $classroomId = $this->sch_classroom_id ?: null;
+        $teacherId = $this->sch_teacher_id ?: ($edition->teacher_id ?: null);
+
+        try {
+            $conflictService->assertMakeupClassHasNoConflicts(
+                edition: $edition,
+                makeupDate: $this->sch_makeup_date,
+                startMinute: $startMin,
+                endMinute: $endMin,
+                classroomId: $classroomId,
+                teacherId: $teacherId
+            );
+
+            $schedule = EditionSchedule::create([
+                'course_edition_id' => $edition->id,
+                'shift_id' => $edition->shift_id,
+                'modality_id' => $edition->modality_id,
+                'classroom_id' => $classroomId,
+                'teacher_id' => $teacherId,
+                'day_of_week' => $dayOfWeek,
+                'start_minute' => $startMin,
+                'end_minute' => $endMin,
+                'start_date' => $this->sch_makeup_date,
+                'end_date' => $this->sch_makeup_date,
+                'is_active' => true,
+                'is_makeup' => true,
+                'replaces_date' => $this->sch_replaces_date,
+                'makeup_reason' => trim($this->sch_makeup_reason),
+                'created_by' => Auth::id(),
+            ]);
+        } catch (ValidationException $e) {
+            $this->addError('schedule', collect($e->errors())->flatten()->first());
+
+            return;
+        } catch (QueryException $e) {
+            $this->addError('schedule', 'Bloqueo PostgreSQL GiST anti-choque: el aula o profesora ya está ocupada en esa fecha y franja horaria.');
+
+            return;
+        }
+
+        AuditService::log(
+            event: 'academic.makeup_schedule_created',
+            module: 'academico',
+            auditable: $schedule,
+            oldValues: null,
+            newValues: [
+                'slot' => $schedule->formatted_slot,
+                'replaces_date' => $this->sch_replaces_date,
+                'makeup_date' => $this->sch_makeup_date,
+                'classroom_id' => $classroomId,
+                'teacher_id' => $teacherId,
+            ],
+            reason: trim($this->sch_makeup_reason)
+        );
+
+        $this->reset(['sch_replaces_date', 'sch_makeup_date', 'sch_makeup_reason']);
+        $this->feedback = sprintf(
+            'Clase de reposición programada para 1 sola fecha (%s) sin modificar ni extender el horario habitual del grupo.',
+            $schedule->formatted_slot
+        );
+    }
+
     public function startEditSchedule(int $scheduleId): void
     {
         abort_unless(Auth::user()->hasEffectivePermission('academico.schedules.manage'), 403);
@@ -2064,6 +2171,10 @@ class AcademicPage extends Component
         $closingEdition = $this->closingEditionId ? CourseEdition::with('course')->find($this->closingEditionId) : null;
         $closingEditionNotifiableCount = $closingEdition ? $closingEdition->activeNotifiableEnrollments()->count() : 0;
 
+        $schedulesAll = $schedulesQuery->get();
+        $regularSchedules = $schedulesAll->where('is_makeup', false)->values();
+        $makeupSchedules = $schedulesAll->where('is_makeup', true)->sortByDesc('start_date')->values();
+
         return view('livewire.academic-page', [
             'isScopedCoordinator' => $scopedIds !== null,
             'categories' => $categoriesQuery->get(),
@@ -2075,7 +2186,9 @@ class AcademicPage extends Component
             'deletingCourse' => $this->deletingCourseId ? Course::find($this->deletingCourseId) : null,
             'editions' => $editionsQuery->get(),
             'closedEditions' => $closedEditionsQuery->get(),
-            'schedules' => $schedulesQuery->get(),
+            'schedules' => $schedulesAll,
+            'regularSchedules' => $regularSchedules,
+            'makeupSchedules' => $makeupSchedules,
             'shifts' => AcademicShift::where('is_active', true)->get(),
             'modalities' => AcademicModality::where('is_active', true)->get(),
             'classrooms' => Classroom::where('is_active', true)->orderBy('name')->get(),

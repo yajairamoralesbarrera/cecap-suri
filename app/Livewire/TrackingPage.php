@@ -202,6 +202,49 @@ class TrackingPage extends Component
         $this->feedback = 'Su asistencia docente quedó registrada en estado PENDIENTE de validación por Dirección, Coordinación, Secretaría o Asistente Administrativa.';
     }
 
+    public function prefillFromMakeupSchedule(int $scheduleId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.record'), 403);
+
+        $mk = \App\Models\EditionSchedule::with(['edition.course'])
+            ->where('is_active', true)
+            ->where('is_makeup', true)
+            ->findOrFail($scheduleId);
+
+        $this->teacher_att_class_type = 'clase_tecnica';
+        $this->teacher_att_edition_id = $mk->course_edition_id;
+        $this->teacher_att_date = $mk->start_date?->toDateString() ?? now()->toDateString();
+        $this->teacher_att_start_time = \App\Models\EditionSchedule::minutesToTime((int) $mk->start_minute);
+        $this->teacher_att_end_time = \App\Models\EditionSchedule::minutesToTime((int) $mk->end_minute);
+        $this->teacher_att_hours = max(0.25, $mk->duration_hours);
+        $repDate = $mk->replaces_date?->format('d/m/Y') ?? 'fecha ausente';
+        $this->teacher_att_topic = trim(sprintf(
+            'Reposición clase del %s%s',
+            $repDate,
+            $mk->makeup_reason ? ' — '.$mk->makeup_reason : ''
+        ));
+        $this->feedback = 'Formulario precargado con los datos de su Clase de Reposición. Verifique y pulse «Registrar Mi Asistencia».';
+    }
+
+    public function openMakeupStudentAttendance(int $scheduleId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('seguimiento.view'), 403);
+
+        $mk = \App\Models\EditionSchedule::where('is_active', true)
+            ->where('is_makeup', true)
+            ->findOrFail($scheduleId);
+
+        $this->tab = 'attendance';
+        $this->selected_edition_id = $mk->course_edition_id;
+        $this->attendance_subject_id = null;
+        $this->session_date = $mk->start_date?->toDateString() ?? now()->toDateString();
+        $this->loadAttendanceForDate();
+        $this->feedback = sprintf(
+            'Lista lista para su Clase de Reposición (%s). Marque la asistencia y pulse «Guardar Asistencia Versionada».',
+            $mk->formatted_slot
+        );
+    }
+
     public function setTab(string $tab): void
     {
         $this->tab = $tab;
@@ -1267,6 +1310,19 @@ class TrackingPage extends Component
                 ->get()
             : collect();
 
+        $myMakeupSchedules = $authUser
+            ? \App\Models\EditionSchedule::with(['edition.course', 'classroom'])
+                ->where('is_active', true)
+                ->where('is_makeup', true)
+                ->where(function ($q) use ($authUser, $editions): void {
+                    $q->where('teacher_id', $authUser->id)
+                        ->orWhereIn('course_edition_id', $editions->pluck('id'));
+                })
+                ->orderByDesc('start_date')
+                ->limit(20)
+                ->get()
+            : collect();
+
         return view('livewire.tracking-page', [
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
@@ -1297,6 +1353,7 @@ class TrackingPage extends Component
             'recentGrades' => $recentGradesQuery->limit(50)->get(),
             'myStaffProfile' => $myStaffProfile,
             'myTeacherAttendances' => $myTeacherAttendances,
+            'myMakeupSchedules' => $myMakeupSchedules,
         ]);
     }
 }

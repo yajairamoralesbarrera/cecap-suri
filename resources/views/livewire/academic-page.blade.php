@@ -1165,196 +1165,342 @@
 
     {{-- TAB: HORARIOS ANTI-CHOQUE --}}
     @if($tab === 'schedules')
+        @php $canManageSchedules = auth()->user()->hasEffectivePermission('academico.schedules.manage'); @endphp
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            @if(auth()->user()->hasEffectivePermission('academico.schedules.manage'))
-                <form wire:submit="createSchedule" class="cecap-card space-y-4">
-                    <h2 class="text-base font-bold text-brand-950">Asignar Bloque Horario (PostgreSQL GiST)</h2>
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">Cohorte *</label>
-                        <select wire:model.live="sch_edition_id" required class="cecap-input">
-                            <option value="">-- Seleccione --</option>
-                            @foreach($editions as $ed)
-                                <option value="{{ $ed->id }}">{{ $ed->name }} ({{ $ed->shift?->name }} · {{ $ed->modality?->name }})</option>
-                            @endforeach
-                        </select>
+            @if($canManageSchedules)
+                <div class="cecap-card space-y-4">
+                    <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                        <button type="button" wire:click="setScheduleMode('regular')"
+                                class="rounded-lg px-2.5 py-2 text-xs font-bold transition cursor-pointer {{ $sch_mode === 'regular' ? 'bg-brand-900 text-white shadow-sm' : 'text-slate-700 hover:bg-white' }}">
+                            Horario Regular
+                        </button>
+                        <button type="button" wire:click="setScheduleMode('makeup')"
+                                class="rounded-lg px-2.5 py-2 text-xs font-bold transition cursor-pointer {{ $sch_mode === 'makeup' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white' }}">
+                            Clase Reposición (1 Fecha)
+                        </button>
                     </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">Aula (bloqueo anti-choque)</label>
-                        <select wire:model="sch_classroom_id" class="cecap-input">
-                            <option value="">-- Ninguna / Virtual --</option>
-                            @foreach($classrooms as $r)
-                                <option value="{{ $r->id }}">{{ $r->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">Profesora (bloqueo anti-choque)</label>
-                        <select wire:model="sch_teacher_id" class="cecap-input">
-                            <option value="">-- Ninguna --</option>
-                            @foreach($teachers as $t)
-                                <option value="{{ $t->id }}">{{ $t->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-1">Día *</label>
-                        <select wire:model="sch_day_of_week" class="cecap-input">
-                            @foreach($daysOfWeek as $num => $dayName)
-                                <option value="{{ $num }}">{{ $dayName }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-700 mb-1">Hora Inicio *</label>
-                            <input wire:model="sch_start_time" type="time" required class="cecap-input">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-semibold text-slate-700 mb-1">Hora Fin *</label>
-                            <input wire:model="sch_end_time" type="time" required class="cecap-input">
-                        </div>
-                    </div>
-                    <button type="submit" class="cecap-btn-primary w-full">Validar y Asignar Horario</button>
-                </form>
+
+                    @if($sch_mode === 'regular')
+                        <form wire:submit="createSchedule" class="space-y-4">
+                            <h2 class="text-base font-bold text-brand-950">Asignar Bloque Horario (PostgreSQL GiST)</h2>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Cohorte *</label>
+                                <select wire:model.live="sch_edition_id" required class="cecap-input">
+                                    <option value="">-- Seleccione --</option>
+                                    @foreach($editions as $ed)
+                                        <option value="{{ $ed->id }}">{{ $ed->name }} ({{ $ed->shift?->name }} · {{ $ed->modality?->name }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Aula (bloqueo anti-choque)</label>
+                                <select wire:model="sch_classroom_id" class="cecap-input">
+                                    <option value="">-- Ninguna / Virtual --</option>
+                                    @foreach($classrooms as $r)
+                                        <option value="{{ $r->id }}">{{ $r->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Profesora (bloqueo anti-choque)</label>
+                                <select wire:model="sch_teacher_id" class="cecap-input">
+                                    <option value="">-- Ninguna --</option>
+                                    @foreach($teachers as $t)
+                                        <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Día *</label>
+                                <select wire:model="sch_day_of_week" class="cecap-input">
+                                    @foreach($daysOfWeek as $num => $dayName)
+                                        <option value="{{ $num }}">{{ $dayName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Hora Inicio *</label>
+                                    <input wire:model="sch_start_time" type="time" required class="cecap-input">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-1">Hora Fin *</label>
+                                    <input wire:model="sch_end_time" type="time" required class="cecap-input">
+                                </div>
+                            </div>
+                            <button type="submit" class="cecap-btn-primary w-full">Validar y Asignar Horario</button>
+                        </form>
+                    @else
+                        <form wire:submit="createMakeupSchedule" class="space-y-3.5">
+                            <div>
+                                <h2 class="text-base font-bold text-amber-950">Programar Clase de Reposición (1 Fecha)</h2>
+                                <p class="text-xs text-slate-600 mt-0.5">Reserva aula y profesora <strong>solo para una fecha puntual fuera del horario habitual</strong>, sin extender ni alterar la planificación del grupo.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Cohorte *</label>
+                                <select wire:model.live="sch_edition_id" required class="cecap-input">
+                                    <option value="">-- Seleccione cohorte --</option>
+                                    @foreach($editions as $ed)
+                                        <option value="{{ $ed->id }}">{{ $ed->name }} ({{ $ed->start_date?->format('d/m') }}–{{ $ed->end_date?->format('d/m/Y') }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha clase ausente *</label>
+                                    <input wire:model="sch_replaces_date" type="date" required class="cecap-input">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha reposición (1 día) *</label>
+                                    <input wire:model="sch_makeup_date" type="date" required class="cecap-input">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio *</label>
+                                    <input wire:model="sch_start_time" type="time" required class="cecap-input">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin *</label>
+                                    <input wire:model="sch_end_time" type="time" required class="cecap-input">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Aula disponible (anti-choque)</label>
+                                <select wire:model="sch_classroom_id" class="cecap-input">
+                                    <option value="">-- Ninguna / Virtual --</option>
+                                    @foreach($classrooms as $r)
+                                        <option value="{{ $r->id }}">{{ $r->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Profesora (anti-choque)</label>
+                                <select wire:model="sch_teacher_id" class="cecap-input">
+                                    <option value="">-- Profesora de la cohorte --</option>
+                                    @foreach($teachers as $t)
+                                        <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Motivo de reposición *</label>
+                                <input wire:model="sch_makeup_reason" type="text" required class="cecap-input" placeholder="Ej. Incapacidad médica docente / Permiso autorizado">
+                            </div>
+                            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 cursor-pointer">
+                                Validar y Programar Reposición (1 Fecha)
+                            </button>
+                        </form>
+                    @endif
+                </div>
             @endif
 
-            <div class="cecap-card lg:col-span-2 overflow-x-auto">
-                <div class="mb-3">
-                    <h2 class="text-base font-bold text-slate-900">Horarios Vigentes Protegidos</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">El bloqueo anti-choque valida coincidencia simultánea de <strong>Turno / Mod. (Tur/Mod)</strong> y <strong>Horario</strong> (día, fechas y horas). Si ambos coinciden se bloquea; si el Tur/Mod o el horario difieren, no hay choque.</p>
-                </div>
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                        <tr>
-                            <th class="py-2 pr-3">Horario</th>
-                            <th class="py-2 pr-3">Cohorte</th>
-                            <th class="py-2 pr-3">Tur/Mod</th>
-                            <th class="py-2 pr-3">Aula</th>
-                            <th class="py-2 pr-3">Profesora</th>
-                            @if(auth()->user()->hasEffectivePermission('academico.schedules.manage'))
-                                <th class="py-2">Acciones</th>
-                            @endif
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @php $canManageSchedules = auth()->user()->hasEffectivePermission('academico.schedules.manage'); @endphp
-                        @forelse($schedules as $sch)
-                            @php $schPanelOpen = $editingScheduleId === $sch->id || $deletingScheduleId === $sch->id; @endphp
-                            <tr wire:key="schedule-row-{{ $sch->id }}" class="{{ $schPanelOpen ? 'bg-slate-50/80' : '' }}">
-                                <td class="py-2.5 pr-3 font-semibold text-brand-950">{{ $sch->formatted_slot }}</td>
-                                <td class="py-2.5 pr-3">
-                                    <div>{{ $sch->edition?->name }}</div>
-                                    <div class="text-[11px] text-slate-500">{{ $sch->edition?->course?->name }}</div>
-                                </td>
-                                <td class="py-2.5 pr-3 text-xs">{{ $sch->edition?->shift?->name }} · {{ $sch->edition?->modality?->name }}</td>
-                                <td class="py-2.5 pr-3 text-xs">{{ $sch->classroom?->name ?? 'Virtual' }}</td>
-                                <td class="py-2.5 pr-3 text-xs">{{ $sch->teacher?->name ?? '—' }}</td>
+            <div class="{{ $canManageSchedules ? 'lg:col-span-2' : 'lg:col-span-3' }} space-y-6">
+                <div class="cecap-card overflow-x-auto">
+                    <div class="mb-3">
+                        <h2 class="text-base font-bold text-slate-900">Horarios Regulares Protegidos ({{ $regularSchedules->count() }})</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">El bloqueo anti-choque valida coincidencia simultánea de <strong>Turno / Mod. (Tur/Mod)</strong> y <strong>Horario</strong> (día, fechas y horas). Si ambos coinciden se bloquea; si el Tur/Mod o el horario difieren, no hay choque.</p>
+                    </div>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2 pr-3">Horario</th>
+                                <th class="py-2 pr-3">Cohorte</th>
+                                <th class="py-2 pr-3">Tur/Mod</th>
+                                <th class="py-2 pr-3">Aula</th>
+                                <th class="py-2 pr-3">Profesora</th>
                                 @if($canManageSchedules)
-                                    <td class="py-2.5">
-                                        <div class="flex flex-wrap gap-1.5">
-                                            <button type="button" wire:click="startEditSchedule({{ $sch->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Editar</button>
-                                            <button type="button" wire:click="startDeleteSchedule({{ $sch->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Eliminar</button>
-                                        </div>
-                                    </td>
+                                    <th class="py-2">Acciones</th>
                                 @endif
                             </tr>
-                            @if($editingScheduleId === $sch->id)
-                                <tr wire:key="schedule-edit-{{ $sch->id }}">
-                                    <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
-                                        <form wire:submit="saveScheduleEdit" class="rounded-2xl border-2 border-brand-700 bg-brand-50/60 p-4 space-y-4">
-                                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                                <h3 class="text-sm font-bold text-brand-950">Modificar Horario — {{ $sch->formatted_slot }}</h3>
-                                                <button type="button" wire:click="cancelEditSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cancelar</button>
-                                            </div>
-                                            @if($errors->any())
-                                                <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs text-rose-800">
-                                                    <ul class="list-disc pl-4 space-y-0.5">
-                                                        @foreach($errors->all() as $error)
-                                                            <li>{{ $error }}</li>
-                                                        @endforeach
-                                                    </ul>
-                                                </div>
-                                            @endif
-                                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Cohorte *</label>
-                                                    <select wire:model="edit_sch_edition_id" required class="cecap-input">
-                                                        @foreach($editions as $ed)
-                                                            <option value="{{ $ed->id }}">{{ $ed->name }} ({{ $ed->shift?->name }} · {{ $ed->modality?->name }})</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Aula (bloqueo anti-choque)</label>
-                                                    <select wire:model="edit_sch_classroom_id" class="cecap-input">
-                                                        <option value="">-- Ninguna / Virtual --</option>
-                                                        @foreach($classrooms as $r)
-                                                            <option value="{{ $r->id }}">{{ $r->name }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora (bloqueo anti-choque)</label>
-                                                    <select wire:model="edit_sch_teacher_id" class="cecap-input">
-                                                        <option value="">-- Ninguna --</option>
-                                                        @foreach($teachers as $t)
-                                                            <option value="{{ $t->id }}">{{ $t->name }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Día *</label>
-                                                    <select wire:model="edit_sch_day_of_week" class="cecap-input">
-                                                        @foreach($daysOfWeek as $num => $dayName)
-                                                            <option value="{{ $num }}">{{ $dayName }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio *</label>
-                                                    <input wire:model="edit_sch_start_time" type="time" required class="cecap-input">
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin *</label>
-                                                    <input wire:model="edit_sch_end_time" type="time" required class="cecap-input">
-                                                </div>
-                                            </div>
-                                            <div class="flex flex-wrap gap-2">
-                                                <button type="submit" class="cecap-btn-primary text-xs sm:text-sm">Guardar Cambios del Horario</button>
-                                                <button type="button" wire:click="cancelEditSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
-                                            </div>
-                                        </form>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($regularSchedules as $sch)
+                                @php $schPanelOpen = $editingScheduleId === $sch->id || $deletingScheduleId === $sch->id; @endphp
+                                <tr wire:key="schedule-row-{{ $sch->id }}" class="{{ $schPanelOpen ? 'bg-slate-50/80' : '' }}">
+                                    <td class="py-2.5 pr-3 font-semibold text-brand-950">{{ $sch->formatted_slot }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div>{{ $sch->edition?->name }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ $sch->edition?->course?->name }}</div>
                                     </td>
+                                    <td class="py-2.5 pr-3 text-xs">{{ $sch->edition?->shift?->name }} · {{ $sch->edition?->modality?->name }}</td>
+                                    <td class="py-2.5 pr-3 text-xs">{{ $sch->classroom?->name ?? 'Virtual' }}</td>
+                                    <td class="py-2.5 pr-3 text-xs">{{ $sch->teacher?->name ?? '—' }}</td>
+                                    @if($canManageSchedules)
+                                        <td class="py-2.5">
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <button type="button" wire:click="startEditSchedule({{ $sch->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Editar</button>
+                                                <button type="button" wire:click="startDeleteSchedule({{ $sch->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Eliminar</button>
+                                            </div>
+                                        </td>
+                                    @endif
                                 </tr>
-                            @endif
-                            @if($deletingScheduleId === $sch->id)
-                                <tr wire:key="schedule-delete-{{ $sch->id }}">
-                                    <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
-                                        <form wire:submit="confirmDeleteSchedule" class="rounded-2xl border-2 border-rose-400 bg-rose-50/80 p-4 space-y-3">
-                                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                                <div>
-                                                    <h3 class="text-sm font-bold text-rose-950">Eliminar Horario — {{ $sch->formatted_slot }}</h3>
-                                                    <p class="text-xs text-rose-900">Se retirará este bloque de la cohorte <strong>{{ $sch->edition?->name }}</strong> y se liberará inmediatamente el aula y la profesora (traza preservada en auditoría).</p>
+                                @if($editingScheduleId === $sch->id)
+                                    <tr wire:key="schedule-edit-{{ $sch->id }}">
+                                        <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
+                                            <form wire:submit="saveScheduleEdit" class="rounded-2xl border-2 border-brand-700 bg-brand-50/60 p-4 space-y-4">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <h3 class="text-sm font-bold text-brand-950">Modificar Horario — {{ $sch->formatted_slot }}</h3>
+                                                    <button type="button" wire:click="cancelEditSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cancelar</button>
                                                 </div>
-                                                <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cancelar</button>
-                                            </div>
-                                            <div>
-                                                <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de eliminación (opcional, queda en auditoría)</label>
-                                                <input wire:model="schedule_delete_reason" type="text" class="cecap-input" placeholder="Ej. Cambio de día o ajuste de horario del grupo">
-                                            </div>
-                                            <div class="flex flex-wrap gap-2">
-                                                <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer">Confirmar Eliminación de Horario</button>
-                                                <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
-                                            </div>
-                                        </form>
+                                                @if($errors->any())
+                                                    <div class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs text-rose-800">
+                                                        <ul class="list-disc pl-4 space-y-0.5">
+                                                            @foreach($errors->all() as $error)
+                                                                <li>{{ $error }}</li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </div>
+                                                @endif
+                                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cohorte *</label>
+                                                        <select wire:model="edit_sch_edition_id" required class="cecap-input">
+                                                            @foreach($editions as $ed)
+                                                                <option value="{{ $ed->id }}">{{ $ed->name }} ({{ $ed->shift?->name }} · {{ $ed->modality?->name }})</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Aula (bloqueo anti-choque)</label>
+                                                        <select wire:model="edit_sch_classroom_id" class="cecap-input">
+                                                            <option value="">-- Ninguna / Virtual --</option>
+                                                            @foreach($classrooms as $r)
+                                                                <option value="{{ $r->id }}">{{ $r->name }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora (bloqueo anti-choque)</label>
+                                                        <select wire:model="edit_sch_teacher_id" class="cecap-input">
+                                                            <option value="">-- Ninguna --</option>
+                                                            @foreach($teachers as $t)
+                                                                <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Día *</label>
+                                                        <select wire:model="edit_sch_day_of_week" class="cecap-input">
+                                                            @foreach($daysOfWeek as $num => $dayName)
+                                                                <option value="{{ $num }}">{{ $dayName }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio *</label>
+                                                        <input wire:model="edit_sch_start_time" type="time" required class="cecap-input">
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin *</label>
+                                                        <input wire:model="edit_sch_end_time" type="time" required class="cecap-input">
+                                                    </div>
+                                                </div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button type="submit" class="cecap-btn-primary text-xs sm:text-sm">Guardar Cambios del Horario</button>
+                                                    <button type="button" wire:click="cancelEditSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endif
+                                @if($deletingScheduleId === $sch->id)
+                                    <tr wire:key="schedule-delete-{{ $sch->id }}">
+                                        <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
+                                            <form wire:submit="confirmDeleteSchedule" class="rounded-2xl border-2 border-rose-400 bg-rose-50/80 p-4 space-y-3">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <div>
+                                                        <h3 class="text-sm font-bold text-rose-950">Eliminar Horario — {{ $sch->formatted_slot }}</h3>
+                                                        <p class="text-xs text-rose-900">Se retirará este bloque de la cohorte <strong>{{ $sch->edition?->name }}</strong> y se liberará inmediatamente el aula y la profesora (traza preservada en auditoría).</p>
+                                                    </div>
+                                                    <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cancelar</button>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de eliminación (opcional, queda en auditoría)</label>
+                                                    <input wire:model="schedule_delete_reason" type="text" class="cecap-input" placeholder="Ej. Cambio de día o ajuste de horario del grupo">
+                                                </div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer">Confirmar Eliminación de Horario</button>
+                                                    <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endif
+                            @empty
+                                <tr><td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-6 text-center text-slate-500">Sin horarios regulares asignados.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                {{-- SECCIÓN DEDICADA: CLASES DE REPOSICIÓN (1 SOLA FECHA) --}}
+                <div class="cecap-card overflow-x-auto border-amber-200 bg-amber-50/30">
+                    <div class="mb-3">
+                        <h2 class="text-base font-bold text-amber-950">Clases de Reposición Programadas ({{ $makeupSchedules->count() }})</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Sesiones puntuales de <strong>1 sola fecha fuera del horario habitual</strong> para reponer ausencias docentes sin extender ni cambiar el calendario del grupo.</p>
+                    </div>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b border-amber-200 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2 pr-3">Fecha Reposición y Hora</th>
+                                <th class="py-2 pr-3">Cohorte / Repone</th>
+                                <th class="py-2 pr-3">Aula</th>
+                                <th class="py-2 pr-3">Profesora</th>
+                                <th class="py-2 pr-3">Motivo</th>
+                                @if($canManageSchedules)
+                                    <th class="py-2">Acción</th>
+                                @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-amber-100">
+                            @forelse($makeupSchedules as $mk)
+                                <tr wire:key="makeup-row-{{ $mk->id }}">
+                                    <td class="py-2.5 pr-3">
+                                        <span class="cecap-badge bg-amber-100 text-amber-950">{{ $mk->formatted_slot }}</span>
                                     </td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-semibold text-slate-900">{{ $mk->edition?->name }}</div>
+                                        <div class="text-[11px] text-amber-900">Repone clase del: <strong>{{ $mk->replaces_date?->format('d/m/Y') ?? '—' }}</strong></div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs">{{ $mk->classroom?->name ?? 'Virtual' }}</td>
+                                    <td class="py-2.5 pr-3 text-xs">{{ $mk->teacher?->name ?? '—' }}</td>
+                                    <td class="py-2.5 pr-3 text-xs text-slate-700">{{ $mk->makeup_reason ?: '—' }}</td>
+                                    @if($canManageSchedules)
+                                        <td class="py-2.5">
+                                            <button type="button" wire:click="startDeleteSchedule({{ $mk->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Cancelar</button>
+                                        </td>
+                                    @endif
                                 </tr>
-                            @endif
-                        @empty
-                            <tr><td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-6 text-center text-slate-500">Sin horarios asignados.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                                @if($deletingScheduleId === $mk->id)
+                                    <tr wire:key="makeup-delete-{{ $mk->id }}">
+                                        <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
+                                            <form wire:submit="confirmDeleteSchedule" class="rounded-2xl border-2 border-rose-400 bg-rose-50/80 p-4 space-y-3">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <div>
+                                                        <h3 class="text-sm font-bold text-rose-950">Cancelar Reposición — {{ $mk->formatted_slot }}</h3>
+                                                        <p class="text-xs text-rose-900">Se liberará inmediatamente el aula y la profesora para esa fecha (traza preservada en auditoría).</p>
+                                                    </div>
+                                                    <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cerrar</button>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de cancelación (opcional)</label>
+                                                    <input wire:model="schedule_delete_reason" type="text" class="cecap-input" placeholder="Ej. Reprogramada a otra fecha">
+                                                </div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer">Confirmar Cancelación</button>
+                                                    <button type="button" wire:click="cancelDeleteSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Volver</button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endif
+                            @empty
+                                <tr><td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-5 text-center text-xs text-slate-500">No hay clases de reposición programadas actualmente.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     @endif

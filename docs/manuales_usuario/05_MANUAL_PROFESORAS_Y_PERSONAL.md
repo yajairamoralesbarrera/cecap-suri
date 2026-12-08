@@ -38,6 +38,7 @@
    - **Habilidades Blandas (tarifa única):** registre cada sesión impartida bajo la tarifa única institucional/contractual.
 2. Cada registro queda en estado **`Pendiente`** hasta ser revisado y **validado** por **Dirección**, **Coordinación Académica/Administrativa**, **Secretaría** o **Asistente Administrativa**.
 3. En la misma pantalla puede consultar en tiempo real si sus sesiones fueron **`✓ Validadas`** o **`Rechazadas`** (con motivo).
+4. **Si falta a una clase (Clase de Reposición — 1 Fecha):** el día ausente no pase lista ni registre asistencia docente. Avise a Coordinación Académica para que programe una **Clase de Reposición (1 Fecha)** fuera del horario habitual del grupo (sin extender las fechas del curso). El día de la reposición verá la tarjeta amarilla **`Clases de Reposición Programadas`** en **`Mi Asistencia Docente`** con botones de 1 clic para **`Pasar Lista Alumnas`** y **`Cargar en Mi Asistencia`**.
 
 ### 3.3 Evaluaciones y Calificaciones (`Evaluaciones y Notas`)
 1. Verifique o configure los rubros evaluativos del curso/materia (la suma total nunca puede superar **`100%`**).

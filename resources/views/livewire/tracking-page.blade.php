@@ -1212,11 +1212,47 @@
     {{-- TAB: MI ASISTENCIA DOCENTE (Cualquier dispositivo: PC, tablet o celular) --}}
     @if($tab === 'teacher_attendance' && auth()->user()->hasEffectivePermission('personal.attendance.record'))
         <div class="space-y-6">
+            @if($myMakeupSchedules->isNotEmpty())
+                <div class="cecap-card border-amber-200 bg-amber-50/40 space-y-3">
+                    <div>
+                        <h2 class="text-base font-bold text-amber-950">Clases de Reposición Programadas ({{ $myMakeupSchedules->count() }})</h2>
+                        <p class="text-xs text-slate-700 mt-0.5">Sesiones puntuales fuera del horario habitual coordinadas con Coordinación Académica (sin extender ni cambiar la planificación regular). Use los botones rápidos el día de la clase:</p>
+                    </div>
+                    <div class="space-y-2">
+                        @foreach($myMakeupSchedules as $mk)
+                            <div wire:key="my-mk-{{ $mk->id }}" class="rounded-xl border border-amber-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="space-y-0.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="cecap-badge bg-amber-100 text-amber-950">{{ $mk->formatted_slot }}</span>
+                                        <span class="font-bold text-sm text-slate-900">{{ $mk->edition?->course?->name }} — {{ $mk->edition?->name }}</span>
+                                    </div>
+                                    <div class="text-xs text-slate-600">
+                                        Repone clase del <strong>{{ $mk->replaces_date?->format('d/m/Y') ?? '—' }}</strong>
+                                        · Aula: <strong>{{ $mk->classroom?->name ?? 'Virtual' }}</strong>
+                                        @if($mk->makeup_reason) · Motivo: {{ $mk->makeup_reason }} @endif
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 shrink-0">
+                                    <button type="button" wire:click="openMakeupStudentAttendance({{ $mk->id }})" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">
+                                        Pasar Lista Alumnas
+                                    </button>
+                                    @if($myStaffProfile)
+                                        <button type="button" wire:click="prefillFromMakeupSchedule({{ $mk->id }})" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-amber-600 px-3 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer">
+                                            Cargar en Mi Asistencia
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             @if($myStaffProfile)
                 <form wire:submit="recordMyTeacherAttendance" class="cecap-card space-y-4">
                     <div>
                         <h2 class="text-base font-bold text-brand-950">Registrar Mi Asistencia Docente — {{ $myStaffProfile->full_name }}</h2>
-                        <p class="text-xs text-slate-600 mt-0.5">Registre sus clases técnicas (por hora) o sesiones de Habilidades Blandas (tarifa única) desde cualquier dispositivo. La asistencia quedará en estado <strong>Pendiente</strong> hasta ser validada por Dirección, Coordinación, Secretaría o Asistente Administrativa.</p>
+                        <p class="text-xs text-slate-600 mt-0.5">Registre sus clases técnicas (por hora) o sesiones de Habilidades Blandas (tarifa única) desde cualquier dispositivo. La asistencia quedará en estado <strong>Pendiente</strong> hasta ser validada por Dirección, Coordinación, Secretaría o Asistente Administrativa. Si necesita reponer una clase fuera del horario habitual, solicite a Coordinación Académica programarla como <strong>Clase de Reposición (1 fecha)</strong>.</p>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
