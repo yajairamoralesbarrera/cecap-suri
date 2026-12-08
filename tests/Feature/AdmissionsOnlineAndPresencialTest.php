@@ -1233,6 +1233,54 @@ it('allows re-enrollment in the same course/program/subject when previously unap
     expect(AuditLog::where('event', 'enrollment.updated')->where('auditable_id', (string) $dianaOnline->id)->exists())->toBeTrue();
 });
 
+it('enforces female-only gender validation in presencial enrollment with institutional message', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $edition = createSampleEdition('curso_corto');
+
+    // Al seleccionar género distinto a femenino en Matrícula Presencial, bloquea inmediatamente y rechaza el registro
+    Livewire::actingAs($admin)
+        ->test(\App\Livewire\AdmissionsPage::class)
+        ->call('setTab', 'enroll')
+        ->set('course_edition_id', $edition->id)
+        ->set('identification_type', 'cedula_nacional')
+        ->set('identification_number', '1-1555-2666')
+        ->set('first_name', 'Carlos')
+        ->set('last_name', 'Ramírez')
+        ->set('email', 'carlos.ramirez@correo.cr')
+        ->set('phone', '8855-2666')
+        ->set('birth_date', '1994-06-15')
+        ->set('education_level', 'bachillerato_secundaria')
+        ->set('gender', 'masculino')
+        ->assertSet('genderBlocked', true)
+        ->assertSee('dirigidos exclusivamente a mujeres')
+        ->call('createPresencialEnrollment')
+        ->assertHasErrors('gender');
+
+    expect(Enrollment::count())->toBe(0);
+
+    // Al cambiar de vuelta a femenino se desbloquea y permite registrar normalmente
+    Livewire::actingAs($admin)
+        ->test(\App\Livewire\AdmissionsPage::class)
+        ->call('setTab', 'enroll')
+        ->set('course_edition_id', $edition->id)
+        ->set('identification_type', 'cedula_nacional')
+        ->set('identification_number', '1-1555-2667')
+        ->set('first_name', 'Valeria')
+        ->set('last_name', 'Ramírez')
+        ->set('email', 'valeria.ramirez@correo.cr')
+        ->set('phone', '8855-2667')
+        ->set('birth_date', '1994-06-15')
+        ->set('education_level', 'bachillerato_secundaria')
+        ->set('gender', 'masculino')
+        ->assertSet('genderBlocked', true)
+        ->set('gender', 'femenino')
+        ->assertSet('genderBlocked', false)
+        ->call('createPresencialEnrollment')
+        ->assertHasNoErrors();
+
+    expect(Enrollment::count())->toBe(1);
+});
+
 
 
 

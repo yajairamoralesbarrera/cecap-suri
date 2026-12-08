@@ -802,12 +802,18 @@
                     </div>
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1">Género (precargado Femenino) *</label>
-                        <select wire:model="gender" class="cecap-input">
+                        <select wire:model.live="gender" class="cecap-input">
                             @foreach($genders as $code => $label)
                                 <option value="{{ $code }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                        @error('gender') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
                     </div>
+                    @if($genderBlocked)
+                        <div class="md:col-span-3 rounded-xl border-2 border-rose-400 bg-rose-50 p-4 text-sm font-semibold text-rose-900" role="alert">
+                            {{ $genderBlockedMessage }}
+                        </div>
+                    @endif
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1">Nombre *</label>
                         <input wire:model="first_name" type="text" required class="cecap-input">
@@ -1061,19 +1067,19 @@
 
                 <div class="flex flex-wrap gap-2">
                     @if($isRejectAction)
-                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer disabled:opacity-50">
+                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked || $genderBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer disabled:opacity-50">
                             Registrar Rechazo y Enviar Correo
                         </button>
                     @elseif($isWaitlistAction)
-                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 cursor-pointer disabled:opacity-50">
+                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked || $genderBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 cursor-pointer disabled:opacity-50">
                             Registrar en Lista de Espera
                         </button>
                     @elseif($isOvercapAction)
-                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 cursor-pointer disabled:opacity-50">
+                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked || $genderBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 cursor-pointer disabled:opacity-50">
                             Autorizar Sobrecupo y Matricular
                         </button>
                     @else
-                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="cecap-btn-primary disabled:opacity-50">
+                        <button type="button" wire:click="createPresencialEnrollment" @disabled($duplicateCourseBlocked || $genderBlocked) wire:loading.attr="disabled" wire:target="attachment_file,createPresencialEnrollment" class="cecap-btn-primary disabled:opacity-50">
                             <span wire:loading.remove wire:target="attachment_file,createPresencialEnrollment">Registrar Matrícula Presencial</span>
                             <span wire:loading wire:target="attachment_file">Subiendo adjunto...</span>
                             <span wire:loading wire:target="createPresencialEnrollment">Registrando...</span>

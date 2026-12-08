@@ -7,6 +7,7 @@ use App\Models\CrCanton;
 use App\Models\CrDistrict;
 use App\Models\CrProvince;
 use App\Models\Enrollment;
+use App\Models\InstitutionSetting;
 use App\Models\Payer;
 use App\Models\Picklist;
 use App\Models\RecordAttachment;
@@ -89,6 +90,10 @@ class AdmissionsPage extends Component
     public string $guardian_phone = '';
 
     public string $guardian_email = '';
+
+    public bool $genderBlocked = false;
+
+    public string $genderBlockedMessage = '';
 
     public bool $duplicateCourseBlocked = false;
 
@@ -475,6 +480,7 @@ class AdmissionsPage extends Component
             'canton_id', 'district_id', 'address_detail',
             'sponsor_payer_id', 'scholarship_notes',
             'guardian_full_name', 'guardian_identification_number', 'guardian_phone', 'guardian_email',
+            'genderBlocked', 'genderBlockedMessage',
             'duplicateCourseBlocked', 'duplicateCourseMessage',
         ]);
         $this->scholarship_percent = 0;
@@ -482,9 +488,31 @@ class AdmissionsPage extends Component
         $this->guardian_relationship = 'Madre';
     }
 
+    public function updatedGender(string $value): void
+    {
+        $settings = InstitutionSetting::current();
+        if (strtolower(trim($value)) !== 'femenino') {
+            $this->genderBlocked = true;
+            $this->genderBlockedMessage = $settings->gender_policy_message;
+        } else {
+            $this->genderBlocked = false;
+            $this->genderBlockedMessage = '';
+            $this->resetErrorBag('gender');
+        }
+    }
+
     public function saveStudentOnly(FinanceService $financeService): void
     {
         abort_unless(Auth::user()->hasEffectivePermission('admisiones.manage'), 403);
+
+        $settings = InstitutionSetting::current();
+        if (strtolower(trim($this->gender)) !== 'femenino') {
+            $this->genderBlocked = true;
+            $this->genderBlockedMessage = $settings->gender_policy_message;
+            $this->addError('gender', $settings->gender_policy_message);
+
+            return;
+        }
 
         $isMinor = Student::isBirthDateMinor($this->birth_date);
 
@@ -495,7 +523,7 @@ class AdmissionsPage extends Component
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', new ValidEmailDomain()], // OBLIGATORIO en creación y edición
             'phone' => ['required', 'string', 'max:30'],
-            'gender' => ['required', 'string', 'max:30'],
+            'gender' => ['required', 'in:femenino'],
             'birth_date' => ['nullable', 'date', 'before:today'],
             'sponsor_payer_id' => ['nullable', 'integer', 'exists:payers,id'],
             'scholarship_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -515,6 +543,7 @@ class AdmissionsPage extends Component
         }
 
         $this->validate($rules, [
+            'gender.in' => $settings->gender_policy_message,
             'email.required' => 'El correo electrónico es obligatorio en creación y edición de expediente.',
             'edit_reason.required' => 'La edición controlada exige indicar el motivo de la modificación para auditoría.',
             'scholarship_percent.min' => 'El porcentaje de beca debe estar entre 0% y 100%.',
@@ -542,7 +571,7 @@ class AdmissionsPage extends Component
                 'second_last_name' => $this->second_last_name ?: null,
                 'email' => strtolower(trim($this->email)),
                 'phone' => trim($this->phone),
-                'gender' => $this->gender,
+                'gender' => 'femenino',
                 'birth_date' => $this->birth_date ?: $student->birth_date,
                 'education_level' => $this->education_level,
                 'province_id' => $this->province_id,
@@ -586,6 +615,15 @@ class AdmissionsPage extends Component
     {
         abort_unless(Auth::user()->hasEffectivePermission('admisiones.manage'), 403);
 
+        $settings = InstitutionSetting::current();
+        if (strtolower(trim($this->gender)) !== 'femenino') {
+            $this->genderBlocked = true;
+            $this->genderBlockedMessage = $settings->gender_policy_message;
+            $this->addError('gender', $settings->gender_policy_message);
+
+            return;
+        }
+
         $isMinor = Student::isBirthDateMinor($this->birth_date);
         $validIdTypes = array_keys(Picklist::optionsFor('id_type'));
 
@@ -596,7 +634,7 @@ class AdmissionsPage extends Component
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', new ValidEmailDomain()],
             'phone' => ['required', 'string', 'max:30'],
-            'gender' => ['required', 'string', 'max:30'],
+            'gender' => ['required', 'in:femenino'],
             'birth_date' => ['required', 'date', 'before:today'],
             'education_level' => ['required', 'string', 'max:80'],
             'sponsor_payer_id' => ['nullable', 'integer', 'exists:payers,id'],
@@ -615,6 +653,7 @@ class AdmissionsPage extends Component
         }
 
         $this->validate($rules, [
+            'gender.in' => $settings->gender_policy_message,
             'identification_type.in' => 'Seleccione un tipo de identificación válido.',
             'email.required' => 'El correo electrónico es obligatorio en Admisiones.',
             'birth_date.required' => 'La fecha de nacimiento es obligatoria.',
@@ -747,6 +786,8 @@ class AdmissionsPage extends Component
             'guardian_identification_number',
             'guardian_phone',
             'guardian_email',
+            'genderBlocked',
+            'genderBlockedMessage',
             'duplicateCourseBlocked',
             'duplicateCourseMessage',
             'priorUnapprovedDetected',
