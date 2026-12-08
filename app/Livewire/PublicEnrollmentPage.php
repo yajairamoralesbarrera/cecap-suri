@@ -15,6 +15,7 @@ use App\Rules\ValidEmailDomain;
 use App\Rules\ValidIdentificationNumber;
 use App\Services\AttachmentService;
 use App\Services\EnrollmentService;
+use App\Services\ImasService;
 use App\Services\SocioeconomicAndExamService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
@@ -78,6 +79,17 @@ class PublicEnrollmentPage extends Component
     public string $guardian_email = '';
 
     public string $notes = '';
+
+    // Apartado Beca IMAS (en caso de contar con beneficio del IMAS)
+    public bool $has_imas_scholarship = false;
+
+    public string $imas_file_number = '';
+
+    public string $imas_office = '';
+
+    public string $imas_notes = '';
+
+    public $file_imas_carta = null;
 
     // Estudio Socioeconómico opcional para análisis inmediato de % de beca
     public bool $requests_scholarship = false;
@@ -418,7 +430,14 @@ class PublicEnrollmentPage extends Component
             'district_id' => ['nullable', 'integer', 'exists:cr_districts,id'],
             'file_cedula' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:256000'],
             'file_atestado' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:256000'],
+            'file_imas_carta' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:256000'],
         ];
+
+        if ($this->has_imas_scholarship) {
+            $rules['imas_file_number'] = ['nullable', 'string', 'max:80'];
+            $rules['imas_office'] = ['nullable', 'string', 'max:120'];
+            $rules['imas_notes'] = ['nullable', 'string', 'max:1000'];
+        }
 
         if ($isMinor) {
             $rules['guardian_full_name'] = ['required', 'string', 'max:160'];
@@ -558,6 +577,9 @@ class PublicEnrollmentPage extends Component
             $attachmentService->store($student, $this->file_atestado, 'atestado_academico', 'Atestado adjunto en inscripción en línea');
             $submittedDocs[] = 'atestado_academico';
         }
+        if ($this->has_imas_scholarship && $this->file_imas_carta) {
+            $attachmentService->store($student, $this->file_imas_carta, 'carta_imas', 'Carta / Resolución Beca IMAS adjunta en inscripción en línea');
+        }
 
         try {
             $enrollment = $enrollmentService->createOnlinePreEnrollment(
@@ -575,6 +597,36 @@ class PublicEnrollmentPage extends Component
         }
 
         $extraUpdate = [];
+        if ($this->has_imas_scholarship) {
+            $imasFile = trim($this->imas_file_number) !== '' ? trim($this->imas_file_number) : null;
+            $imasOffice = trim($this->imas_office) !== '' ? trim($this->imas_office) : null;
+            $imasNotes = trim($this->imas_notes) !== '' ? trim($this->imas_notes) : null;
+
+            $extraUpdate = array_merge($extraUpdate, [
+                'has_imas_scholarship' => true,
+                'imas_file_number' => $imasFile,
+                'imas_office' => $imasOffice,
+                'imas_notes' => $imasNotes,
+            ]);
+
+            $imasPayer = app(ImasService::class)->findOrCreateImasPayer();
+            $studentImasUpdate = [];
+            if (! $student->sponsor_payer_id) {
+                $studentImasUpdate['sponsor_payer_id'] = $imasPayer->id;
+            }
+            if (! $student->scholarship_notes && ($imasFile || $imasOffice)) {
+                $parts = array_filter([
+                    'Beca IMAS (Inscripción en línea)',
+                    $imasFile ? 'Exp. '.$imasFile : null,
+                    $imasOffice ? 'Oficina: '.$imasOffice : null,
+                ]);
+                $studentImasUpdate['scholarship_notes'] = implode(' · ', $parts);
+            }
+            if (! empty($studentImasUpdate)) {
+                $student->update($studentImasUpdate);
+            }
+        }
+
         if ($this->requests_scholarship) {
             $socioEval = app(SocioeconomicAndExamService::class)->evaluateScholarship(
                 monthlyIncome: (float) $this->socioeconomic_monthly_income,

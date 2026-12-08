@@ -282,3 +282,79 @@ it('filters online courses by is_public_enrollment_open, shows validation exam f
         ->call('startEditEnrollment', $enrollment->id)
         ->assertSee('Aplicar 40% Sugerido');
 });
+
+it('captures Beca IMAS section in online enrollment, stores IMAS letter attachment, pre-links IMAS sponsor, and displays badge in Admissions', function () {
+    $admin = User::where('email', 'superadmin@cecap.or.cr')->firstOrFail();
+    $cat = AcademicCategory::firstOrCreate(['code' => 'CAT-IMAS'], ['name' => 'Oficios', 'created_by' => $admin->id]);
+    $shift = AcademicShift::firstOrFail();
+    $modality = AcademicModality::firstOrFail();
+
+    $course = Course::create([
+        'academic_category_id' => $cat->id,
+        'code' => 'CRS-IMAS-01',
+        'name' => 'Curso Corto Costura Industrial',
+        'program_type' => 'curso_corto',
+        'required_education_level' => 'sin_requisito',
+        'default_max_capacity' => 20,
+        'base_enrollment_fee' => 10000,
+        'base_monthly_fee' => 20000,
+        'required_documents' => Course::defaultRequiredDocumentsFor('curso_corto'),
+        'is_public_enrollment_open' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $edition = CourseEdition::create([
+        'course_id' => $course->id,
+        'code' => 'ED-IMAS-01',
+        'name' => 'Cohorte IMAS 2026',
+        'shift_id' => $shift->id,
+        'modality_id' => $modality->id,
+        'start_date' => now()->addDays(5)->toDateString(),
+        'end_date' => now()->addMonths(2)->toDateString(),
+        'max_capacity' => 20,
+        'enrollment_fee' => 10000,
+        'monthly_fee' => 20000,
+        'installments_count' => 2,
+        'status' => 'abierta',
+        'is_public_enrollment_open' => true,
+        'created_by' => $admin->id,
+    ]);
+
+    $imasPdf = \Illuminate\Http\UploadedFile::fake()->create('carta_imas.pdf', 120, 'application/pdf');
+
+    Livewire::test(PublicEnrollmentPage::class)
+        ->set('course_edition_id', $edition->id)
+        ->set('gender', 'femenino')
+        ->set('identification_number', '1-8888-9999')
+        ->set('first_name', 'Valeria')
+        ->set('last_name', 'Solís')
+        ->set('email', 'valeria.solis@correo.cr')
+        ->set('phone', '8844-5566')
+        ->set('birth_date', '1993-02-14')
+        ->set('has_imas_scholarship', true)
+        ->set('imas_file_number', 'IMAS-2026-00987')
+        ->set('imas_office', 'Desamparados')
+        ->set('imas_notes', 'Cubre matrícula y mensualidades')
+        ->set('file_imas_carta', $imasPdf)
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    $enrollment = Enrollment::with('student.sponsorPayer', 'student.attachments')
+        ->where('course_edition_id', $edition->id)
+        ->firstOrFail();
+
+    expect($enrollment->has_imas_scholarship)->toBeTrue();
+    expect($enrollment->imas_file_number)->toBe('IMAS-2026-00987');
+    expect($enrollment->imas_office)->toBe('Desamparados');
+    expect($enrollment->imas_notes)->toBe('Cubre matrícula y mensualidades');
+    expect($enrollment->student->hasImasSponsor())->toBeTrue();
+    expect($enrollment->student->attachments()->where('document_type', 'carta_imas')->count())->toBe(1);
+
+    $this->actingAs($admin);
+    Livewire::test(AdmissionsPage::class)
+        ->assertSee('Beca IMAS')
+        ->assertSee('IMAS-2026-00987')
+        ->assertSee('Desamparados')
+        ->call('startEditEnrollment', $enrollment->id)
+        ->assertSee('Beca IMAS declarada en línea:');
+});

@@ -76,10 +76,17 @@
                             <td class="pt-2.5 pb-1.5 pr-3 font-semibold text-slate-900">
                                 {{ $enr->student?->full_name }}
                                 <div class="text-xs font-normal text-slate-500">{{ $enr->student?->identification_number }} · {{ $enr->student?->email }}</div>
-                                @if($enr->student?->sponsorPayer || (float) ($enr->student?->scholarship_percent ?? 0) > 0 || $enr->requests_scholarship || $enr->wants_english_exam || $enr->wants_computing_exam)
+                                @if($enr->student?->sponsorPayer || (float) ($enr->student?->scholarship_percent ?? 0) > 0 || $enr->has_imas_scholarship || $enr->requests_scholarship || $enr->wants_english_exam || $enr->wants_computing_exam)
                                     <div class="mt-1 flex flex-wrap gap-1">
                                         @if($enr->student?->sponsorPayer)
                                             <span class="inline-flex items-center rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-900">Patrocinante: {{ $enr->student->sponsorPayer->full_name }}</span>
+                                        @endif
+                                        @if($enr->has_imas_scholarship)
+                                            <span class="inline-flex items-center rounded-md bg-sky-100 border border-sky-300 px-1.5 py-0.5 text-[11px] font-bold text-sky-950">
+                                                Beca IMAS
+                                                @if($enr->imas_file_number) · Exp. {{ $enr->imas_file_number }} @endif
+                                                @if($enr->imas_office) · {{ $enr->imas_office }} @endif
+                                            </span>
                                         @endif
                                         @if((float) ($enr->student?->scholarship_percent ?? 0) > 0)
                                             <span class="inline-flex items-center rounded-md bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-900">Beca: {{ rtrim(rtrim(number_format((float) $enr->student->scholarship_percent, 2), '0'), '.') }}%</span>
@@ -245,6 +252,16 @@
                                                 <div class="text-xs font-bold text-emerald-950">Pagador / Patrocinante y % de Beca Otorgado</div>
                                                 <p class="text-[11px] text-emerald-900">Se guarda en el expediente de la alumna y se sincroniza automáticamente con <strong>Finanzas</strong> (cargos y becas) y <strong>Actividades / Talleres</strong> (ej. método de cancelación IMAS). Para crear nuevos patrocinantes use <em>Finanzas → Pagadores</em>.</p>
                                             </div>
+                                            @if($enr->has_imas_scholarship)
+                                                <div class="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-950">
+                                                    <strong>Beca IMAS declarada en línea:</strong>
+                                                    @if($enr->imas_file_number) Expediente/Boleta <strong>{{ $enr->imas_file_number }}</strong> @else Expediente pendiente de confirmar @endif
+                                                    @if($enr->imas_office) · Oficina: <strong>{{ $enr->imas_office }}</strong> @endif
+                                                    @if($enr->imas_notes)
+                                                        <div class="text-[11px] text-sky-800 mt-0.5">Detalle IMAS: {{ $enr->imas_notes }}</div>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             @if($enr->requests_scholarship)
                                                 <div class="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                                                     <div class="text-teal-950">

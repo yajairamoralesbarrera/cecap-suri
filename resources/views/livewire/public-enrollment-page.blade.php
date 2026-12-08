@@ -564,16 +564,57 @@
                 @endif
             </div>
 
-            {{-- 3. Estudio Socioeconómico (Opcional — Análisis Inmediato de % de Beca) --}}
+            {{-- 3. Beca IMAS y Estudio Socioeconómico (Opcional) --}}
             <div class="space-y-3">
-                <h2 class="text-base font-bold text-brand-950 border-b border-slate-200 pb-2">3. Estudio Socioeconómico para Solicitud de Beca (Opcional)</h2>
+                <h2 class="text-base font-bold text-brand-950 border-b border-slate-200 pb-2">3. Beca IMAS y Estudio Socioeconómico (Opcional)</h2>
+
+                {{-- 3A. Apartado Beca IMAS --}}
+                <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+                    <label class="inline-flex items-center gap-2 text-sm font-bold text-sky-950 cursor-pointer">
+                        <input type="checkbox" wire:model.live="has_imas_scholarship" class="h-4 w-4 rounded text-sky-700">
+                        <span>¿Cuenta con Beca del IMAS (Instituto Mixto de Ayuda Social)?</span>
+                    </label>
+                    <p class="text-xs text-sky-900">
+                        Marque esta casilla si posee o tramita beneficio del <strong>IMAS</strong> para vincular su solicitud con el control institucional IMAS y Finanzas.
+                    </p>
+
+                    @if($has_imas_scholarship)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label for="pub_imas_file" class="block text-xs font-bold text-slate-700 mb-1">Número de Expediente / Boleta IMAS (opcional)</label>
+                                <input id="pub_imas_file" wire:model="imas_file_number" type="text" maxlength="80" class="cecap-input bg-white" placeholder="Ej. IMAS-2026-00451">
+                                @error('imas_file_number') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                            <div>
+                                <label for="pub_imas_office" class="block text-xs font-bold text-slate-700 mb-1">Oficina Local / Regional IMAS (opcional)</label>
+                                <input id="pub_imas_office" wire:model="imas_office" type="text" maxlength="120" class="cecap-input bg-white" placeholder="Ej. San José, Desamparados, Heredia">
+                                @error('imas_office') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="pub_imas_notes" class="block text-xs font-semibold text-slate-700 mb-1">Detalle de rubros o vigencia Beca IMAS (opcional)</label>
+                                <input id="pub_imas_notes" wire:model="imas_notes" type="text" maxlength="1000" class="cecap-input bg-white" placeholder="Ej. Cubre matrícula, mensualidades y materiales; vigente II semestre 2026">
+                                @error('imas_notes') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="pub_imas_file_upload" class="block text-xs font-semibold text-slate-700 mb-1">Carta o Resolución Beca IMAS (PDF/JPG/PNG/WebP — opcional)</label>
+                                <input id="pub_imas_file_upload" wire:model="file_imas_carta" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="cecap-input bg-white text-xs">
+                                @error('file_imas_carta') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- 3B. Estudio Socioeconómico CeCap SURÍ --}}
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
                     <label class="inline-flex items-center gap-2 text-sm font-bold text-emerald-950 cursor-pointer">
                         <input type="checkbox" wire:model.live="requests_scholarship" class="h-4 w-4 rounded text-emerald-700">
-                        <span>¿Requiere solicitar beca? Completar Estudio Socioeconómico para análisis inmediato</span>
+                        <span>¿Requiere solicitar beca institucional? Completar Estudio Socioeconómico para análisis inmediato</span>
                     </label>
                     <p class="text-xs text-emerald-900">
-                        Indique sus ingresos y gastos mensuales del hogar para conocer de inmediato a qué porcentaje de beca podría optar según la tabla vigente de CeCap SURÍ (sujeto a validación final en Admisiones).
+                        Indique sus ingresos y gastos mensuales del hogar para conocer de inmediato a qué porcentaje de beca podría optar según la evaluación de CeCap SURÍ (sujeto a validación final en Admisiones).
+                        @if($has_imas_scholarship)
+                            <span class="font-semibold">Si su Beca IMAS cubre la totalidad, no es necesario completar este estudio.</span>
+                        @endif
                     </p>
 
                     @if($requests_scholarship)

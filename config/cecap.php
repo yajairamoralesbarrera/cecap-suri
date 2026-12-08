@@ -73,6 +73,7 @@ return [
         'cedula_dimex' => 'Cédula / DIMEX',
         'atestado_academico' => 'Atestados Académicos (Títulos / Notas)',
         'atestado_profesional' => 'Atestados Profesionales (Títulos / Colegiatura)',
+        'carta_imas' => 'Carta / Resolución Beca IMAS',
         'contrato_pdf' => 'Contrato Firmado PDF',
         'comprobante_pago' => 'Comprobante de Pago',
         'documento_institucional' => 'Documento Institucional',
