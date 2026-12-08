@@ -12,6 +12,7 @@ class EditionSchedule extends Model
 
     protected $fillable = [
         'course_edition_id',
+        'edition_subject_assignment_id',
         'shift_id',
         'modality_id',
         'classroom_id',
@@ -63,6 +64,11 @@ class EditionSchedule extends Model
     public function edition(): BelongsTo
     {
         return $this->belongsTo(CourseEdition::class, 'course_edition_id');
+    }
+
+    public function subjectAssignment(): BelongsTo
+    {
+        return $this->belongsTo(EditionSubjectAssignment::class, 'edition_subject_assignment_id');
     }
 
     public function shift(): BelongsTo
@@ -119,6 +125,17 @@ class EditionSchedule extends Model
 
         if ($this->is_makeup && $this->start_date) {
             return sprintf('Reposición %s %s · %s', $day, $this->start_date->format('d/m/Y'), $timeRange);
+        }
+
+        if ($this->edition_subject_assignment_id && $this->relationLoaded('subjectAssignment') && $this->subjectAssignment) {
+            return sprintf(
+                '%s %s · %s (%s–%s)',
+                $day,
+                $timeRange,
+                $this->subjectAssignment->display_label,
+                $this->start_date?->format('d/m') ?? '',
+                $this->end_date?->format('d/m/Y') ?? ''
+            );
         }
 
         return sprintf('%s %s', $day, $timeRange);

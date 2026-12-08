@@ -11,6 +11,7 @@ use App\Models\Course;
 use App\Models\CourseEdition;
 use App\Models\CourseSubject;
 use App\Models\EditionSchedule;
+use App\Models\EditionSubjectAssignment;
 use App\Models\InstitutionSetting;
 use App\Models\Picklist;
 use App\Models\StudentLifecycleEvent;
@@ -167,6 +168,8 @@ class AcademicPage extends Component
 
     public ?int $ed_teacher_id = null;
 
+    public bool $ed_has_multiple_teachers = false;
+
     public string $ed_start_date = '';
 
     public string $ed_end_date = '';
@@ -196,6 +199,8 @@ class AcademicPage extends Component
 
     public ?int $edit_ed_teacher_id = null;
 
+    public bool $edit_ed_has_multiple_teachers = false;
+
     public string $edit_ed_start_date = '';
 
     public string $edit_ed_end_date = '';
@@ -209,6 +214,23 @@ class AcademicPage extends Component
     public int $edit_ed_installments_count = 1;
 
     public bool $edit_ed_public_open = true;
+
+    // Equipo docente y fechas por materia/bloque (solo cuando la edición tiene múltiples profesoras)
+    public ?int $managingEditionAssignmentsId = null;
+
+    public ?int $editingAssignmentId = null;
+
+    public ?int $assign_subject_id = null;
+
+    public string $assign_block_title = '';
+
+    public ?int $assign_teacher_id = null;
+
+    public string $assign_start_date = '';
+
+    public string $assign_end_date = '';
+
+    public string $assign_notes = '';
 
     // Cierre inline de cohorte (con picklist de motivo y correo institucional a las alumnas de la cohorte)
     public ?int $closingEditionId = null;
@@ -227,6 +249,8 @@ class AcademicPage extends Component
     public string $sch_mode = 'regular';
 
     public ?int $sch_edition_id = null;
+
+    public ?int $sch_assignment_id = null;
 
     public ?int $sch_classroom_id = null;
 
@@ -336,17 +360,43 @@ class AcademicPage extends Component
         $this->ed_installments_count = max(1, (int) $course->duration_months);
         $this->ed_name = $course->name.' — Cohorte '.now()->format('Y-m');
         $this->ed_code = 'ED-'.$course->code.'-'.strtoupper(substr(md5((string) microtime(true)), 0, 4));
+
+        if ($this->ed_has_multiple_teachers && $course->coordinator_user_id) {
+            $this->ed_teacher_id = (int) $course->coordinator_user_id;
+        }
+    }
+
+    public function updatedEdHasMultipleTeachers(bool $value): void
+    {
+        if ($value && $this->ed_course_id) {
+            $course = Course::find($this->ed_course_id);
+            if ($course && $course->coordinator_user_id) {
+                $this->ed_teacher_id = (int) $course->coordinator_user_id;
+            }
+        }
     }
 
     public function updatedSchEditionId($value): void
     {
+        $this->sch_assignment_id = null;
         if (! $value) {
             return;
         }
         $edition = CourseEdition::find($value);
         if ($edition) {
             $this->sch_classroom_id = $edition->classroom_id;
-            $this->sch_teacher_id = $edition->teacher_id;
+            $this->sch_teacher_id = $edition->has_multiple_teachers ? null : $edition->teacher_id;
+        }
+    }
+
+    public function updatedSchAssignmentId($value): void
+    {
+        if (! $value) {
+            return;
+        }
+        $assignment = EditionSubjectAssignment::find($value);
+        if ($assignment) {
+            $this->sch_teacher_id = $assignment->teacher_id;
         }
     }
 
@@ -1350,6 +1400,7 @@ class AcademicPage extends Component
             'modality_id' => $this->ed_modality_id,
             'classroom_id' => $this->ed_classroom_id ?: null,
             'teacher_id' => $this->ed_teacher_id ?: null,
+            'has_multiple_teachers' => (bool) $this->ed_has_multiple_teachers,
             'start_date' => $this->ed_start_date,
             'end_date' => $this->ed_end_date,
             'max_capacity' => $this->ed_max_capacity ?: $course->default_max_capacity,
@@ -1361,9 +1412,16 @@ class AcademicPage extends Component
             'created_by' => Auth::id(),
         ]);
 
-        AuditService::log('academic.edition_created', 'academico', $edition, null, $edition->only(['code', 'name', 'max_capacity']));
+        AuditService::log('academic.edition_created', 'academico', $edition, null, $edition->only(['code', 'name', 'max_capacity', 'has_multiple_teachers']));
+        $createdMulti = (bool) $this->ed_has_multiple_teachers;
         $this->reset(['ed_code', 'ed_name']);
-        $this->feedback = 'Cohorte creada con capacidad autollenada y lista para matrícula.';
+        $this->ed_has_multiple_teachers = false;
+        if ($createdMulti && Auth::user()->hasEffectivePermission('academico.edition_subjects.manage')) {
+            $this->openEditionAssignments($edition->id);
+            $this->feedback = 'Cohorte multi-docente creada. Ahora puede asignar profesora y fechas de inicio/fin para cada materia o bloque.';
+        } else {
+            $this->feedback = 'Cohorte creada con capacidad autollenada y lista para matrícula.';
+        }
     }
 
     public function editEdition(int $editionId): void
@@ -1378,6 +1436,7 @@ class AcademicPage extends Component
         }
 
         $this->closingEditionId = null;
+        $this->managingEditionAssignmentsId = null;
         $this->editingEditionId = $edition->id;
         $this->edit_ed_code = $edition->code;
         $this->edit_ed_name = $edition->name;
@@ -1385,6 +1444,7 @@ class AcademicPage extends Component
         $this->edit_ed_modality_id = $edition->modality_id;
         $this->edit_ed_classroom_id = $edition->classroom_id;
         $this->edit_ed_teacher_id = $edition->teacher_id;
+        $this->edit_ed_has_multiple_teachers = (bool) $edition->has_multiple_teachers;
         $this->edit_ed_start_date = $edition->start_date?->toDateString() ?? '';
         $this->edit_ed_end_date = $edition->end_date?->toDateString() ?? '';
         $this->edit_ed_max_capacity = (int) $edition->max_capacity;
@@ -1449,12 +1509,14 @@ class AcademicPage extends Component
         if ($scheduleSyncNeeded && $regularSchedules->isNotEmpty()) {
             try {
                 foreach ($regularSchedules as $sch) {
+                    $effStart = $sch->edition_subject_assignment_id ? ($sch->start_date?->toDateString() ?? $this->edit_ed_start_date) : $this->edit_ed_start_date;
+                    $effEnd = $sch->edition_subject_assignment_id ? ($sch->end_date?->toDateString() ?? $this->edit_ed_end_date) : $this->edit_ed_end_date;
                     $conflictService->assertScheduleHasNoConflicts(
                         dayOfWeek: (int) $sch->day_of_week,
                         startMinute: (int) $sch->start_minute,
                         endMinute: (int) $sch->end_minute,
-                        startDate: $this->edit_ed_start_date,
-                        endDate: $this->edit_ed_end_date,
+                        startDate: $effStart,
+                        endDate: $effEnd,
                         classroomId: $sch->classroom_id,
                         teacherId: $sch->teacher_id,
                         ignoreScheduleId: $sch->id,
@@ -1469,7 +1531,7 @@ class AcademicPage extends Component
             }
         }
 
-        $old = $edition->only(['code', 'name', 'shift_id', 'modality_id', 'classroom_id', 'teacher_id', 'start_date', 'end_date', 'max_capacity', 'enrollment_fee', 'monthly_fee', 'installments_count', 'is_public_enrollment_open']);
+        $old = $edition->only(['code', 'name', 'shift_id', 'modality_id', 'classroom_id', 'teacher_id', 'has_multiple_teachers', 'start_date', 'end_date', 'max_capacity', 'enrollment_fee', 'monthly_fee', 'installments_count', 'is_public_enrollment_open']);
 
         try {
             DB::transaction(function () use ($edition, $scheduleSyncNeeded, $regularSchedules): void {
@@ -1480,6 +1542,7 @@ class AcademicPage extends Component
                     'modality_id' => $this->edit_ed_modality_id,
                     'classroom_id' => $this->edit_ed_classroom_id ?: null,
                     'teacher_id' => $this->edit_ed_teacher_id ?: null,
+                    'has_multiple_teachers' => (bool) $this->edit_ed_has_multiple_teachers,
                     'start_date' => $this->edit_ed_start_date,
                     'end_date' => $this->edit_ed_end_date,
                     'max_capacity' => $this->edit_ed_max_capacity,
@@ -1491,12 +1554,15 @@ class AcademicPage extends Component
 
                 if ($scheduleSyncNeeded) {
                     foreach ($regularSchedules as $sch) {
-                        $sch->update([
+                        $payload = [
                             'shift_id' => $this->edit_ed_shift_id,
                             'modality_id' => $this->edit_ed_modality_id,
-                            'start_date' => $this->edit_ed_start_date,
-                            'end_date' => $this->edit_ed_end_date,
-                        ]);
+                        ];
+                        if (! $sch->edition_subject_assignment_id) {
+                            $payload['start_date'] = $this->edit_ed_start_date;
+                            $payload['end_date'] = $this->edit_ed_end_date;
+                        }
+                        $sch->update($payload);
                     }
                 }
             });
@@ -1509,6 +1575,231 @@ class AcademicPage extends Component
         AuditService::log('academic.edition_updated', 'academico', $edition, $old, $edition->only(array_keys($old)));
         $this->editingEditionId = null;
         $this->feedback = sprintf('Cohorte %s actualizada manteniendo su mismo código (cambio auditado).', $edition->code);
+    }
+
+    public function openEditionAssignments(int $editionId): void
+    {
+        abort_unless(
+            Auth::user()->hasEffectivePermission('academico.edition_subjects.manage')
+            || Auth::user()->hasEffectivePermission('academico.view'),
+            403
+        );
+
+        $edition = CourseEdition::with('course')->findOrFail($editionId);
+        if (! $edition->has_multiple_teachers) {
+            $this->addError('assign_teacher_id', 'La asignación de fechas y profesoras por materia aplica únicamente a ediciones marcadas con múltiples profesoras.');
+
+            return;
+        }
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $edition->course->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('assign_teacher_id', 'No tiene autorización sobre la categoría de esta cohorte.');
+
+            return;
+        }
+
+        $this->editingEditionId = null;
+        $this->closingEditionId = null;
+        $this->managingEditionAssignmentsId = $edition->id;
+        $this->editingAssignmentId = null;
+        $this->assign_subject_id = null;
+        $this->assign_block_title = '';
+        $this->assign_teacher_id = null;
+        $this->assign_start_date = $edition->start_date?->toDateString() ?? now()->toDateString();
+        $this->assign_end_date = $edition->end_date?->toDateString() ?? now()->addMonth()->toDateString();
+        $this->assign_notes = '';
+        $this->resetValidation();
+    }
+
+    public function closeEditionAssignments(): void
+    {
+        $this->managingEditionAssignmentsId = null;
+        $this->editingAssignmentId = null;
+        $this->resetValidation();
+    }
+
+    public function startEditAssignment(int $assignmentId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.edition_subjects.manage'), 403);
+        $a = EditionSubjectAssignment::with('edition.course')->findOrFail($assignmentId);
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $a->edition->course->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('assign_teacher_id', 'No tiene autorización sobre la categoría de esta cohorte.');
+
+            return;
+        }
+
+        $this->managingEditionAssignmentsId = $a->course_edition_id;
+        $this->editingAssignmentId = $a->id;
+        $this->assign_subject_id = $a->course_subject_id;
+        $this->assign_block_title = (string) ($a->block_title ?? '');
+        $this->assign_teacher_id = $a->teacher_id;
+        $this->assign_start_date = $a->start_date?->toDateString() ?? '';
+        $this->assign_end_date = $a->end_date?->toDateString() ?? '';
+        $this->assign_notes = (string) ($a->notes ?? '');
+        $this->resetValidation();
+    }
+
+    public function cancelEditAssignment(): void
+    {
+        $this->editingAssignmentId = null;
+        $this->assign_subject_id = null;
+        $this->assign_block_title = '';
+        $this->assign_teacher_id = null;
+        $this->assign_notes = '';
+        if ($this->managingEditionAssignmentsId) {
+            $ed = CourseEdition::find($this->managingEditionAssignmentsId);
+            if ($ed) {
+                $this->assign_start_date = $ed->start_date?->toDateString() ?? '';
+                $this->assign_end_date = $ed->end_date?->toDateString() ?? '';
+            }
+        }
+        $this->resetValidation();
+    }
+
+    public function saveEditionAssignment(ScheduleConflictService $conflictService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.edition_subjects.manage'), 403);
+        if (! $this->managingEditionAssignmentsId) {
+            return;
+        }
+
+        $edition = CourseEdition::with('course.subjects')->findOrFail($this->managingEditionAssignmentsId);
+        if (! $edition->has_multiple_teachers) {
+            $this->addError('assign_teacher_id', 'Solo las ediciones con múltiples profesoras admiten fechas y docente por materia/bloque.');
+
+            return;
+        }
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $edition->course->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('assign_teacher_id', 'No tiene autorización sobre la categoría de esta cohorte.');
+
+            return;
+        }
+
+        $hasSubjects = $edition->course->subjects->where('is_active', true)->isNotEmpty();
+
+        $this->validate([
+            'assign_subject_id' => $hasSubjects ? ['required', 'integer', 'exists:course_subjects,id'] : ['nullable', 'integer', 'exists:course_subjects,id'],
+            'assign_block_title' => $hasSubjects ? ['nullable', 'string', 'max:180'] : ['required', 'string', 'max:180'],
+            'assign_teacher_id' => ['required', 'integer', 'exists:users,id'],
+            'assign_start_date' => ['required', 'date'],
+            'assign_end_date' => ['required', 'date', 'after_or_equal:assign_start_date'],
+            'assign_notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'assign_subject_id.required' => 'Seleccione la materia o módulo del curso.',
+            'assign_block_title.required' => 'Indique el nombre del bloque o módulo que impartirá esta profesora.',
+            'assign_teacher_id.required' => 'Seleccione la profesora responsable de esta materia/bloque.',
+            'assign_end_date.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la fecha de inicio.',
+        ]);
+
+        if ($this->assign_subject_id) {
+            $belongs = $edition->course->subjects->contains('id', (int) $this->assign_subject_id);
+            if (! $belongs) {
+                $this->addError('assign_subject_id', 'La materia seleccionada no pertenece a este curso.');
+
+                return;
+            }
+        }
+
+        $edStart = $edition->start_date?->toDateString();
+        $edEnd = $edition->end_date?->toDateString();
+        if ($edStart && $this->assign_start_date < $edStart) {
+            $this->addError('assign_start_date', sprintf('La fecha de inicio no puede ser anterior al inicio de la cohorte (%s).', $edition->start_date->format('d/m/Y')));
+
+            return;
+        }
+        if ($edEnd && $this->assign_end_date > $edEnd) {
+            $this->addError('assign_end_date', sprintf('La fecha de fin no puede ser posterior al cierre de la cohorte (%s).', $edition->end_date->format('d/m/Y')));
+
+            return;
+        }
+
+        if ($this->editingAssignmentId) {
+            $assignment = EditionSubjectAssignment::with('schedules')->findOrFail($this->editingAssignmentId);
+            $old = $assignment->only(['course_subject_id', 'block_title', 'teacher_id', 'start_date', 'end_date', 'notes']);
+
+            $activeSchedules = $assignment->schedules->where('is_active', true)->where('is_makeup', false);
+            foreach ($activeSchedules as $sch) {
+                try {
+                    $conflictService->assertScheduleHasNoConflicts(
+                        dayOfWeek: (int) $sch->day_of_week,
+                        startMinute: (int) $sch->start_minute,
+                        endMinute: (int) $sch->end_minute,
+                        startDate: $this->assign_start_date,
+                        endDate: $this->assign_end_date,
+                        classroomId: $sch->classroom_id,
+                        teacherId: (int) $this->assign_teacher_id,
+                        ignoreScheduleId: $sch->id,
+                        shiftId: (int) $edition->shift_id,
+                        modalityId: (int) $edition->modality_id
+                    );
+                } catch (ValidationException $e) {
+                    $this->addError('assign_teacher_id', collect($e->errors())->flatten()->first());
+
+                    return;
+                }
+            }
+
+            DB::transaction(function () use ($assignment, $activeSchedules): void {
+                $assignment->update([
+                    'course_subject_id' => $this->assign_subject_id ?: null,
+                    'block_title' => trim($this->assign_block_title) !== '' ? trim($this->assign_block_title) : null,
+                    'teacher_id' => $this->assign_teacher_id,
+                    'start_date' => $this->assign_start_date,
+                    'end_date' => $this->assign_end_date,
+                    'notes' => trim($this->assign_notes) !== '' ? trim($this->assign_notes) : null,
+                ]);
+
+                foreach ($activeSchedules as $sch) {
+                    $sch->update([
+                        'teacher_id' => $this->assign_teacher_id,
+                        'start_date' => $this->assign_start_date,
+                        'end_date' => $this->assign_end_date,
+                    ]);
+                }
+            });
+
+            AuditService::log('academic.edition_subject_assignment_updated', 'academico', $assignment, $old, $assignment->fresh()->only(array_keys($old)));
+            $this->feedback = 'Asignación de materia/bloque actualizada correctamente.';
+        } else {
+            $assignment = EditionSubjectAssignment::create([
+                'course_edition_id' => $edition->id,
+                'course_subject_id' => $this->assign_subject_id ?: null,
+                'block_title' => trim($this->assign_block_title) !== '' ? trim($this->assign_block_title) : null,
+                'teacher_id' => $this->assign_teacher_id,
+                'start_date' => $this->assign_start_date,
+                'end_date' => $this->assign_end_date,
+                'notes' => trim($this->assign_notes) !== '' ? trim($this->assign_notes) : null,
+                'is_active' => true,
+                'created_by' => Auth::id(),
+            ]);
+
+            AuditService::log('academic.edition_subject_assignment_created', 'academico', $assignment, null, $assignment->only(['course_edition_id', 'course_subject_id', 'block_title', 'teacher_id', 'start_date', 'end_date']));
+            $this->feedback = 'Profesora y rango de fechas asignados a la materia/bloque.';
+        }
+
+        $this->cancelEditAssignment();
+    }
+
+    public function toggleAssignmentActive(int $assignmentId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.edition_subjects.manage'), 403);
+        $a = EditionSubjectAssignment::with('edition.course')->findOrFail($assignmentId);
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $a->edition->course->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('assign_teacher_id', 'No tiene autorización sobre la categoría de esta cohorte.');
+
+            return;
+        }
+
+        $old = ['is_active' => (bool) $a->is_active];
+        $a->update(['is_active' => ! $a->is_active]);
+        AuditService::log('academic.edition_subject_assignment_toggled', 'academico', $a, $old, ['is_active' => (bool) $a->is_active]);
     }
 
     public function toggleEditionPublicOpen(int $editionId): void
@@ -1745,6 +2036,7 @@ class AcademicPage extends Component
 
         $this->validate([
             'sch_edition_id' => ['required', 'integer', 'exists:course_editions,id'],
+            'sch_assignment_id' => ['nullable', 'integer', 'exists:edition_subject_assignments,id'],
             'sch_classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
             'sch_teacher_id' => ['nullable', 'integer', 'exists:users,id'],
             'sch_day_of_week' => ['required', 'integer', 'min:1', 'max:7'],
@@ -1760,6 +2052,20 @@ class AcademicPage extends Component
             return;
         }
 
+        $assignment = null;
+        if ($this->sch_assignment_id) {
+            $assignment = EditionSubjectAssignment::query()
+                ->where('id', $this->sch_assignment_id)
+                ->where('course_edition_id', $edition->id)
+                ->where('is_active', true)
+                ->first();
+            if (! $assignment) {
+                $this->addError('sch_assignment_id', 'La materia/bloque seleccionada no pertenece a esta cohorte.');
+
+                return;
+            }
+        }
+
         $startMin = EditionSchedule::timeToMinutes($this->sch_start_time);
         $endMin = EditionSchedule::timeToMinutes($this->sch_end_time);
 
@@ -1769,30 +2075,35 @@ class AcademicPage extends Component
             return;
         }
 
+        $effStartDate = $assignment?->start_date?->toDateString() ?? $edition->start_date->toDateString();
+        $effEndDate = $assignment?->end_date?->toDateString() ?? $edition->end_date->toDateString();
+        $effTeacherId = $this->sch_teacher_id ?: ($assignment?->teacher_id ?: null);
+
         try {
             $conflictService->assertScheduleHasNoConflicts(
                 dayOfWeek: $this->sch_day_of_week,
                 startMinute: $startMin,
                 endMinute: $endMin,
-                startDate: $edition->start_date->toDateString(),
-                endDate: $edition->end_date->toDateString(),
+                startDate: $effStartDate,
+                endDate: $effEndDate,
                 classroomId: $this->sch_classroom_id ?: null,
-                teacherId: $this->sch_teacher_id ?: null,
+                teacherId: $effTeacherId,
                 shiftId: (int) $edition->shift_id,
                 modalityId: (int) $edition->modality_id
             );
 
             $schedule = EditionSchedule::create([
                 'course_edition_id' => $edition->id,
+                'edition_subject_assignment_id' => $assignment?->id,
                 'shift_id' => $edition->shift_id,
                 'modality_id' => $edition->modality_id,
                 'classroom_id' => $this->sch_classroom_id ?: null,
-                'teacher_id' => $this->sch_teacher_id ?: null,
+                'teacher_id' => $effTeacherId,
                 'day_of_week' => $this->sch_day_of_week,
                 'start_minute' => $startMin,
                 'end_minute' => $endMin,
-                'start_date' => $edition->start_date->toDateString(),
-                'end_date' => $edition->end_date->toDateString(),
+                'start_date' => $effStartDate,
+                'end_date' => $effEndDate,
                 'is_active' => true,
             ]);
         } catch (ValidationException $e) {
@@ -2273,7 +2584,7 @@ class AcademicPage extends Component
         $editionsQuery = CourseEdition::query()
             ->whereNotIn('status', ['cancelada', 'finalizada'])
             ->whereHas('course', fn ($q) => $q->whereNull('archived_at'))
-            ->with(['course.category', 'shift', 'modality', 'classroom', 'teacher', 'schedules'])
+            ->with(['course.category', 'shift', 'modality', 'classroom', 'teacher', 'schedules.subjectAssignment.subject', 'subjectAssignments.subject', 'subjectAssignments.teacher'])
             ->orderByDesc('id');
         $closedEditionsQuery = CourseEdition::query()
             ->whereIn('status', ['cancelada', 'finalizada'])
@@ -2284,7 +2595,7 @@ class AcademicPage extends Component
         $schedulesQuery = EditionSchedule::query()
             ->where('is_active', true)
             ->whereHas('edition.course', fn ($q) => $q->whereNull('archived_at'))
-            ->with(['edition.course', 'edition.shift', 'edition.modality', 'classroom', 'teacher'])
+            ->with(['edition.course', 'edition.shift', 'edition.modality', 'classroom', 'teacher', 'subjectAssignment.subject'])
             ->orderBy('day_of_week')
             ->orderBy('start_minute');
 
@@ -2299,6 +2610,12 @@ class AcademicPage extends Component
         $closingCourse = $this->closingCourseId ? Course::with('editions')->find($this->closingCourseId) : null;
         $closingEdition = $this->closingEditionId ? CourseEdition::with('course')->find($this->closingEditionId) : null;
         $closingEditionNotifiableCount = $closingEdition ? $closingEdition->activeNotifiableEnrollments()->count() : 0;
+        $managingAssignmentsEdition = $this->managingEditionAssignmentsId
+            ? CourseEdition::with(['course.subjects', 'allSubjectAssignments.subject', 'allSubjectAssignments.teacher'])->find($this->managingEditionAssignmentsId)
+            : null;
+        $selectedScheduleEdition = $this->sch_edition_id
+            ? CourseEdition::with(['subjectAssignments.subject', 'subjectAssignments.teacher'])->find($this->sch_edition_id)
+            : null;
 
         $regularSchedules = $schedulesQuery->where('is_makeup', false)->get();
 
@@ -2328,6 +2645,8 @@ class AcademicPage extends Component
             'categories' => $categoriesQuery->get(),
             'courses' => $coursesQuery->get(),
             'managingCourse' => $this->managingSubjectsCourseId ? Course::with('subjects')->find($this->managingSubjectsCourseId) : null,
+            'managingAssignmentsEdition' => $managingAssignmentsEdition,
+            'selectedScheduleEdition' => $selectedScheduleEdition,
             'closingCourse' => $closingCourse,
             'closingEdition' => $closingEdition,
             'closingEditionNotifiableCount' => $closingEditionNotifiableCount,

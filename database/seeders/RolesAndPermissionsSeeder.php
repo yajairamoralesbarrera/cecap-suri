@@ -22,6 +22,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'academico.manage',
         'academico.schedules.manage',
         'academico.makeup.approve',
+        'academico.edition_subjects.manage',
 
         // Admisiones e Inscripción
         'admisiones.view',
@@ -155,6 +156,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'academico.manage',
             'academico.schedules.manage',
             'academico.makeup.approve',
+            'academico.edition_subjects.manage',
             'admisiones.view',
             'seguimiento.view',
             'seguimiento.attendance.manage',
@@ -184,6 +186,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'academico.manage',
             'academico.schedules.manage',
             'academico.makeup.approve',
+            'academico.edition_subjects.manage',
             'seguimiento.view',
             'seguimiento.attendance.manage',
             'seguimiento.grades.manage',

@@ -38,10 +38,12 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">Materia (si aplica)</label>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Materia {{ $isSubjectScopedTeacher ? '(asignada a usted) *' : '(si aplica)' }}</label>
                     <select wire:model.live="attendance_subject_id" class="cecap-input">
-                        <option value="">-- General del curso --</option>
-                        @foreach($selectedEdition?->course?->subjects ?? [] as $sub)
+                        @unless($isSubjectScopedTeacher)
+                            <option value="">-- General del curso --</option>
+                        @endunless
+                        @foreach($visibleSubjects as $sub)
                             <option value="{{ $sub->id }}">{{ $sub->code }} — {{ $sub->name }}</option>
                         @endforeach
                     </select>
@@ -545,10 +547,12 @@
 
                         <form wire:submit="createEvaluation" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                             <div class="md:col-span-3">
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Materia (si aplica)</label>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Materia {{ $isSubjectScopedTeacher ? '(asignada a usted) *' : '(si aplica)' }}</label>
                                 <select wire:model.live="eval_subject_id" class="cecap-input bg-white">
-                                    <option value="">-- General del curso --</option>
-                                    @foreach($selectedEdition?->course?->subjects ?? [] as $sub)
+                                    @unless($isSubjectScopedTeacher)
+                                        <option value="">-- General del curso --</option>
+                                    @endunless
+                                    @foreach($visibleSubjects as $sub)
                                         <option value="{{ $sub->id }}">{{ $sub->code }} — {{ $sub->name }}</option>
                                     @endforeach
                                 </select>

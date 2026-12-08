@@ -862,12 +862,20 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-sm font-semibold text-slate-700 mb-1">Profesora Titular</label>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">
+                                {{ $ed_has_multiple_teachers ? 'Coordinadora de Área / Responsable General' : 'Profesora Titular' }}
+                            </label>
                             <select wire:model="ed_teacher_id" class="cecap-input">
                                 <option value="">-- Sin asignar --</option>
-                                @foreach($teachers as $t)
-                                    <option value="{{ $t->id }}">{{ $t->name }}</option>
-                                @endforeach
+                                @if($ed_has_multiple_teachers)
+                                    @foreach($coordinatorUsers as $u)
+                                        <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                    @endforeach
+                                @else
+                                    @foreach($teachers as $t)
+                                        <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                    @endforeach
+                                @endif
                             </select>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -892,6 +900,15 @@
                             <label class="block text-sm font-semibold text-slate-700 mb-1">Cuotas</label>
                             <input wire:model="ed_installments_count" type="number" min="1" class="cecap-input">
                         </div>
+                        <div class="md:col-span-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1">
+                            <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer">
+                                <input type="checkbox" wire:model.live="ed_has_multiple_teachers" class="h-4 w-4 rounded text-indigo-700">
+                                <span>Esta edición tendrá múltiples profesoras (equipo docente por materia o bloque)</span>
+                            </label>
+                            <p class="text-[11px] text-indigo-900">
+                                Al marcarlo, coloque a la <strong>Coordinadora de Área</strong> como responsable general de la cohorte; luego Coordinación de Área, Coordinación Académica o Dirección podrán asignar profesora y fechas de inicio/fin para cada materia o bloque.
+                            </p>
+                        </div>
                     </div>
                     <button type="submit" class="cecap-btn-primary">Crear Cohorte</button>
                 </form>
@@ -905,7 +922,7 @@
                             <th class="py-2 pr-3">Código</th>
                             <th class="py-2 pr-3">Cohorte / Curso</th>
                             <th class="py-2 pr-3">Turno / Mod.</th>
-                            <th class="py-2 pr-3">Profesora</th>
+                            <th class="py-2 pr-3">Docente / Responsable</th>
                             <th class="py-2 pr-3">Cupos</th>
                             <th class="py-2">Horarios</th>
                         </tr>
@@ -913,7 +930,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($editions as $ed)
                             @php
-                                $edPanelOpen = $editingEditionId === $ed->id || $closingEditionId === $ed->id;
+                                $edPanelOpen = $editingEditionId === $ed->id || $closingEditionId === $ed->id || $managingEditionAssignmentsId === $ed->id;
                             @endphp
                             <tr wire:key="edition-row-{{ $ed->id }}" class="{{ $edPanelOpen ? 'bg-slate-50/80' : '' }} border-b-0">
                                 <td class="pt-2.5 pb-1.5 pr-3 font-mono text-xs font-bold">{{ $ed->code }}</td>
@@ -922,7 +939,14 @@
                                     <div class="text-xs font-normal text-slate-500">{{ $ed->course?->name }} · {{ $ed->start_date?->format('d/m/Y') }} - {{ $ed->end_date?->format('d/m/Y') }}</div>
                                 </td>
                                 <td class="pt-2.5 pb-1.5 pr-3 text-xs">{{ $ed->shift?->name }} · {{ $ed->modality?->name }}</td>
-                                <td class="pt-2.5 pb-1.5 pr-3 text-xs">{{ $ed->teacher?->name ?? 'Por asignar' }}</td>
+                                <td class="pt-2.5 pb-1.5 pr-3 text-xs space-y-0.5">
+                                    @if($ed->has_multiple_teachers)
+                                        <span class="cecap-badge bg-indigo-100 text-indigo-900">Equipo Docente ({{ $ed->subjectAssignments->count() }})</span>
+                                        <div class="text-[11px] text-slate-600">Coord.: {{ $ed->teacher?->name ?? 'Por asignar' }}</div>
+                                    @else
+                                        {{ $ed->teacher?->name ?? 'Por asignar' }}
+                                    @endif
+                                </td>
                                 <td class="pt-2.5 pb-1.5 pr-3 text-xs font-bold">
                                     {{ $ed->activeEnrollmentsCount() }} / {{ $ed->max_capacity }}
                                     @if($ed->waitlistCount() > 0)
@@ -935,17 +959,157 @@
                                     @endforeach
                                 </td>
                             </tr>
-                            @if(auth()->user()->hasEffectivePermission('academico.manage'))
+                            @if(auth()->user()->hasEffectivePermission('academico.manage') || ($ed->has_multiple_teachers && (auth()->user()->hasEffectivePermission('academico.edition_subjects.manage') || auth()->user()->hasEffectivePermission('academico.view'))))
                                 <tr wire:key="edition-actions-{{ $ed->id }}" class="{{ $edPanelOpen ? 'bg-slate-50/80' : 'bg-slate-50/40' }}">
                                     <td colspan="6" class="pt-1 pb-2.5 px-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <button type="button" wire:click="editEdition({{ $ed->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Editar</button>
-                                            <button type="button" wire:click="toggleEditionPublicOpen({{ $ed->id }})" class="cecap-badge cursor-pointer {{ $ed->is_public_enrollment_open ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600' }}">
-                                                {{ $ed->is_public_enrollment_open ? 'En línea: Abierta' : 'En línea: Oculta' }}
-                                            </button>
-                                            <button type="button" wire:click="startCloseEdition({{ $ed->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer">
-                                                Cerrar Cohorte
-                                            </button>
+                                            @if(auth()->user()->hasEffectivePermission('academico.manage'))
+                                                <button type="button" wire:click="editEdition({{ $ed->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Editar</button>
+                                            @endif
+                                            @if($ed->has_multiple_teachers)
+                                                <button type="button" wire:click="openEditionAssignments({{ $ed->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-900 hover:bg-indigo-100 cursor-pointer">
+                                                    Materias y Profesoras ({{ $ed->subjectAssignments->count() }})
+                                                </button>
+                                            @endif
+                                            @if(auth()->user()->hasEffectivePermission('academico.manage'))
+                                                <button type="button" wire:click="toggleEditionPublicOpen({{ $ed->id }})" class="cecap-badge cursor-pointer {{ $ed->is_public_enrollment_open ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600' }}">
+                                                    {{ $ed->is_public_enrollment_open ? 'En línea: Abierta' : 'En línea: Oculta' }}
+                                                </button>
+                                                <button type="button" wire:click="startCloseEdition({{ $ed->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer">
+                                                    Cerrar Cohorte
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
+                            @if($managingAssignmentsEdition && $managingAssignmentsEdition->id === $ed->id)
+                                <tr wire:key="edition-assignments-{{ $ed->id }}">
+                                    <td colspan="6" class="py-3 px-1">
+                                        @php
+                                            $courseSubjectsForAssign = $managingAssignmentsEdition->course?->subjects?->where('is_active', true) ?? collect();
+                                            $canEditAssignments = auth()->user()->hasEffectivePermission('academico.edition_subjects.manage');
+                                        @endphp
+                                        <div class="rounded-2xl border-2 border-indigo-500 bg-indigo-50/70 p-4 space-y-4">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div>
+                                                    <h3 class="text-sm sm:text-base font-bold text-indigo-950">Equipo Docente y Fechas por Materia / Bloque — {{ $managingAssignmentsEdition->code }}</h3>
+                                                    <p class="text-xs text-indigo-900">
+                                                        Rango de la cohorte: <strong>{{ $managingAssignmentsEdition->start_date?->format('d/m/Y') }}</strong> al <strong>{{ $managingAssignmentsEdition->end_date?->format('d/m/Y') }}</strong> ·
+                                                        Cada profesora verá en <strong>/seguimiento</strong> las materias asignadas y podrá programar sus horarios por ese rango exacto.
+                                                    </p>
+                                                </div>
+                                                <button type="button" wire:click="closeEditionAssignments" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Cerrar</button>
+                                            </div>
+
+                                            @if($canEditAssignments)
+                                                <form wire:submit="saveEditionAssignment" class="rounded-xl border border-indigo-200 bg-white p-3 space-y-3">
+                                                    <div class="text-xs font-bold text-indigo-950">
+                                                        {{ $editingAssignmentId ? 'Editar Asignación de Materia / Bloque' : '+ Asignar Profesora y Fechas a Materia / Bloque' }}
+                                                    </div>
+                                                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                                                        @if($courseSubjectsForAssign->isNotEmpty())
+                                                            <div>
+                                                                <label class="block text-xs font-semibold text-slate-700 mb-1">Materia / Módulo *</label>
+                                                                <select wire:model="assign_subject_id" required class="cecap-input">
+                                                                    <option value="">-- Seleccione materia --</option>
+                                                                    @foreach($courseSubjectsForAssign as $sub)
+                                                                        <option value="{{ $sub->id }}">{{ $sub->code }} — {{ $sub->name }}</option>
+                                                                    @endforeach
+                                                                </select>
+                                                                @error('assign_subject_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                            </div>
+                                                        @else
+                                                            <div>
+                                                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Bloque / Tema *</label>
+                                                                <input wire:model="assign_block_title" type="text" required class="cecap-input" placeholder="Ej. Bloque 1: Masas básicas">
+                                                                @error('assign_block_title') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                            </div>
+                                                        @endif
+                                                        <div>
+                                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora *</label>
+                                                            <select wire:model="assign_teacher_id" required class="cecap-input">
+                                                                <option value="">-- Seleccione profesora --</option>
+                                                                @foreach($teachers as $t)
+                                                                    <option value="{{ $t->id }}">{{ $t->name }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                            @error('assign_teacher_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha Inicio *</label>
+                                                            <input wire:model="assign_start_date" type="date" required class="cecap-input">
+                                                            @error('assign_start_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha Fin *</label>
+                                                            <input wire:model="assign_end_date" type="date" required class="cecap-input">
+                                                            @error('assign_end_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                        </div>
+                                                        <div class="md:col-span-3">
+                                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Observaciones (opcional)</label>
+                                                            <input wire:model="assign_notes" type="text" class="cecap-input" placeholder="Ej. Práctica en laboratorio de cocina / evaluación final">
+                                                        </div>
+                                                        <div class="flex items-end gap-2">
+                                                            <button type="submit" class="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800 cursor-pointer">
+                                                                {{ $editingAssignmentId ? 'Actualizar' : 'Asignar' }}
+                                                            </button>
+                                                            @if($editingAssignmentId)
+                                                                <button type="button" wire:click="cancelEditAssignment" class="cecap-btn-secondary !min-h-10 !px-3 text-xs">Cancelar</button>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                </form>
+                                            @endif
+
+                                            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-3">
+                                                <table class="w-full text-xs text-left">
+                                                    <thead class="border-b border-slate-200 uppercase text-slate-500">
+                                                        <tr>
+                                                            <th class="py-2 pr-3">Materia / Bloque</th>
+                                                            <th class="py-2 pr-3">Profesora</th>
+                                                            <th class="py-2 pr-3">Inicio – Fin</th>
+                                                            <th class="py-2 pr-3">Estado</th>
+                                                            <th class="py-2">Acciones</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-100">
+                                                        @forelse($managingAssignmentsEdition->allSubjectAssignments as $asg)
+                                                            <tr wire:key="ed-asg-{{ $asg->id }}">
+                                                                <td class="py-2 pr-3 font-semibold text-slate-900">
+                                                                    {{ $asg->display_label }}
+                                                                    @if($asg->notes)
+                                                                        <div class="text-[11px] font-normal text-slate-500">{{ $asg->notes }}</div>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="py-2 pr-3">{{ $asg->teacher?->name ?? '—' }}</td>
+                                                                <td class="py-2 pr-3 font-mono">{{ $asg->start_date?->format('d/m/Y') }} – {{ $asg->end_date?->format('d/m/Y') }}</td>
+                                                                <td class="py-2 pr-3">
+                                                                    <span class="cecap-badge {{ $asg->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600' }}">
+                                                                        {{ $asg->is_active ? 'Activa' : 'Inactiva' }}
+                                                                    </span>
+                                                                </td>
+                                                                <td class="py-2">
+                                                                    @if($canEditAssignments)
+                                                                        <div class="flex flex-wrap gap-1.5">
+                                                                            <button type="button" wire:click="startEditAssignment({{ $asg->id }})" class="cecap-btn-secondary !min-h-7 !px-2 text-[11px]">Editar</button>
+                                                                            <button type="button" wire:click="toggleAssignmentActive({{ $asg->id }})" class="cecap-btn-secondary !min-h-7 !px-2 text-[11px]">
+                                                                                {{ $asg->is_active ? 'Desactivar' : 'Activar' }}
+                                                                            </button>
+                                                                        </div>
+                                                                    @else
+                                                                        <span class="text-slate-400">Solo lectura</span>
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        @empty
+                                                            <tr>
+                                                                <td colspan="5" class="py-4 text-center text-slate-500">Aún no se han asignado materias/bloques ni fechas para esta cohorte multi-docente.</td>
+                                                            </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -991,10 +1155,16 @@
                                                     </select>
                                                 </div>
                                                 <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Profesora Titular</label>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                                        {{ $edit_ed_has_multiple_teachers ? 'Coordinadora de Área / Responsable General' : 'Profesora Titular' }}
+                                                    </label>
                                                     <select wire:model="edit_ed_teacher_id" class="cecap-input">
                                                         <option value="">-- Sin asignar --</option>
-                                                        @foreach($teachers as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach
+                                                        @if($edit_ed_has_multiple_teachers)
+                                                            @foreach($coordinatorUsers as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach
+                                                        @else
+                                                            @foreach($teachers as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach
+                                                        @endif
                                                     </select>
                                                 </div>
                                                 <div class="grid grid-cols-2 gap-2">
@@ -1022,10 +1192,16 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                            <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
-                                                <input type="checkbox" wire:model="edit_ed_public_open" class="h-4 w-4 rounded text-brand-900">
-                                                <span>Visible y abierta para inscripción en línea (/inscripcion)</span>
-                                            </label>
+                                            <div class="flex flex-col sm:flex-row gap-3">
+                                                <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">
+                                                    <input type="checkbox" wire:model="edit_ed_public_open" class="h-4 w-4 rounded text-brand-900">
+                                                    <span>Visible y abierta para inscripción en línea (/inscripcion)</span>
+                                                </label>
+                                                <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-900 cursor-pointer">
+                                                    <input type="checkbox" wire:model.live="edit_ed_has_multiple_teachers" class="h-4 w-4 rounded text-indigo-700">
+                                                    <span>Múltiples profesoras (equipo docente por materia/bloque)</span>
+                                                </label>
+                                            </div>
                                             <div class="flex flex-wrap gap-2">
                                                 <button type="submit" class="cecap-btn-primary text-xs sm:text-sm">Guardar Cambios de la Cohorte</button>
                                                 <button type="button" wire:click="cancelEditEdition" class="cecap-btn-secondary text-xs sm:text-sm">Cancelar</button>
@@ -1197,6 +1373,18 @@
                                     @endforeach
                                 </select>
                             </div>
+                            @if($selectedScheduleEdition && $selectedScheduleEdition->has_multiple_teachers && $selectedScheduleEdition->subjectAssignments->isNotEmpty())
+                                <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 space-y-1">
+                                    <label class="block text-xs font-bold text-indigo-950">Materia / Bloque del Equipo Docente (aplica sus fechas exactas)</label>
+                                    <select wire:model.live="sch_assignment_id" class="cecap-input bg-white text-xs">
+                                        <option value="">-- Toda la cohorte ({{ $selectedScheduleEdition->start_date?->format('d/m/Y') }}–{{ $selectedScheduleEdition->end_date?->format('d/m/Y') }}) --</option>
+                                        @foreach($selectedScheduleEdition->subjectAssignments as $asg)
+                                            <option value="{{ $asg->id }}">{{ $asg->display_label }} · {{ $asg->teacher?->name }} ({{ $asg->start_date?->format('d/m') }}–{{ $asg->end_date?->format('d/m/Y') }})</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="text-[10px] text-indigo-800">Al elegir una materia/bloque, la profesora y su rango de fechas se aplican al control anti-choque y a la proyección de pagos.</div>
+                                </div>
+                            @endif
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-1">Aula (bloqueo anti-choque)</label>
                                 <select wire:model="sch_classroom_id" class="cecap-input">

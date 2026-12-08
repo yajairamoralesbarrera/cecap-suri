@@ -500,10 +500,46 @@ class TrackingPage extends Component
         }
     }
 
+    /**
+     * Si el usuario es profesora asignada a materias específicas dentro de una cohorte multi-docente
+     * (y no es Dirección/Coordinación/SuperAdmin ni responsable general), devuelve sus IDs de materia permitidos.
+     *
+     * @return list<int>|null
+     */
+    protected function teacherAllowedSubjectIds(?CourseEdition $edition): ?array
+    {
+        if (! $edition || ! $edition->has_multiple_teachers) {
+            return null;
+        }
+
+        $user = Auth::user();
+        if (! $user || ! $user->hasRole('profesora') || $user->hasAnyRole(['super_admin', 'direccion', 'coordinacion_academica', 'coordinador_categoria'])) {
+            return null;
+        }
+
+        if ((int) $edition->teacher_id === (int) $user->id) {
+            return null;
+        }
+
+        $assigned = $edition->subjectAssignments()
+            ->where('teacher_id', $user->id)
+            ->whereNotNull('course_subject_id')
+            ->pluck('course_subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return ! empty($assigned) ? $assigned : null;
+    }
+
     public function updatedSelectedEditionId(): void
     {
-        $this->attendance_subject_id = null;
-        $this->eval_subject_id = null;
+        $edition = $this->selected_edition_id ? CourseEdition::find($this->selected_edition_id) : null;
+        $allowedSubjects = $this->teacherAllowedSubjectIds($edition);
+
+        $this->attendance_subject_id = $allowedSubjects !== null ? $allowedSubjects[0] : null;
+        $this->eval_subject_id = $allowedSubjects !== null ? $allowedSubjects[0] : null;
         $this->selected_evaluation_id = null;
         $this->evaluation_scores = [];
         $this->rectifyingGradeId = null;
@@ -602,6 +638,14 @@ class TrackingPage extends Component
             return;
         }
 
+        $edition = CourseEdition::findOrFail($this->selected_edition_id);
+        $allowedSubjects = $this->teacherAllowedSubjectIds($edition);
+        if ($allowedSubjects !== null && (! $this->attendance_subject_id || ! in_array((int) $this->attendance_subject_id, $allowedSubjects, true))) {
+            $this->addError('attendance_subject_id', 'Solo puede registrar asistencia en las materias asignadas a su cargo en esta cohorte.');
+
+            return;
+        }
+
         $enrollments = Enrollment::where('course_edition_id', $this->selected_edition_id)
             ->whereIn('status', ['confirmada', 'en_curso', 'finalizada'])
             ->get();
@@ -664,6 +708,15 @@ class TrackingPage extends Component
             return;
         }
 
+        $edition = CourseEdition::findOrFail($this->selected_edition_id);
+        $allowedSubjects = $this->teacherAllowedSubjectIds($edition);
+        $subjectId = $this->eval_subject_id ?: null;
+        if ($allowedSubjects !== null && (! $subjectId || ! in_array((int) $subjectId, $allowedSubjects, true))) {
+            $this->addError('eval_subject_id', 'Solo puede configurar evaluaciones en las materias asignadas a su cargo en esta cohorte.');
+
+            return;
+        }
+
         $this->validate([
             'eval_name' => ['required', 'string', 'max:120'],
             'eval_weight' => ['required', 'numeric', 'min:0.5', 'max:100'],
@@ -675,7 +728,6 @@ class TrackingPage extends Component
             'eval_weight.max' => 'El porcentaje no puede superar 100%.',
         ]);
 
-        $subjectId = $this->eval_subject_id ?: null;
         $currentSum = (float) EditionEvaluation::query()
             ->where('course_edition_id', $this->selected_edition_id)
             ->when(
@@ -1235,16 +1287,25 @@ class TrackingPage extends Component
     public function render()
     {
         $user = Auth::user();
-        $editionsQuery = CourseEdition::query()->with(['course.subjects'])->orderByDesc('id');
+        $editionsQuery = CourseEdition::query()->with(['course.subjects', 'subjectAssignments'])->orderByDesc('id');
 
         if ($user->hasRole('profesora') && ! $user->hasAnyRole(['super_admin', 'direccion', 'coordinacion_academica', 'coordinador_categoria'])) {
-            $editionsQuery->where('teacher_id', $user->id);
+            $editionsQuery->where(function ($q) use ($user): void {
+                $q->where('teacher_id', $user->id)
+                    ->orWhereHas('subjectAssignments', fn ($a) => $a->where('is_active', true)->where('teacher_id', $user->id));
+            });
         } elseif ($user->isCategoryScopedCoordinator()) {
             $editionsQuery->whereHas('course', fn ($q) => $q->whereIn('academic_category_id', $user->activeAcademicCategoryIds()));
         }
 
         $editions = $editionsQuery->get();
         $selectedEdition = $this->selected_edition_id ? $editions->firstWhere('id', $this->selected_edition_id) : null;
+        $allowedSubjectIds = $this->teacherAllowedSubjectIds($selectedEdition);
+        $allEditionSubjects = $selectedEdition?->course?->subjects ?? collect();
+        $visibleSubjects = $allowedSubjectIds !== null
+            ? $allEditionSubjects->whereIn('id', $allowedSubjectIds)->values()
+            : $allEditionSubjects;
+        $isSubjectScopedTeacher = $allowedSubjectIds !== null;
 
         $editionEnrollments = $this->selected_edition_id
             ? Enrollment::where('course_edition_id', $this->selected_edition_id)
@@ -1599,6 +1660,8 @@ class TrackingPage extends Component
         return view('livewire.tracking-page', [
             'editions' => $editions,
             'selectedEdition' => $selectedEdition,
+            'visibleSubjects' => $visibleSubjects,
+            'isSubjectScopedTeacher' => $isSubjectScopedTeacher,
             'editionEnrollments' => $editionEnrollments,
             'editionEvaluations' => $editionEvaluations,
             'activeEvaluations' => $activeEvaluations,

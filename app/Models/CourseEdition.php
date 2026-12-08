@@ -19,6 +19,7 @@ class CourseEdition extends Model
         'modality_id',
         'classroom_id',
         'teacher_id',
+        'has_multiple_teachers',
         'start_date',
         'end_date',
         'max_capacity',
@@ -36,6 +37,7 @@ class CourseEdition extends Model
     protected function casts(): array
     {
         return [
+            'has_multiple_teachers' => 'boolean',
             'start_date' => 'date',
             'end_date' => 'date',
             'enrollment_fee' => 'decimal:2',
@@ -73,6 +75,21 @@ class CourseEdition extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(EditionSchedule::class)->where('is_active', true)->orderBy('day_of_week')->orderBy('start_minute');
+    }
+
+    public function subjectAssignments(): HasMany
+    {
+        return $this->hasMany(EditionSubjectAssignment::class, 'course_edition_id')
+            ->where('is_active', true)
+            ->orderBy('start_date')
+            ->orderBy('id');
+    }
+
+    public function allSubjectAssignments(): HasMany
+    {
+        return $this->hasMany(EditionSubjectAssignment::class, 'course_edition_id')
+            ->orderBy('start_date')
+            ->orderBy('id');
     }
 
     public function enrollments(): HasMany
