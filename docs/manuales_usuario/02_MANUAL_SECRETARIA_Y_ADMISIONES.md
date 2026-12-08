@@ -1,6 +1,5 @@
 <p align="center">
-  <img src="../../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="58">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="40">
+  <img src="../../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="58">
 </p>
 
 # Manual de Rol 02 — Secretaría / Asistente Administrativo y Admisiones

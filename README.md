@@ -1,6 +1,5 @@
 <p align="center">
-  <img src="public/images/logo-emgb-campus.png" alt="EMGB Campus" height="68">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="48">
+  <img src="public/images/logo-emgb-campus.png" alt="EMGB Campus" height="68">
 </p>
 
 # EMGB Campus — Excelencia, Método, Gestión y Bienestar (v3.0)

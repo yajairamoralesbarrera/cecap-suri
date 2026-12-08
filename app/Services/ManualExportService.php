@@ -232,7 +232,6 @@ class ManualExportService
             'settings' => $settings,
             'logoSuriUri' => $settings->logoDataUri(),
             'logoEmgbCampusUri' => $this->imageToDataUri(public_path('images/logo-emgb-campus.png')),
-            'logoEmgbUri' => $this->imageToDataUri(public_path('images/logo-emgb.png')),
             'generatedAt' => now('America/Costa_Rica')->format('d/m/Y H:i'),
         ];
     }

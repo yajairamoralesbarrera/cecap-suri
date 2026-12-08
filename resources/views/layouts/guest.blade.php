@@ -55,10 +55,8 @@
 
     <footer class="mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-6">
         <div class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200/80 pt-4 text-xs text-slate-500">
-            <div class="flex flex-wrap items-center gap-3">
-                <img src="/images/logo-emgb-campus.png" alt="EMGB Campus" class="h-11 w-auto rounded-md object-contain">
-                <span class="hidden sm:inline-block h-7 w-px bg-slate-200"></span>
-                <img src="/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." class="h-9 w-auto object-contain">
+            <div class="flex items-center">
+                <img src="/images/logo-emgb-campus.png" alt="EMGB Campus" class="h-11 w-auto object-contain">
             </div>
             <div>© {{ date('Y') }} <strong>Soluciones EMGB, Ltda.</strong> Todos los derechos reservados.</div>
         </div>

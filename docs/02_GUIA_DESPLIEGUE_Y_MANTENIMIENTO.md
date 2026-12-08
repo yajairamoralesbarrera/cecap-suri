@@ -1,6 +1,5 @@
 <p align="center">
-  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../public/images/logo-emgb.png" alt="Soluciones EMGB, Ltda." height="44">
+  <img src="../public/images/logo-emgb-campus.png" alt="EMGB Campus" height="64">
 </p>
 
 # 02 — Guía de Despliegue a Producción, Operación Xero/IMAS y Mantenimiento

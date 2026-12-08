@@ -196,19 +196,14 @@
         <div class="cover-top">
             <table class="cover-logos-table">
                 <tr>
-                    <td style="width: 30%; text-align: left;">
+                    <td style="width: 45%; text-align: left;">
                         @if(!empty($logoSuriUri))
                             <img src="{{ $logoSuriUri }}" alt="SURÍ" style="height: 36px; background: #ffffff; padding: 3px 6px; border-radius: 4px;">
                         @endif
                     </td>
-                    <td style="width: 40%; text-align: center;">
+                    <td style="width: 55%; text-align: right;">
                         @if(!empty($logoEmgbCampusUri))
                             <img src="{{ $logoEmgbCampusUri }}" alt="EMGB Campus" style="height: 34px; background: #ffffff; padding: 4px 10px; border-radius: 4px;">
-                        @endif
-                    </td>
-                    <td style="width: 30%; text-align: right;">
-                        @if(!empty($logoEmgbUri))
-                            <img src="{{ $logoEmgbUri }}" alt="Soluciones EMGB, Ltda." style="height: 28px; background: #ffffff; padding: 3px 6px; border-radius: 4px;">
                         @endif
                     </td>
                 </tr>
