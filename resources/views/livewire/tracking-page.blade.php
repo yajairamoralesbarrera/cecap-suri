@@ -16,6 +16,12 @@
         @if(auth()->user()->hasEffectivePermission('personal.attendance.record'))
             <button type="button" wire:click="setTab('teacher_attendance')" class="{{ $tab === 'teacher_attendance' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Mi Asistencia Docente</button>
         @endif
+        <button type="button" wire:click="setTab('dropout')" class="{{ $tab === 'dropout' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">
+            Deserción y Reporte por Cursos
+            @if(($dropoutReport['summary']['total_dropouts'] ?? 0) > 0)
+                <span class="ml-1.5 inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">{{ $dropoutReport['summary']['total_dropouts'] }}</span>
+            @endif
+        </button>
     </div>
 
     {{-- TAB: ASISTENCIA --}}
@@ -1212,17 +1218,81 @@
     {{-- TAB: MI ASISTENCIA DOCENTE (Cualquier dispositivo: PC, tablet o celular) --}}
     @if($tab === 'teacher_attendance' && auth()->user()->hasEffectivePermission('personal.attendance.record'))
         <div class="space-y-6">
-            @if($myMakeupSchedules->isNotEmpty())
-                <div class="cecap-card border-amber-200 bg-amber-50/40 space-y-3">
+            {{-- SOLICITUD DE CLASE DE REPOSICIÓN POR LA PROFESORA (1 FECHA · FUERA DE HORARIO HABITUAL) --}}
+            <form wire:submit="requestMakeupSchedule" class="cecap-card border-amber-200 bg-amber-50/40 space-y-4">
+                <div>
+                    <h2 class="text-base font-bold text-amber-950">Solicitar Clase de Reposición (1 Fecha · Fuera de Horario Habitual)</h2>
+                    <p class="text-xs text-slate-700 mt-0.5">Si faltó a una clase, cargue aquí la fecha extraordinaria para reponerla <strong>sin extender ni cambiar la planificación del curso</strong>. La solicitud quedará <strong>Pendiente</strong> hasta ser autorizada por Dirección, Coordinación Académica, Coordinación de Área o Asistente Administrativo.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cohorte / Grupo *</label>
+                        <select wire:model="mk_edition_id" required class="cecap-input bg-white">
+                            <option value="">-- Seleccione cohorte --</option>
+                            @foreach($editions as $ed)
+                                <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }} ({{ $ed->start_date?->format('d/m') }}–{{ $ed->end_date?->format('d/m/Y') }})</option>
+                            @endforeach
+                        </select>
+                        @error('mk_edition_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
                     <div>
-                        <h2 class="text-base font-bold text-amber-950">Clases de Reposición Programadas ({{ $myMakeupSchedules->count() }})</h2>
-                        <p class="text-xs text-slate-700 mt-0.5">Sesiones puntuales fuera del horario habitual coordinadas con Coordinación Académica (sin extender ni cambiar la planificación regular). Use los botones rápidos el día de la clase:</p>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha clase ausente *</label>
+                        <input wire:model="mk_replaces_date" type="date" required class="cecap-input bg-white">
+                        @error('mk_replaces_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha reposición (1 día) *</label>
+                        <input wire:model="mk_makeup_date" type="date" required class="cecap-input bg-white">
+                        @error('mk_makeup_date') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Inicio *</label>
+                        <input wire:model="mk_start_time" type="time" required class="cecap-input bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hora Fin *</label>
+                        <input wire:model="mk_end_time" type="time" required class="cecap-input bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Aula solicitada</label>
+                        <select wire:model="mk_classroom_id" class="cecap-input bg-white">
+                            <option value="">-- Aula de la cohorte / Virtual --</option>
+                            @foreach($classrooms as $rm)
+                                <option value="{{ $rm->id }}">{{ $rm->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo *</label>
+                        <input wire:model="mk_reason" type="text" required class="cecap-input bg-white" placeholder="Ej. Incapacidad médica / Permiso">
+                        @error('mk_reason') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-amber-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-amber-700 cursor-pointer">
+                        Enviar Solicitud de Reposición para Autorización
+                    </button>
+                </div>
+            </form>
+
+            @if($myMakeupSchedules->isNotEmpty())
+                <div class="cecap-card border-amber-200 bg-amber-50/20 space-y-3">
+                    <div>
+                        <h2 class="text-base font-bold text-amber-950">Mis Clases de Reposición ({{ $myMakeupSchedules->count() }})</h2>
+                        <p class="text-xs text-slate-700 mt-0.5">Una vez <strong>✓ Autorizada</strong>, se habilitan los botones rápidos para pasar lista y reportar sus horas el día de la clase:</p>
                     </div>
                     <div class="space-y-2">
                         @foreach($myMakeupSchedules as $mk)
                             <div wire:key="my-mk-{{ $mk->id }}" class="rounded-xl border border-amber-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div class="space-y-0.5">
+                                <div class="space-y-1">
                                     <div class="flex flex-wrap items-center gap-2">
+                                        @if($mk->approval_status === 'pendiente')
+                                            <span class="cecap-badge bg-amber-200 text-amber-950">⏳ Pendiente de Autorización</span>
+                                        @elseif($mk->approval_status === 'rechazada')
+                                            <span class="cecap-badge bg-rose-100 text-rose-900">✕ Rechazada</span>
+                                        @else
+                                            <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Autorizada</span>
+                                        @endif
                                         <span class="cecap-badge bg-amber-100 text-amber-950">{{ $mk->formatted_slot }}</span>
                                         <span class="font-bold text-sm text-slate-900">{{ $mk->edition?->course?->name }} — {{ $mk->edition?->name }}</span>
                                     </div>
@@ -1230,18 +1300,25 @@
                                         Repone clase del <strong>{{ $mk->replaces_date?->format('d/m/Y') ?? '—' }}</strong>
                                         · Aula: <strong>{{ $mk->classroom?->name ?? 'Virtual' }}</strong>
                                         @if($mk->makeup_reason) · Motivo: {{ $mk->makeup_reason }} @endif
+                                        @if($mk->approval_status === 'aprobada' && $mk->approver)
+                                            · Autorizada por: <strong>{{ $mk->approver->name }}</strong>
+                                        @elseif($mk->approval_status === 'rechazada' && $mk->approval_notes)
+                                            · <span class="text-rose-700 font-semibold">Motivo rechazo: {{ $mk->approval_notes }}</span>
+                                        @endif
                                     </div>
                                 </div>
-                                <div class="flex flex-wrap gap-1.5 shrink-0">
-                                    <button type="button" wire:click="openMakeupStudentAttendance({{ $mk->id }})" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">
-                                        Pasar Lista Alumnas
-                                    </button>
-                                    @if($myStaffProfile)
-                                        <button type="button" wire:click="prefillFromMakeupSchedule({{ $mk->id }})" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-amber-600 px-3 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer">
-                                            Cargar en Mi Asistencia
+                                @if($mk->approval_status === 'aprobada' && $mk->is_active)
+                                    <div class="flex flex-wrap gap-1.5 shrink-0">
+                                        <button type="button" wire:click="openMakeupStudentAttendance({{ $mk->id }})" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">
+                                            Pasar Lista Alumnas
                                         </button>
-                                    @endif
-                                </div>
+                                        @if($myStaffProfile)
+                                            <button type="button" wire:click="prefillFromMakeupSchedule({{ $mk->id }})" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-amber-600 px-3 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer">
+                                                Cargar en Mi Asistencia
+                                            </button>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -1349,6 +1426,286 @@
                     Para registrar y validar asistencias de todas las profesoras, utilice la pestaña <strong>Asistencia Docente</strong> en el módulo <a href="{{ route('personal') }}" class="font-bold text-brand-900 underline">Colaboradores (`/personal`)</a>.
                 </div>
             @endif
+        </div>
+    @endif
+
+    {{-- TAB: DESERCIÓN DE ALUMNA Y REPORTE DE DESERCIÓN POR CURSOS --}}
+    @if($tab === 'dropout')
+        @php
+            $canRecordDropout = auth()->user()->hasEffectivePermission('admisiones.manage')
+                || auth()->user()->hasEffectivePermission('academico.manage')
+                || auth()->user()->hasEffectivePermission('seguimiento.grades.manage')
+                || auth()->user()->hasEffectivePermission('direccion.view');
+            $canReinstateDropout = auth()->user()->hasEffectivePermission('admisiones.manage')
+                || auth()->user()->hasEffectivePermission('academico.manage')
+                || auth()->user()->hasEffectivePermission('direccion.view');
+            $dropoutExportUrl = route('seguimiento.dropout.excel', array_filter([
+                'course_id' => $dropout_filter_course_id,
+                'edition_id' => $dropout_filter_edition_id,
+                'reason_code' => $dropout_filter_reason,
+                'date_from' => $dropout_filter_date_from,
+                'date_to' => $dropout_filter_date_to,
+            ]));
+        @endphp
+        <div class="space-y-6">
+            {{-- BLOQUE 1: REGISTRAR DESERCIÓN DE ALUMNA --}}
+            @if($canRecordDropout)
+                <form wire:submit="recordStudentDropout" class="cecap-card border-rose-200 bg-rose-50/30 space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-rose-950">Registrar Deserción de Alumna</h2>
+                        <p class="text-xs text-slate-600 mt-0.5">Seleccione la cohorte, la estudiante y el motivo del catálogo institucional (<strong>Picklist editable en Dirección → Picklists CR</strong>). El historial previo de notas, asistencia y pagos se conserva intacto.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">1. Cohorte / Grupo *</label>
+                            <select wire:model.live="dropout_edition_id" required class="cecap-input bg-white">
+                                <option value="">-- Seleccione cohorte --</option>
+                                @foreach($editions as $ed)
+                                    <option value="{{ $ed->id }}">{{ $ed->course?->name }} — {{ $ed->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">2. Alumna Activa *</label>
+                            <select wire:model="dropout_enrollment_id" required class="cecap-input bg-white" @disabled(! $dropout_edition_id)>
+                                <option value="">-- Seleccione alumna --</option>
+                                @foreach($dropoutActiveEnrollments as $enr)
+                                    <option value="{{ $enr->id }}">{{ $enr->student?->full_name }} ({{ $enr->enrollment_code }})</option>
+                                @endforeach
+                            </select>
+                            @error('dropout_enrollment_id') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">3. Motivo de Deserción (Picklist) *</label>
+                            <select wire:model="dropout_reason_code" required class="cecap-input bg-white">
+                                <option value="">-- Seleccione motivo --</option>
+                                @foreach($dropoutReasons as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('dropout_reason_code') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">4. Fecha de Deserción *</label>
+                            <input wire:model="dropout_date" type="date" required class="cecap-input bg-white">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Observaciones / Detalle (opcional)</label>
+                            <input wire:model="dropout_notes" type="text" class="cecap-input bg-white" placeholder="Ej. Alumna informó cambio de turno laboral en su empleo">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-rose-800 cursor-pointer">
+                                Registrar Deserción
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            @endif
+
+            {{-- BLOQUE 2: REPORTE DE DESERCIÓN POR CURSOS + EXPORTACIÓN EXCEL --}}
+            <div class="cecap-card space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-brand-950">Reporte de Deserción por Cursos</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Tasas de deserción calculadas sobre el total de alumnas matriculadas por curso, desglose por motivo y exportación en Excel (.xlsx) de 3 hojas.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @if($dropout_filter_course_id || $dropout_filter_edition_id || $dropout_filter_reason || $dropout_filter_date_from || $dropout_filter_date_to)
+                            <button type="button" wire:click="clearDropoutReportFilters" class="cecap-btn-secondary !min-h-9 !px-3 text-xs">Limpiar filtros</button>
+                        @endif
+                        <a href="{{ $dropoutExportUrl }}" class="inline-flex min-h-9 items-center justify-center rounded-xl bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-800">
+                            Descargar Excel (.xlsx)
+                        </a>
+                    </div>
+                </div>
+
+                {{-- Filtros --}}
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Curso</label>
+                        <select wire:model.live="dropout_filter_course_id" class="cecap-input bg-white text-xs">
+                            <option value="">-- Todos los cursos --</option>
+                            @foreach($reportCourses as $c)
+                                <option value="{{ $c->id }}">{{ $c->code }} — {{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cohorte</label>
+                        <select wire:model.live="dropout_filter_edition_id" class="cecap-input bg-white text-xs">
+                            <option value="">-- Todas las cohortes --</option>
+                            @foreach($dropoutFilterEditions as $ed)
+                                <option value="{{ $ed->id }}">{{ $ed->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo de Deserción</label>
+                        <select wire:model.live="dropout_filter_reason" class="cecap-input bg-white text-xs">
+                            <option value="">-- Todos los motivos --</option>
+                            @foreach($dropoutReasons as $code => $label)
+                                <option value="{{ $code }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Desde</label>
+                        <input wire:model.live="dropout_filter_date_from" type="date" class="cecap-input bg-white text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hasta</label>
+                        <input wire:model.live="dropout_filter_date_to" type="date" class="cecap-input bg-white text-xs">
+                    </div>
+                </div>
+
+                {{-- 4 KPIs --}}
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="rounded-xl border border-slate-200 bg-white p-3">
+                        <div class="text-xs font-semibold text-slate-500">Total Matriculadas</div>
+                        <div class="text-2xl font-bold text-slate-900 mt-1">{{ $dropoutReport['summary']['total_enrolled'] }}</div>
+                    </div>
+                    <div class="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                        <div class="text-xs font-semibold text-rose-800">Total Deserciones</div>
+                        <div class="text-2xl font-bold text-rose-900 mt-1">{{ $dropoutReport['summary']['total_dropouts'] }}</div>
+                    </div>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                        <div class="text-xs font-semibold text-amber-900">Tasa Global de Deserción</div>
+                        <div class="text-2xl font-bold text-amber-950 mt-1">{{ number_format((float) $dropoutReport['summary']['dropout_rate_percent'], 1) }}%</div>
+                    </div>
+                    <div class="rounded-xl border border-brand-200 bg-brand-50/50 p-3">
+                        <div class="text-xs font-semibold text-brand-900">Motivo Principal</div>
+                        <div class="text-xs font-bold text-brand-950 mt-1.5">{{ $dropoutReport['summary']['top_reason_label'] }}</div>
+                    </div>
+                </div>
+
+                {{-- TABLA 1: DESERCIÓN POR CURSO --}}
+                <div class="overflow-x-auto">
+                    <h3 class="text-sm font-bold text-slate-900 mb-2">Resumen de Deserción por Curso ({{ $dropoutReport['by_course']->count() }})</h3>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2 pr-3">Curso</th>
+                                <th class="py-2 pr-3">Categoría</th>
+                                <th class="py-2 pr-3 text-center">Matriculadas</th>
+                                <th class="py-2 pr-3 text-center">Activas / Grad.</th>
+                                <th class="py-2 pr-3 text-center">Deserciones</th>
+                                <th class="py-2 pr-3 text-center">% Deserción</th>
+                                <th class="py-2">Motivo Principal</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($dropoutReport['by_course'] as $row)
+                                <tr>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-bold text-slate-900">{{ $row['course_name'] }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ $row['course_code'] }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs text-slate-600">{{ $row['category_name'] }}</td>
+                                    <td class="py-2.5 pr-3 text-center font-semibold">{{ $row['total_enrolled'] }}</td>
+                                    <td class="py-2.5 pr-3 text-center text-emerald-800 font-semibold">{{ $row['active_or_completed'] }}</td>
+                                    <td class="py-2.5 pr-3 text-center font-bold {{ $row['dropouts_count'] > 0 ? 'text-rose-700' : 'text-slate-500' }}">{{ $row['dropouts_count'] }}</td>
+                                    <td class="py-2.5 pr-3 text-center">
+                                        <span class="cecap-badge {{ $row['dropout_rate'] >= 20 ? 'bg-rose-100 text-rose-900' : ($row['dropout_rate'] > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900') }}">
+                                            {{ number_format((float) $row['dropout_rate'], 1) }}%
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 text-xs text-slate-700">{{ $row['top_reason'] }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="7" class="py-5 text-center text-xs text-slate-500">Sin datos de matrículas para los filtros seleccionados.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                {{-- TABLA 2: RESUMEN POR MOTIVO --}}
+                @if($dropoutReport['by_reason']->isNotEmpty())
+                    <div class="overflow-x-auto">
+                        <h3 class="text-sm font-bold text-slate-900 mb-2">Desglose por Motivo de Deserción</h3>
+                        <table class="w-full text-sm text-left">
+                            <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                                <tr>
+                                    <th class="py-2 pr-3">Motivo (Picklist)</th>
+                                    <th class="py-2 pr-3 text-center">Alumnas</th>
+                                    <th class="py-2 text-center">% del Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach($dropoutReport['by_reason'] as $rRow)
+                                    <tr>
+                                        <td class="py-2 pr-3 text-xs font-semibold text-slate-800">{{ $rRow['label'] }}</td>
+                                        <td class="py-2 pr-3 text-center text-xs font-bold text-rose-700">{{ $rRow['count'] }}</td>
+                                        <td class="py-2 text-center text-xs font-semibold">{{ number_format((float) $rRow['share_percent'], 1) }}%</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
+                {{-- TABLA 3: DETALLE DE ALUMNAS EN DESERCIÓN --}}
+                <div class="overflow-x-auto">
+                    <h3 class="text-sm font-bold text-slate-900 mb-2">Detalle de Alumnas en Deserción ({{ $dropoutReport['records']->count() }})</h3>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2 pr-3">Fecha</th>
+                                <th class="py-2 pr-3">Alumna</th>
+                                <th class="py-2 pr-3">Curso / Cohorte</th>
+                                <th class="py-2 pr-3">Motivo y Observaciones</th>
+                                <th class="py-2 pr-3">Registrado por</th>
+                                @if($canReinstateDropout)
+                                    <th class="py-2">Acción</th>
+                                @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($dropoutReport['records'] as $enr)
+                                <tr wire:key="dropout-row-{{ $enr->id }}">
+                                    <td class="py-2.5 pr-3 text-xs whitespace-nowrap font-bold">{{ $enr->dropped_out_at?->format('d/m/Y') ?? '—' }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-bold text-slate-900 text-xs">{{ $enr->student?->full_name }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ $enr->student?->identification_number }} · {{ $enr->enrollment_code }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs">
+                                        <div class="font-semibold text-slate-800">{{ $enr->edition?->course?->name }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ $enr->edition?->name }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs">
+                                        <span class="cecap-badge bg-rose-100 text-rose-900">{{ $enr->dropout_reason_label ?? $enr->dropout_reason_code }}</span>
+                                        @if($enr->dropout_notes)
+                                            <div class="text-[11px] text-slate-600 mt-1">{{ $enr->dropout_notes }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs text-slate-600">{{ $enr->droppedOutByUser?->name ?? '—' }}</td>
+                                    @if($canReinstateDropout)
+                                        <td class="py-2.5">
+                                            <button type="button" wire:click="startReinstateDropout({{ $enr->id }})" class="cecap-btn-secondary !min-h-8 !px-2.5 !py-1 text-xs">Reintegrar</button>
+                                        </td>
+                                    @endif
+                                </tr>
+                                @if($reinstatingDropoutId === $enr->id)
+                                    <tr wire:key="dropout-reinstate-{{ $enr->id }}">
+                                        <td colspan="{{ $canReinstateDropout ? 6 : 5 }}" class="py-2 px-1">
+                                            <form wire:submit="confirmReinstateDropout" class="rounded-xl border-2 border-emerald-400 bg-emerald-50/70 p-3 space-y-2">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <span class="text-xs font-bold text-emerald-950">Reintegrar a {{ $enr->student?->full_name }} (queda registrado en auditoría)</span>
+                                                    <button type="button" wire:click="cancelReinstateDropout" class="cecap-btn-secondary !min-h-7 !px-2 text-xs">Cancelar</button>
+                                                </div>
+                                                <input wire:model="reinstate_reason" type="text" required class="cecap-input bg-white text-xs" placeholder="Motivo del reintegro (ej. Alumna resolvió situación laboral y retoma el curso)">
+                                                @error('reinstate_reason') <div class="text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                <button type="submit" class="inline-flex min-h-8 items-center justify-center rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer">Confirmar Reintegro</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endif
+                            @empty
+                                <tr><td colspan="{{ $canReinstateDropout ? 6 : 5 }}" class="py-6 text-center text-xs text-slate-500">No se registran deserciones para los filtros seleccionados.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     @endif
 </div>

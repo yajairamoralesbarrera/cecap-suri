@@ -45,6 +45,10 @@ class Enrollment extends Model
         'rejected_at',
         'rejected_by',
         'capacity_decision_code',
+        'dropout_reason_code',
+        'dropout_notes',
+        'dropped_out_at',
+        'dropped_out_by',
         'notes',
         'created_by',
         'updated_by',
@@ -66,6 +70,7 @@ class Enrollment extends Model
             'reenrollment_authorized' => 'boolean',
             'reenrollment_authorized_at' => 'datetime',
             'rejected_at' => 'datetime',
+            'dropped_out_at' => 'datetime',
         ];
     }
 
@@ -102,6 +107,20 @@ class Enrollment extends Model
     public function rejectedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function droppedOutByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dropped_out_by');
+    }
+
+    public function getDropoutReasonLabelAttribute(): ?string
+    {
+        if (! $this->dropout_reason_code) {
+            return null;
+        }
+
+        return Picklist::labelFor('dropout_reason', $this->dropout_reason_code);
     }
 
     public function getRejectionReasonLabelAttribute(): ?string

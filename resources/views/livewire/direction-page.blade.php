@@ -358,6 +358,7 @@
                     <option value="enrollment_rejection_reason">Motivo de Rechazo de Admisión</option>
                     <option value="full_capacity_decision">Decisión por Cupo Máximo Alcanzado</option>
                     <option value="course_closure_reason">Motivo de Cierre de Cohorte / Curso</option>
+                    <option value="dropout_reason">Motivo de Deserción de Alumna</option>
                     <option value="document_category">Categoría Documental</option>
                     <option value="workshop_type">Tipo de Taller</option>
                 </select>

@@ -23,7 +23,12 @@
         <button type="button" wire:click="setTab('categories')" class="{{ $tab === 'categories' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Categorías ({{ $categories->count() }})</button>
         <button type="button" wire:click="setTab('courses')" class="{{ $tab === 'courses' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Cursos y Materias ({{ $courses->count() }})</button>
         <button type="button" wire:click="setTab('editions')" class="{{ $tab === 'editions' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Cohortes ({{ $editions->count() }})</button>
-        <button type="button" wire:click="setTab('schedules')" class="{{ $tab === 'schedules' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Horarios Anti-Choque ({{ $schedules->count() }})</button>
+        <button type="button" wire:click="setTab('schedules')" class="{{ $tab === 'schedules' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">
+            Horarios Anti-Choque ({{ $schedules->count() }})
+            @if(($pendingMakeupCount ?? 0) > 0)
+                <span class="ml-1.5 inline-flex items-center rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">{{ $pendingMakeupCount }} rep.</span>
+            @endif
+        </button>
         <button type="button" wire:click="setTab('classrooms')" class="{{ $tab === 'classrooms' ? 'cecap-btn-primary' : 'cecap-btn-secondary' }}">Aulas ({{ $classrooms->count() }})</button>
     </div>
 
@@ -1434,28 +1439,33 @@
                     </table>
                 </div>
 
-                {{-- SECCIÓN DEDICADA: CLASES DE REPOSICIÓN (1 SOLA FECHA) --}}
+                {{-- SECCIÓN DEDICADA: CLASES DE REPOSICIÓN (SOLICITUDES DE PROFESORAS Y AUTORIZACIÓN) --}}
+                @php $canApproveMakeup = auth()->user()->hasEffectivePermission('academico.makeup.approve'); @endphp
                 <div class="cecap-card overflow-x-auto border-amber-200 bg-amber-50/30">
-                    <div class="mb-3">
-                        <h2 class="text-base font-bold text-amber-950">Clases de Reposición Programadas ({{ $makeupSchedules->count() }})</h2>
-                        <p class="text-xs text-slate-600 mt-0.5">Sesiones puntuales de <strong>1 sola fecha fuera del horario habitual</strong> para reponer ausencias docentes sin extender ni cambiar el calendario del grupo.</p>
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-amber-950">Clases de Reposición — Solicitudes y Autorizaciones ({{ $makeupSchedules->count() }})</h2>
+                            <p class="text-xs text-slate-600 mt-0.5">Las profesoras cargan sus reposiciones de <strong>1 sola fecha fuera del horario habitual</strong> desde <strong>Seguimiento → Mi Asistencia Docente</strong>. Dirección, Coordinación Académica, Coordinación de Área o Asistente Administrativo las autorizan aquí.</p>
+                        </div>
+                        @if(($pendingMakeupCount ?? 0) > 0)
+                            <span class="cecap-badge bg-amber-200 text-amber-950">{{ $pendingMakeupCount }} pendiente(s) de autorización</span>
+                        @endif
                     </div>
                     <table class="w-full text-sm text-left">
                         <thead class="border-b border-amber-200 text-xs uppercase text-slate-500">
                             <tr>
                                 <th class="py-2 pr-3">Fecha Reposición y Hora</th>
                                 <th class="py-2 pr-3">Cohorte / Repone</th>
-                                <th class="py-2 pr-3">Aula</th>
-                                <th class="py-2 pr-3">Profesora</th>
-                                <th class="py-2 pr-3">Motivo</th>
-                                @if($canManageSchedules)
+                                <th class="py-2 pr-3">Aula / Profesora</th>
+                                <th class="py-2 pr-3">Estado / Motivo</th>
+                                @if($canApproveMakeup || $canManageSchedules)
                                     <th class="py-2">Acción</th>
                                 @endif
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-amber-100">
                             @forelse($makeupSchedules as $mk)
-                                <tr wire:key="makeup-row-{{ $mk->id }}">
+                                <tr wire:key="makeup-row-{{ $mk->id }}" class="{{ $mk->approval_status === 'pendiente' ? 'bg-amber-50/90' : '' }}">
                                     <td class="py-2.5 pr-3">
                                         <span class="cecap-badge bg-amber-100 text-amber-950">{{ $mk->formatted_slot }}</span>
                                     </td>
@@ -1463,18 +1473,69 @@
                                         <div class="font-semibold text-slate-900">{{ $mk->edition?->name }}</div>
                                         <div class="text-[11px] text-amber-900">Repone clase del: <strong>{{ $mk->replaces_date?->format('d/m/Y') ?? '—' }}</strong></div>
                                     </td>
-                                    <td class="py-2.5 pr-3 text-xs">{{ $mk->classroom?->name ?? 'Virtual' }}</td>
-                                    <td class="py-2.5 pr-3 text-xs">{{ $mk->teacher?->name ?? '—' }}</td>
-                                    <td class="py-2.5 pr-3 text-xs text-slate-700">{{ $mk->makeup_reason ?: '—' }}</td>
-                                    @if($canManageSchedules)
+                                    <td class="py-2.5 pr-3 text-xs">
+                                        <div class="font-semibold text-slate-800">{{ $mk->classroom?->name ?? 'Virtual' }}</div>
+                                        <div class="text-slate-600">{{ $mk->teacher?->name ?? '—' }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-xs space-y-1">
+                                        @if($mk->approval_status === 'pendiente')
+                                            <span class="cecap-badge bg-amber-200 text-amber-950">⏳ Pendiente de Autorización</span>
+                                        @elseif($mk->approval_status === 'rechazada')
+                                            <span class="cecap-badge bg-rose-100 text-rose-900">✕ Rechazada</span>
+                                            @if($mk->approval_notes)
+                                                <div class="text-[11px] text-rose-800">Motivo rechazo: {{ $mk->approval_notes }}</div>
+                                            @endif
+                                        @else
+                                            <span class="cecap-badge bg-emerald-100 text-emerald-900">✓ Autorizada</span>
+                                            @if($mk->approver)
+                                                <div class="text-[11px] text-slate-500">Por: {{ $mk->approver->name }}</div>
+                                            @endif
+                                        @endif
+                                        <div class="text-slate-700">{{ $mk->makeup_reason ?: '—' }}</div>
+                                    </td>
+                                    @if($canApproveMakeup || $canManageSchedules)
                                         <td class="py-2.5">
-                                            <button type="button" wire:click="startDeleteSchedule({{ $mk->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Cancelar</button>
+                                            <div class="flex flex-wrap gap-1.5">
+                                                @if($mk->approval_status === 'pendiente' && $canApproveMakeup)
+                                                    <button type="button" wire:click="approveMakeupSchedule({{ $mk->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-800 cursor-pointer">
+                                                        ✓ Autorizar
+                                                    </button>
+                                                    <button type="button" wire:click="startRejectMakeupSchedule({{ $mk->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">
+                                                        Rechazar
+                                                    </button>
+                                                @elseif($mk->approval_status === 'aprobada' && $canManageSchedules)
+                                                    <button type="button" wire:click="startDeleteSchedule({{ $mk->id }})" class="inline-flex min-h-8 items-center justify-center rounded-xl border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">
+                                                        Cancelar
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </td>
                                     @endif
                                 </tr>
+                                @if($rejectingMakeupId === $mk->id)
+                                    <tr wire:key="makeup-reject-{{ $mk->id }}">
+                                        <td colspan="{{ ($canApproveMakeup || $canManageSchedules) ? 5 : 4 }}" class="py-3 px-1">
+                                            <form wire:submit="confirmRejectMakeupSchedule" class="rounded-2xl border-2 border-rose-400 bg-rose-50/80 p-4 space-y-3">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <h3 class="text-sm font-bold text-rose-950">Rechazar Solicitud de Reposición — {{ $mk->formatted_slot }}</h3>
+                                                    <button type="button" wire:click="cancelRejectMakeupSchedule" class="cecap-btn-secondary !min-h-8 !px-3 !py-1 text-xs">Cerrar</button>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Motivo del rechazo *</label>
+                                                    <input wire:model="makeup_reject_reason" type="text" required class="cecap-input" placeholder="Ej. El aula está reservada para actividad institucional; proponer otra fecha">
+                                                    @error('makeup_reject_reason') <div class="mt-1 text-xs font-semibold text-rose-700">{{ $message }}</div> @enderror
+                                                </div>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-800 cursor-pointer">Confirmar Rechazo</button>
+                                                    <button type="button" wire:click="cancelRejectMakeupSchedule" class="cecap-btn-secondary text-xs sm:text-sm">Volver</button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endif
                                 @if($deletingScheduleId === $mk->id)
                                     <tr wire:key="makeup-delete-{{ $mk->id }}">
-                                        <td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-3 px-1">
+                                        <td colspan="{{ ($canApproveMakeup || $canManageSchedules) ? 5 : 4 }}" class="py-3 px-1">
                                             <form wire:submit="confirmDeleteSchedule" class="rounded-2xl border-2 border-rose-400 bg-rose-50/80 p-4 space-y-3">
                                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                                     <div>
@@ -1496,7 +1557,7 @@
                                     </tr>
                                 @endif
                             @empty
-                                <tr><td colspan="{{ $canManageSchedules ? 6 : 5 }}" class="py-5 text-center text-xs text-slate-500">No hay clases de reposición programadas actualmente.</td></tr>
+                                <tr><td colspan="{{ ($canApproveMakeup || $canManageSchedules) ? 5 : 4 }}" class="py-5 text-center text-xs text-slate-500">No hay clases de reposición solicitadas ni programadas actualmente.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

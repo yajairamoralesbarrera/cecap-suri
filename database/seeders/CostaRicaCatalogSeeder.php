@@ -144,6 +144,17 @@ class CostaRicaCatalogSeeder extends Seeder
                 ['fuerza_mayor', 'Fuerza mayor / situación operativa'],
                 ['otro_motivo_cierre', 'Otro motivo institucional'],
             ],
+            'dropout_reason' => [
+                ['situacion_economica', 'Situación económica o dificultad de transporte'],
+                ['motivo_laboral', 'Oportunidad laboral o choque con horario de trabajo'],
+                ['motivo_familiar', 'Responsabilidades familiares o cuido de dependientes'],
+                ['motivo_salud', 'Situación de salud o incapacidad médica'],
+                ['cambio_domicilio', 'Cambio de domicilio o traslado de zona'],
+                ['inasistencias_reiteradas', 'Inasistencias reiteradas sin justificación'],
+                ['dificultad_academica', 'Dificultad académica o cambio de interés formativo'],
+                ['perdida_beca_imas', 'Pérdida o ajuste de patrocinio / beca IMAS'],
+                ['otro_motivo_desercion', 'Otro motivo (detallado en observaciones)'],
+            ],
         ];
 
         foreach ($picklists as $group => $items) {

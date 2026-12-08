@@ -25,6 +25,10 @@ class EditionSchedule extends Model
         'is_makeup',
         'replaces_date',
         'makeup_reason',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+        'approval_notes',
         'created_by',
     ];
 
@@ -50,6 +54,7 @@ class EditionSchedule extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'replaces_date' => 'date',
+            'approved_at' => 'datetime',
             'is_active' => 'boolean',
             'is_makeup' => 'boolean',
         ];
@@ -83,6 +88,11 @@ class EditionSchedule extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public static function timeToMinutes(string $hhmm): int

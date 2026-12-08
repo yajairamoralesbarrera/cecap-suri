@@ -263,6 +263,10 @@ class AcademicPage extends Component
 
     public string $schedule_delete_reason = '';
 
+    public ?int $rejectingMakeupId = null;
+
+    public string $makeup_reject_reason = '';
+
     // Aula
     public string $room_code = '';
 
@@ -1868,6 +1872,9 @@ class AcademicPage extends Component
                 'is_makeup' => true,
                 'replaces_date' => $this->sch_replaces_date,
                 'makeup_reason' => trim($this->sch_makeup_reason),
+                'approval_status' => 'aprobada',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
                 'created_by' => Auth::id(),
             ]);
         } catch (ValidationException $e) {
@@ -1891,15 +1898,137 @@ class AcademicPage extends Component
                 'makeup_date' => $this->sch_makeup_date,
                 'classroom_id' => $classroomId,
                 'teacher_id' => $teacherId,
+                'approval_status' => 'aprobada',
             ],
             reason: trim($this->sch_makeup_reason)
         );
 
         $this->reset(['sch_replaces_date', 'sch_makeup_date', 'sch_makeup_reason']);
         $this->feedback = sprintf(
-            'Clase de reposición programada para 1 sola fecha (%s) sin modificar ni extender el horario habitual del grupo.',
+            'Clase de reposición programada y autorizada para 1 sola fecha (%s) sin modificar ni extender el horario habitual del grupo.',
             $schedule->formatted_slot
         );
+    }
+
+    public function approveMakeupSchedule(int $scheduleId, ScheduleConflictService $conflictService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.makeup.approve'), 403);
+
+        $schedule = EditionSchedule::with('edition.course')
+            ->where('is_makeup', true)
+            ->findOrFail($scheduleId);
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $schedule->edition?->course?->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('schedule', 'No tiene autorización sobre la categoría académica de esta clase de reposición.');
+
+            return;
+        }
+
+        if ($schedule->approval_status !== 'pendiente') {
+            $this->addError('schedule', 'Esta solicitud de reposición ya fue atendida anteriormente.');
+
+            return;
+        }
+
+        try {
+            $conflictService->assertMakeupClassHasNoConflicts(
+                edition: $schedule->edition,
+                makeupDate: $schedule->start_date->toDateString(),
+                startMinute: (int) $schedule->start_minute,
+                endMinute: (int) $schedule->end_minute,
+                classroomId: $schedule->classroom_id,
+                teacherId: $schedule->teacher_id,
+                ignoreScheduleId: $schedule->id
+            );
+
+            $schedule->update([
+                'is_active' => true,
+                'approval_status' => 'aprobada',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+                'approval_notes' => 'Autorizada',
+            ]);
+        } catch (ValidationException $e) {
+            $this->addError('schedule', collect($e->errors())->flatten()->first());
+
+            return;
+        } catch (QueryException $e) {
+            $this->addError('schedule', 'Bloqueo PostgreSQL GiST anti-choque: el aula o profesora ya fue ocupada en esa fecha y hora.');
+
+            return;
+        }
+
+        AuditService::log(
+            event: 'academic.makeup_schedule_approved',
+            module: 'academico',
+            auditable: $schedule,
+            oldValues: ['approval_status' => 'pendiente', 'is_active' => false],
+            newValues: ['approval_status' => 'aprobada', 'is_active' => true, 'slot' => $schedule->formatted_slot]
+        );
+
+        $this->feedback = sprintf('Clase de reposición AUTORIZADA (%s). Aula reservada y habilitada para la profesora.', $schedule->formatted_slot);
+    }
+
+    public function startRejectMakeupSchedule(int $scheduleId): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.makeup.approve'), 403);
+        $this->rejectingMakeupId = $scheduleId;
+        $this->makeup_reject_reason = '';
+        $this->deletingScheduleId = null;
+        $this->resetValidation();
+    }
+
+    public function cancelRejectMakeupSchedule(): void
+    {
+        $this->rejectingMakeupId = null;
+        $this->makeup_reject_reason = '';
+    }
+
+    public function confirmRejectMakeupSchedule(): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('academico.makeup.approve'), 403);
+        if (! $this->rejectingMakeupId) {
+            return;
+        }
+
+        $this->validate([
+            'makeup_reject_reason' => ['required', 'string', 'min:4', 'max:255'],
+        ], [
+            'makeup_reject_reason.required' => 'Debe indicar el motivo del rechazo para notificar a la profesora.',
+        ]);
+
+        $schedule = EditionSchedule::with('edition.course')
+            ->where('is_makeup', true)
+            ->findOrFail($this->rejectingMakeupId);
+
+        $allowedCategoryIds = $this->scopedCategoryIds();
+        if ($allowedCategoryIds !== null && ! in_array((int) $schedule->edition?->course?->academic_category_id, $allowedCategoryIds, true)) {
+            $this->addError('schedule', 'No tiene autorización sobre la categoría académica de esta clase de reposición.');
+
+            return;
+        }
+
+        $reason = trim($this->makeup_reject_reason);
+        $schedule->update([
+            'is_active' => false,
+            'approval_status' => 'rechazada',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'approval_notes' => $reason,
+        ]);
+
+        AuditService::log(
+            event: 'academic.makeup_schedule_rejected',
+            module: 'academico',
+            auditable: $schedule,
+            oldValues: ['approval_status' => 'pendiente'],
+            newValues: ['approval_status' => 'rechazada', 'approval_notes' => $reason],
+            reason: $reason
+        );
+
+        $this->cancelRejectMakeupSchedule();
+        $this->feedback = sprintf('Solicitud de clase de reposición rechazada (%s). El motivo ya es visible para la profesora.', $schedule->formatted_slot);
     }
 
     public function startEditSchedule(int $scheduleId): void
@@ -2171,9 +2300,28 @@ class AcademicPage extends Component
         $closingEdition = $this->closingEditionId ? CourseEdition::with('course')->find($this->closingEditionId) : null;
         $closingEditionNotifiableCount = $closingEdition ? $closingEdition->activeNotifiableEnrollments()->count() : 0;
 
-        $schedulesAll = $schedulesQuery->get();
-        $regularSchedules = $schedulesAll->where('is_makeup', false)->values();
-        $makeupSchedules = $schedulesAll->where('is_makeup', true)->sortByDesc('start_date')->values();
+        $regularSchedules = $schedulesQuery->where('is_makeup', false)->get();
+
+        $makeupQuery = EditionSchedule::query()
+            ->where('is_makeup', true)
+            ->where(function ($q): void {
+                $q->where('is_active', true)
+                    ->orWhereIn('approval_status', ['pendiente', 'rechazada']);
+            })
+            ->whereHas('edition.course', fn ($q) => $q->whereNull('archived_at'))
+            ->with(['edition.course', 'edition.shift', 'edition.modality', 'classroom', 'teacher', 'creator', 'approver']);
+
+        if ($scopedIds !== null) {
+            $makeupQuery->whereHas('edition.course', fn ($q) => $q->whereIn('academic_category_id', $scopedIds));
+        }
+
+        $makeupSchedules = $makeupQuery
+            ->orderByRaw("CASE WHEN approval_status = 'pendiente' THEN 0 WHEN approval_status = 'aprobada' THEN 1 ELSE 2 END")
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $pendingMakeupCount = $makeupSchedules->where('approval_status', 'pendiente')->count();
 
         return view('livewire.academic-page', [
             'isScopedCoordinator' => $scopedIds !== null,
@@ -2186,9 +2334,10 @@ class AcademicPage extends Component
             'deletingCourse' => $this->deletingCourseId ? Course::find($this->deletingCourseId) : null,
             'editions' => $editionsQuery->get(),
             'closedEditions' => $closedEditionsQuery->get(),
-            'schedules' => $schedulesAll,
+            'schedules' => $regularSchedules->concat($makeupSchedules->where('is_active', true))->values(),
             'regularSchedules' => $regularSchedules,
             'makeupSchedules' => $makeupSchedules,
+            'pendingMakeupCount' => $pendingMakeupCount,
             'shifts' => AcademicShift::where('is_active', true)->get(),
             'modalities' => AcademicModality::where('is_active', true)->get(),
             'classrooms' => Classroom::where('is_active', true)->orderBy('name')->get(),

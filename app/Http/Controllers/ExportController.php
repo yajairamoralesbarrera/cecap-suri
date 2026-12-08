@@ -768,4 +768,89 @@ class ExportController extends Controller
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
     }
+
+    public function exportDropoutExcel(Request $request, \App\Services\DropoutReportService $dropoutService): Response
+    {
+        $user = $request->user();
+        abort_unless($user->hasEffectivePermission('seguimiento.view') || $user->hasEffectivePermission('direccion.view'), 403);
+
+        $scopedCategoryIds = $user->isCategoryScopedCoordinator() ? $user->activeAcademicCategoryIds() : null;
+        $courseId = $request->integer('course_id') ?: null;
+        $editionId = $request->integer('edition_id') ?: null;
+        $reasonCode = trim((string) $request->string('reason_code')) ?: null;
+        $dateFrom = trim((string) $request->string('date_from')) ?: null;
+        $dateTo = trim((string) $request->string('date_to')) ?: null;
+
+        $report = $dropoutService->buildReport(
+            courseId: $courseId,
+            editionId: $editionId,
+            reasonCode: $reasonCode,
+            dateFrom: $dateFrom,
+            dateTo: $dateTo,
+            scopedCategoryIds: $scopedCategoryIds
+        );
+
+        $courseRows = $report['by_course']->map(fn (array $row): array => [
+            $row['course_code'],
+            $row['course_name'],
+            $row['category_name'],
+            $row['total_enrolled'],
+            $row['active_or_completed'],
+            $row['dropouts_count'],
+            number_format((float) $row['dropout_rate'], 1).'%',
+            $row['top_reason'],
+        ])->all();
+
+        $reasonRows = $report['by_reason']->map(fn (array $row): array => [
+            $row['label'],
+            $row['count'],
+            number_format((float) $row['share_percent'], 1).'%',
+        ])->all();
+
+        $detailRows = $report['records']->map(fn (\App\Models\Enrollment $enr): array => [
+            $enr->dropped_out_at?->format('d/m/Y') ?? '—',
+            $enr->enrollment_code,
+            $enr->student?->full_name ?? '—',
+            $enr->student?->identification_number ?? '—',
+            $enr->edition?->course?->code ?? '—',
+            $enr->edition?->course?->name ?? '—',
+            $enr->edition?->name ?? '—',
+            $enr->dropout_reason_label ?? $enr->dropout_reason_code ?? '—',
+            $enr->dropout_notes ?? '',
+            $enr->droppedOutByUser?->name ?? '—',
+        ])->all();
+
+        $binary = SimpleXlsxWriter::build([
+            [
+                'title' => 'Deserción por Curso',
+                'headers' => ['Código', 'Curso', 'Categoría', 'Total Matriculadas', 'Activas / Graduadas', 'Deserciones', '% Deserción', 'Motivo Principal'],
+                'rows' => $courseRows,
+            ],
+            [
+                'title' => 'Resumen por Motivo',
+                'headers' => ['Motivo de Deserción', 'Cantidad de Alumnas', '% del Total'],
+                'rows' => $reasonRows,
+            ],
+            [
+                'title' => 'Detalle de Deserciones',
+                'headers' => ['Fecha Deserción', 'Matrícula', 'Alumna', 'Identificación', 'Cód. Curso', 'Curso', 'Cohorte', 'Motivo (Picklist)', 'Observaciones', 'Registrado por'],
+                'rows' => $detailRows,
+            ],
+        ]);
+
+        AuditService::log('seguimiento.dropout_excel_exported', 'seguimiento', null, null, [
+            'course_id' => $courseId,
+            'edition_id' => $editionId,
+            'reason_code' => $reasonCode,
+            'dropouts' => $report['summary']['total_dropouts'],
+        ]);
+
+        $filename = 'emgb_campus_reporte_desercion_cursos_'.now()->format('Ymd_His').'.xlsx';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
 }

@@ -153,10 +153,51 @@ class TrackingPage extends Component
 
     public string $teacher_att_topic = '';
 
+    // Solicitud de Clase de Reposición por la Profesora (requiere autorización)
+    public ?int $mk_edition_id = null;
+
+    public ?int $mk_classroom_id = null;
+
+    public string $mk_replaces_date = '';
+
+    public string $mk_makeup_date = '';
+
+    public string $mk_start_time = '14:00';
+
+    public string $mk_end_time = '17:00';
+
+    public string $mk_reason = '';
+
+    // Deserción de Alumna + Reporte de Deserción por Cursos
+    public ?int $dropout_edition_id = null;
+
+    public ?int $dropout_enrollment_id = null;
+
+    public string $dropout_reason_code = '';
+
+    public string $dropout_date = '';
+
+    public string $dropout_notes = '';
+
+    public ?int $reinstatingDropoutId = null;
+
+    public string $reinstate_reason = '';
+
+    public ?int $dropout_filter_course_id = null;
+
+    public ?int $dropout_filter_edition_id = null;
+
+    public string $dropout_filter_reason = '';
+
+    public string $dropout_filter_date_from = '';
+
+    public string $dropout_filter_date_to = '';
+
     public function mount(): void
     {
         $this->session_date = now()->toDateString();
         $this->teacher_att_date = now()->toDateString();
+        $this->dropout_date = now()->toDateString();
         $this->ss_week_start = now()->startOfWeek()->toDateString();
         $this->ss_week_end = now()->endOfWeek()->toDateString();
     }
@@ -243,6 +284,206 @@ class TrackingPage extends Component
             'Lista lista para su Clase de Reposición (%s). Marque la asistencia y pulse «Guardar Asistencia Versionada».',
             $mk->formatted_slot
         );
+    }
+
+    public function requestMakeupSchedule(\App\Services\ScheduleConflictService $conflictService): void
+    {
+        abort_unless(Auth::user()->hasEffectivePermission('personal.attendance.record'), 403);
+
+        $this->validate([
+            'mk_edition_id' => ['required', 'integer', 'exists:course_editions,id'],
+            'mk_classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'mk_replaces_date' => ['required', 'date'],
+            'mk_makeup_date' => ['required', 'date', 'different:mk_replaces_date'],
+            'mk_start_time' => ['required', 'date_format:H:i'],
+            'mk_end_time' => ['required', 'date_format:H:i'],
+            'mk_reason' => ['required', 'string', 'min:4', 'max:255'],
+        ], [
+            'mk_edition_id.required' => 'Seleccione la cohorte / grupo que va a reponer.',
+            'mk_makeup_date.different' => 'La fecha de reposición debe ser distinta a la fecha ausente.',
+            'mk_reason.required' => 'Indique el motivo de la clase de reposición.',
+        ]);
+
+        $edition = CourseEdition::with('course')->findOrFail($this->mk_edition_id);
+        $startMin = \App\Models\EditionSchedule::timeToMinutes($this->mk_start_time);
+        $endMin = \App\Models\EditionSchedule::timeToMinutes($this->mk_end_time);
+        $dayOfWeek = (int) \Carbon\Carbon::parse($this->mk_makeup_date)->dayOfWeekIso;
+        $classroomId = $this->mk_classroom_id ?: ($edition->classroom_id ?: null);
+        $teacherId = Auth::id();
+
+        try {
+            $conflictService->assertMakeupClassHasNoConflicts(
+                edition: $edition,
+                makeupDate: $this->mk_makeup_date,
+                startMinute: $startMin,
+                endMinute: $endMin,
+                classroomId: $classroomId,
+                teacherId: $teacherId
+            );
+
+            $schedule = \App\Models\EditionSchedule::create([
+                'course_edition_id' => $edition->id,
+                'shift_id' => $edition->shift_id,
+                'modality_id' => $edition->modality_id,
+                'classroom_id' => $classroomId,
+                'teacher_id' => $teacherId,
+                'day_of_week' => $dayOfWeek,
+                'start_minute' => $startMin,
+                'end_minute' => $endMin,
+                'start_date' => $this->mk_makeup_date,
+                'end_date' => $this->mk_makeup_date,
+                'is_active' => false, // Queda inactivo en GiST hasta ser autorizado
+                'is_makeup' => true,
+                'replaces_date' => $this->mk_replaces_date,
+                'makeup_reason' => trim($this->mk_reason),
+                'approval_status' => 'pendiente',
+                'created_by' => Auth::id(),
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('mk_makeup_date', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        AuditService::log(
+            event: 'academic.makeup_schedule_requested',
+            module: 'academico',
+            auditable: $schedule,
+            oldValues: null,
+            newValues: [
+                'slot' => $schedule->formatted_slot,
+                'replaces_date' => $this->mk_replaces_date,
+                'makeup_date' => $this->mk_makeup_date,
+                'classroom_id' => $classroomId,
+                'approval_status' => 'pendiente',
+            ],
+            reason: trim($this->mk_reason)
+        );
+
+        $this->reset(['mk_replaces_date', 'mk_makeup_date', 'mk_reason']);
+        $this->feedback = sprintf(
+            'Solicitud de Clase de Reposición enviada (%s). Quedó PENDIENTE DE AUTORIZACIÓN por Dirección, Coordinación Académica, Coordinación de Área o Asistente Administrativo.',
+            $schedule->formatted_slot
+        );
+    }
+
+    public function updatedDropoutEditionId(): void
+    {
+        $this->dropout_enrollment_id = null;
+    }
+
+    public function updatedDropoutFilterCourseId(): void
+    {
+        $this->dropout_filter_edition_id = null;
+    }
+
+    public function clearDropoutReportFilters(): void
+    {
+        $this->reset([
+            'dropout_filter_course_id',
+            'dropout_filter_edition_id',
+            'dropout_filter_reason',
+            'dropout_filter_date_from',
+            'dropout_filter_date_to',
+        ]);
+    }
+
+    public function recordStudentDropout(\App\Services\DropoutReportService $dropoutService): void
+    {
+        $user = Auth::user();
+        $canManage = $user->hasEffectivePermission('admisiones.manage')
+            || $user->hasEffectivePermission('academico.manage')
+            || $user->hasEffectivePermission('seguimiento.grades.manage')
+            || $user->hasEffectivePermission('direccion.view');
+        abort_unless($canManage, 403);
+
+        $this->validate([
+            'dropout_enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'dropout_reason_code' => ['required', 'string', 'max:80'],
+            'dropout_date' => ['required', 'date'],
+            'dropout_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'dropout_enrollment_id.required' => 'Seleccione la alumna matriculada.',
+            'dropout_reason_code.required' => 'Seleccione el motivo de deserción del catálogo.',
+        ]);
+
+        $enrollment = Enrollment::with(['student', 'edition.course'])->findOrFail($this->dropout_enrollment_id);
+        if ($user->isCategoryScopedCoordinator()) {
+            $allowed = $user->activeAcademicCategoryIds();
+            if (! in_array((int) $enrollment->edition?->course?->academic_category_id, $allowed, true)) {
+                $this->addError('dropout_enrollment_id', 'No tiene autorización sobre la categoría académica de esta alumna.');
+
+                return;
+            }
+        }
+
+        try {
+            $updated = $dropoutService->recordDropout(
+                enrollment: $enrollment,
+                reasonCode: $this->dropout_reason_code,
+                notes: $this->dropout_notes,
+                dropoutDate: $this->dropout_date
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('dropout_enrollment_id', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->reset(['dropout_enrollment_id', 'dropout_reason_code', 'dropout_notes']);
+        $this->dropout_date = now()->toDateString();
+        $this->feedback = sprintf(
+            'Deserción registrada para %s en %s (Motivo: %s).',
+            $updated->student?->full_name ?? 'la alumna',
+            $updated->edition?->course?->name ?? 'el curso',
+            $updated->dropout_reason_label ?? 'Registrado'
+        );
+    }
+
+    public function startReinstateDropout(int $enrollmentId): void
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user->hasEffectivePermission('admisiones.manage')
+            || $user->hasEffectivePermission('academico.manage')
+            || $user->hasEffectivePermission('direccion.view'),
+            403
+        );
+        $this->reinstatingDropoutId = $enrollmentId;
+        $this->reinstate_reason = '';
+        $this->resetValidation();
+    }
+
+    public function cancelReinstateDropout(): void
+    {
+        $this->reinstatingDropoutId = null;
+        $this->reinstate_reason = '';
+    }
+
+    public function confirmReinstateDropout(\App\Services\DropoutReportService $dropoutService): void
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user->hasEffectivePermission('admisiones.manage')
+            || $user->hasEffectivePermission('academico.manage')
+            || $user->hasEffectivePermission('direccion.view'),
+            403
+        );
+        if (! $this->reinstatingDropoutId) {
+            return;
+        }
+
+        $enrollment = Enrollment::with('student')->findOrFail($this->reinstatingDropoutId);
+        try {
+            $dropoutService->reinstateDropout($enrollment, $this->reinstate_reason);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('reinstate_reason', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->cancelReinstateDropout();
+        $this->feedback = sprintf('Alumna %s reintegrada al curso (registro auditado).', $enrollment->student?->full_name ?? '');
     }
 
     public function setTab(string $tab): void
@@ -1311,17 +1552,49 @@ class TrackingPage extends Component
             : collect();
 
         $myMakeupSchedules = $authUser
-            ? \App\Models\EditionSchedule::with(['edition.course', 'classroom'])
-                ->where('is_active', true)
+            ? \App\Models\EditionSchedule::with(['edition.course', 'classroom', 'approver'])
                 ->where('is_makeup', true)
+                ->where(function ($q): void {
+                    $q->where('is_active', true)
+                        ->orWhereIn('approval_status', ['pendiente', 'rechazada']);
+                })
                 ->where(function ($q) use ($authUser, $editions): void {
                     $q->where('teacher_id', $authUser->id)
+                        ->orWhere('created_by', $authUser->id)
                         ->orWhereIn('course_edition_id', $editions->pluck('id'));
                 })
+                ->orderByRaw("CASE WHEN approval_status = 'pendiente' THEN 0 WHEN approval_status = 'aprobada' THEN 1 ELSE 2 END")
                 ->orderByDesc('start_date')
-                ->limit(20)
+                ->orderByDesc('id')
+                ->limit(30)
                 ->get()
             : collect();
+
+        $dropoutActiveEnrollments = $this->dropout_edition_id
+            ? Enrollment::with('student')
+                ->where('course_edition_id', $this->dropout_edition_id)
+                ->whereIn('status', ['confirmada', 'en_curso'])
+                ->get()
+                ->sortBy(fn (Enrollment $e) => mb_strtolower((string) ($e->student?->full_name ?? '')))
+                ->values()
+            : collect();
+
+        $scopedCategoryIds = $authUser && $authUser->isCategoryScopedCoordinator()
+            ? $authUser->activeAcademicCategoryIds()
+            : null;
+
+        $dropoutReport = app(\App\Services\DropoutReportService::class)->buildReport(
+            courseId: $this->dropout_filter_course_id,
+            editionId: $this->dropout_filter_edition_id,
+            reasonCode: $this->dropout_filter_reason !== '' ? $this->dropout_filter_reason : null,
+            dateFrom: $this->dropout_filter_date_from !== '' ? $this->dropout_filter_date_from : null,
+            dateTo: $this->dropout_filter_date_to !== '' ? $this->dropout_filter_date_to : null,
+            scopedCategoryIds: $scopedCategoryIds
+        );
+
+        $dropoutFilterEditions = $this->dropout_filter_course_id
+            ? $editions->where('course_id', $this->dropout_filter_course_id)->values()
+            : $editions;
 
         return view('livewire.tracking-page', [
             'editions' => $editions,
@@ -1354,6 +1627,11 @@ class TrackingPage extends Component
             'myStaffProfile' => $myStaffProfile,
             'myTeacherAttendances' => $myTeacherAttendances,
             'myMakeupSchedules' => $myMakeupSchedules,
+            'classrooms' => \App\Models\Classroom::where('is_active', true)->orderBy('name')->get(),
+            'dropoutReasons' => Picklist::optionsFor('dropout_reason'),
+            'dropoutActiveEnrollments' => $dropoutActiveEnrollments,
+            'dropoutReport' => $dropoutReport,
+            'dropoutFilterEditions' => $dropoutFilterEditions,
         ]);
     }
 }

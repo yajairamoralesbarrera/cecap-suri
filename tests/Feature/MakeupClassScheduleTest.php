@@ -208,7 +208,7 @@ it('schedules a 1-date makeup class outside regular schedule without extending c
     Livewire::actingAs($teacher)
         ->test(TrackingPage::class)
         ->call('setTab', 'teacher_attendance')
-        ->assertSee('Clases de Reposición Programadas')
+        ->assertSee('Mis Clases de Reposición')
         ->assertSee('08/12/2026')
         ->call('prefillFromMakeupSchedule', $makeup->id)
         ->assertSet('teacher_att_date', '2026-12-17')

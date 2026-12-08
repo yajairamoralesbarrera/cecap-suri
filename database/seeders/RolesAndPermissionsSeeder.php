@@ -21,6 +21,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'academico.view',
         'academico.manage',
         'academico.schedules.manage',
+        'academico.makeup.approve',
 
         // Admisiones e Inscripción
         'admisiones.view',
@@ -100,6 +101,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $secretaria->syncPermissions([
             'panel.view',
             'academico.view',
+            'academico.makeup.approve',
             'admisiones.view',
             'admisiones.manage',
             'admisiones.exceptions.authorize',
@@ -124,6 +126,8 @@ class RolesAndPermissionsSeeder extends Seeder
         $caja = Role::findOrCreate('administracion_caja', 'web');
         $caja->syncPermissions([
             'panel.view',
+            'academico.view',
+            'academico.makeup.approve',
             'admisiones.view',
             'finanzas.view',
             'finanzas.charges.manage',
@@ -150,6 +154,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'academico.view',
             'academico.manage',
             'academico.schedules.manage',
+            'academico.makeup.approve',
             'admisiones.view',
             'seguimiento.view',
             'seguimiento.attendance.manage',
@@ -178,6 +183,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'academico.view',
             'academico.manage',
             'academico.schedules.manage',
+            'academico.makeup.approve',
             'seguimiento.view',
             'seguimiento.attendance.manage',
             'seguimiento.grades.manage',

@@ -88,6 +88,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/seguimiento/habilidades-blandas/excel', [ExportController::class, 'exportSoftSkillsAttendanceExcel'])
             ->middleware(['module.enabled:seguimiento', 'cecap.perm:seguimiento.view'])
             ->name('seguimiento.soft-skills.excel');
+        Route::get('/seguimiento/desercion/excel', [ExportController::class, 'exportDropoutExcel'])
+            ->middleware(['module.enabled:seguimiento', 'cecap.perm:seguimiento.view'])
+            ->name('seguimiento.dropout.excel');
         Route::get('/finanzas/pagadores/excel', [ExportController::class, 'exportPayersExcel'])
             ->middleware(['module.enabled:finanzas', 'cecap.perm:finanzas.view'])
             ->name('finanzas.payers.excel');
